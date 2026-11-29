@@ -216,6 +216,16 @@ impl DeferredHeadProjection {
         }
     }
 
+    pub(in crate::mandoc::inline::flow) fn relocate_blank(
+        &self,
+        marker: &str,
+        take: impl Fn(&mut [Inline], &str) -> Option<Inline>,
+    ) -> Option<Inline> {
+        let mut pending = self.0.borrow_mut();
+        let terms = Rc::make_mut(pending.terms.as_mut()?);
+        terms.iter_mut().rev().find_map(|term| take(term, marker))
+    }
+
     pub(in crate::mandoc::inline::flow) fn accept(&self, receipts: &[RowReceipt]) {
         let mut pending = self.0.borrow_mut();
         for receipt in receipts {

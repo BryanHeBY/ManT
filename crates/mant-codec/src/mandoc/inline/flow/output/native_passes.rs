@@ -460,7 +460,12 @@ fn definition_handoff<'a>(
     let Some(NativePassHandoff::Definition(head)) = handoff else {
         return None;
     };
-    let last = buffer.last_projected_cell(pass.start..pass.end)?;
+    // An accepted NBRZW-only pass has no projected scalar but still owns
+    // an endline. Its raw end identifies the detached HEAD writer and
+    // maps the boundary to scalar offset zero (term.c:205–220, 340–349).
+    let last = buffer
+        .last_projected_cell(pass.start..pass.end)
+        .or_else(|| pass.end.checked_sub(1).filter(|&last| last >= pass.start))?;
     let anchor = anchors
         .partition_point(|anchor| anchor.content <= last)
         .checked_sub(1)?;

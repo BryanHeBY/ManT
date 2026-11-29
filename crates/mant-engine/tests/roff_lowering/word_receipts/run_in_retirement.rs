@@ -58,6 +58,25 @@ fn pending_run_in_head_rows_accept_body_edits_before_flush() {
 }
 
 #[test]
+fn graphless_run_in_passes_survive_or_are_overwritten_before_flush() {
+    // Each complete source ran pinned UTF-8 first. term.c::term_fill counts
+    // NBRZW as graph, and the accepted pass ends a row even with no ink.
+    // A BODY HORIZ can overwrite the still-buffered marker before that flush.
+    for (head, body, expected) in [
+        (r"\p\& Y", "BODY", &["", "Y Tail BODY"][..]),
+        (r"\&\p Y", "BODY", &["", "Y Tail BODY"][..]),
+        (r"X\p\& Y", "BODY", &["X", "Y Tail BODY"][..]),
+        (r"\p\& Y", r#".No "\h'|0n'Q""#, &["Q Y Tail"][..]),
+        (r"\&\p Y", r#".No "\h'|0n'Q""#, &["Q", "Y Tail"][..]),
+    ] {
+        let source = format!(
+            "{MANUAL}.Bl -inset\n.It Xo\n.No \"{head}\"\n.No Tail\n.Xc\n{body}\n.El\n{END}"
+        );
+        assert_rows(&source, &lower(&source), expected);
+    }
+}
+
+#[test]
 fn wide_diagnostic_head_keeps_bold_slots_editable() {
     // preconv.c passes the wide character as one codepoint. term.c::encode1
     // writes its bold copy pair as raw slots, independent of display width.

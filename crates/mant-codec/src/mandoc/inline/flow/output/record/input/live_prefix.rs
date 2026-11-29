@@ -315,7 +315,7 @@ impl PrefixEdits {
             Self::relocate_payload(
                 (self.gaps.relocations(), &mut self.deferred_blanks),
                 &mut self.transferred_gaps,
-                nodes,
+                (nodes, head),
                 incoming,
                 incoming_owner,
                 removed_gaps,
@@ -336,7 +336,7 @@ impl PrefixEdits {
             &mut BTreeMap<usize, String>,
         ),
         transferred_gaps: &mut Vec<usize>,
-        nodes: &mut [Inline],
+        (nodes, head): (&mut [Inline], Option<&DeferredHeadProjection>),
         incoming: &mut Vec<Inline>,
         incoming_owner: &str,
         mut removed_gaps: BTreeMap<&str, String>,
@@ -372,7 +372,9 @@ impl PrefixEdits {
                 incoming.push(Inline::Text { value });
                 incoming.push(Inline::anchor(incoming_owner));
             } else if let Some(marker) = deferred_blanks.remove(&slot)
-                && let Some(blank) = take_deferred_blank_marker(nodes, &marker)
+                && let Some(blank) = take_deferred_blank_marker(nodes, &marker).or_else(|| {
+                    head.and_then(|head| head.relocate_blank(&marker, take_deferred_blank_marker))
+                })
             {
                 // The source marker remains zero-width until
                 // term_field's accepted pass actually prints it.
