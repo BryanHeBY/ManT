@@ -44,6 +44,21 @@ impl InlineBuilder {
         let Some(definition) = self.execution.definition.as_mut() else {
             return WordPassProjection::default();
         };
+        let buffer = &definition.field_buffer;
+        // Run-in HEAD post leaves the shared field writable. A BODY \p
+        // buffers a marker, and a later HORIZ can still reach the HEAD
+        // slots before BODY post (mdoc_term.c:939–945, term.c:659–660,
+        // 678–718). Leave the pending output under its existing owners
+        // while the whole field is replayable. A real flush projects the
+        // accepted rows and clears the detached field role.
+        if definition.run_in_continuation
+            && definition.deferred_head_projection.is_some()
+            && buffer.projection_owner() == super::FieldProjectionOwner::Detached
+            && buffer.has_pending_break_markers()
+            && buffer.has_bounded_run_in_projection()
+        {
+            return WordPassProjection::default();
+        }
         let mut buffer = std::mem::take(&mut definition.field_buffer);
         let mut anchors = std::mem::take(&mut definition.field_word_anchors);
         let cached_glyph = self

@@ -90,16 +90,21 @@ fn the_native_body_rewind_overwrites_the_first_bold_copy_until_a_real_break() {
     let body = ".No \"A\\p\" B\n";
     let rewind = ".No \"\\h'|0n'X\"\n";
     for (next, device_rows, reading) in [
-        (rewind.to_owned(), "     X\x08-a\x08a\u{a0}A\n     B", None),
         (
-            String::new(),
-            "     -\x08-a\x08a\u{a0}A\n     B",
-            Some("-a A\nB"),
+            rewind.to_owned(),
+            "     X\x08-a\x08a\u{a0}A\n     B",
+            "-a A\nB",
         ),
+        (String::new(), "     -\x08-a\x08a\u{a0}A\n     B", "-a A\nB"),
         (
             format!(".br\n{rewind}"),
             "     -\x08-a\x08a\u{a0}A\n     B\n     X",
-            Some("-a A\nB\nX"),
+            "-a A\nB\nX",
+        ),
+        (
+            format!(".Pp\n{rewind}"),
+            "     -\x08-a\x08a\u{a0}A\n     B\n\n     X",
+            "-a A\nB\n\nX",
         ),
     ] {
         let source = source("inset", "Fl a", &format!("{body}{next}"));
@@ -111,10 +116,68 @@ fn the_native_body_rewind_overwrites_the_first_bold_copy_until_a_real_break() {
             output.contains(&format!("\n{device_rows}\n")),
             "{source}\n{output:?}"
         );
-        if let Some(reading) = reading {
-            assert_exact_description(&source, reading);
-        }
+        assert_exact_description(&source, reading);
     }
+}
+
+#[test]
+fn the_body_overstrike_keeps_the_head_option_and_body_in_the_same_api_entry() {
+    use mant_ir::{Block, EntryOwner, inline_plain_text};
+    use mant_protocol::{ContentSelector, EvidenceBasis, EvidenceClass, ExplanationQuery};
+
+    let source = source("inset", "Fl a", ".No \"A\\p\" B\n.No \"\\h'|0n'X\"\n");
+    let content = load(&source);
+    let document = content.document.as_ref().unwrap();
+    let [Block::DefinitionList { items, .. }] = document.sections[1].blocks.as_slice() else {
+        panic!("expected the DESCRIPTION definition list");
+    };
+    let [item] = items.as_slice() else {
+        panic!("expected a single definition item");
+    };
+    assert_eq!(inline_plain_text(&item.terms[0]), "-a");
+    let [Block::Paragraph { children, .. }] = item.description.as_slice() else {
+        panic!("expected a single BODY paragraph");
+    };
+    // The device's second hyphen covers X. It leaves the HEAD spelling
+    // and the BODY's generated separator and hard row as visible content.
+    assert_eq!(inline_plain_text(children), " A\nB");
+    assert_eq!(
+        EntryOwner::Definition(item).validated_names().unwrap(),
+        ["-a"]
+    );
+
+    let explanation = mant_query::explain_query(
+        &content,
+        &ExplanationQuery {
+            entry: "-a".into(),
+            options: Default::default(),
+        },
+    )
+    .unwrap();
+    assert_eq!(explanation.counts.direct_entry.total, 1);
+    let evidence = explanation
+        .evidence
+        .iter()
+        .find(|hit| hit.class == EvidenceClass::DirectEntry)
+        .unwrap();
+    assert!(
+        evidence
+            .bases
+            .iter()
+            .any(|basis| matches!(basis, EvidenceBasis::Name { .. }))
+    );
+    let selected =
+        mant_query::select_excerpt(&content, &[ContentSelector::path(evidence.outline.path())])
+            .unwrap();
+    assert!(mant_render::render_excerpt_text(&selected).contains("-a A\nB"));
+}
+
+#[test]
+fn a_body_rewind_can_replace_visible_ink_before_the_marker() {
+    // For a plain HEAD glyph there is no second copy to cover X
+    // (term.c:911–929). The following HEAD cells and BODY row survive.
+    let source = source("inset", "No TAG", ".No \"A\\p\" B\n.No \"\\h'|0n'X\"\n");
+    assert_exact_description(&source, "XAG A\nB");
 }
 
 #[test]
