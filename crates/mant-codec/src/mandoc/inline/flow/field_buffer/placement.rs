@@ -188,26 +188,7 @@ impl FieldBuffer {
         &mut self,
         writes: &[FieldWrite],
     ) {
-        // Inset and diagnostic HEAD post do not flush (mdoc_term.c:939–945).
-        // A standalone bufferc('\n') after settled ink leaves the whole
-        // bounded field writable. Marker words with other writes still use
-        // their own acceptance rules: NBRZW can finish a blank row and a
-        // pending BACK pair can change the next graph (term.c:294–349, 901–929).
-        if self.projection_owner == super::FieldProjectionOwner::RunInHead
-            && matches!(writes, [FieldWrite::Cell(FieldCell::BreakMarker)])
-            && self.break_markers.len() == 1
-            && self.writes_at_buffer_end()
-            && !self.backbefore_armed
-            && !self.backafter_armed
-            && matches!(
-                self.cells.as_slice(),
-                [.., previous, FieldCell::BreakMarker]
-                    if matches!(previous, FieldCell::Hyphen)
-                        || matches!(previous, FieldCell::Graph { text, width: 1 }
-                            if !text.is_whitespace())
-            )
-            && self.has_bounded_run_in_projection()
-        {
+        if self.has_editable_run_in_markers() {
             self.hold_editable_passes();
             return;
         }
@@ -305,6 +286,17 @@ impl FieldBuffer {
             && !matches!(self.word_scan, super::WordScanPolicy::UnmodeledRewind)
             && self.cells.len() <= self.replay_slot_limit()
             && self.projection_length(0, self.cells.len()) > 0
+    }
+
+    /// Inset and diagnostic HEAD post do not flush (mdoc_term.c:939–945).
+    /// bufferc('\n') only marks a buffer slot, independent of its operand
+    /// or adjacent cell. Later HEAD and BODY writes can reach the marker
+    /// and its preceding ink before term_fill() accepts either (term.c:
+    /// 659, 678–718, 860–872).
+    pub(in crate::mandoc::inline::flow) fn has_editable_run_in_markers(&self) -> bool {
+        self.projection_owner == super::FieldProjectionOwner::RunInHead
+            && self.has_pending_break_markers()
+            && self.has_bounded_run_in_projection()
     }
 
     pub(in crate::mandoc::inline::flow) const fn projection_owner(

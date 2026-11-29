@@ -28,6 +28,9 @@ struct PendingRows {
     tabs: Vec<TabExpansion>,
     blanks: Vec<(DeferredSourceBlank, usize)>,
     coverage: BTreeMap<String, OwnerAcceptance>,
+    // Actual term_flushln() rejection limits which suffix could print.
+    // Ordinary coverage only edits specific covered glyphs.
+    rejected: bool,
     rewinds: Vec<(String, RewoundGlyph)>,
     terms: Option<Rc<Vec<Vec<Inline>>>>,
     relocation: Option<RelocatedHead>,
@@ -52,6 +55,7 @@ impl Clone for DeferredHeadProjection {
             tabs: source.tabs.clone(),
             blanks: source.blanks.clone(),
             coverage: source.coverage.clone(),
+            rejected: source.rejected,
             rewinds: source.rewinds.clone(),
             terms: source.terms.clone(),
             relocation: source.relocation.clone(),
@@ -82,6 +86,7 @@ impl DeferredHeadProjection {
             tabs: Vec::new(),
             blanks: Vec::new(),
             coverage: BTreeMap::new(),
+            rejected: false,
             rewinds: Vec::new(),
             terms: None,
             relocation: None,
@@ -239,6 +244,7 @@ impl DeferredHeadProjection {
         let tabs = std::mem::take(&mut pending.tabs);
         let blanks = std::mem::take(&mut pending.blanks);
         let coverage = std::mem::take(&mut pending.coverage);
+        let rejected = std::mem::take(&mut pending.rejected);
         let rewinds = std::mem::take(&mut pending.rewinds);
         let operands = pending.operands.clone();
         drop(pending);
@@ -267,7 +273,11 @@ impl DeferredHeadProjection {
                     term, &hard_rows,
                 );
             }
-            super::super::output::split::remove_covered_native_glyphs(term, &coverage);
+            if rejected {
+                super::super::output::split::retain_native_field_owners(term, &coverage);
+            } else {
+                super::super::output::split::remove_covered_native_glyphs(term, &coverage);
+            }
             // Detached term vectors own no live builder/execution addresses.
             let _ =
                 super::super::output::row_origins::project_row_presentations(term, &receipts, 0);
@@ -310,12 +320,14 @@ impl DeferredHeadProjection {
     pub(in crate::mandoc::inline::flow) fn accept_coverage(
         &self,
         accepted: &mut BTreeMap<String, OwnerAcceptance>,
+        rejected: bool,
     ) {
         let mut pending = self.0.borrow_mut();
         OwnerAcceptance::mark_shared_paint_groups(accepted, |owner| pending.owners.contains(owner));
         for (owner, acceptance) in accepted.iter() {
-            if pending.owners.contains(owner) && acceptance.has_ink_edits() {
+            if pending.owners.contains(owner) && (rejected || acceptance.has_ink_edits()) {
                 pending.coverage.insert(owner.clone(), acceptance.clone());
+                pending.rejected |= rejected;
             }
         }
     }

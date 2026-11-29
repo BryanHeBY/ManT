@@ -108,12 +108,17 @@ impl InlineBuilder {
         native: Option<&NativeFieldDevice>,
     ) -> bool {
         use super::super::field_buffer::FlushReceipt;
-        if self
-            .execution
-            .definition
-            .as_ref()
-            .is_none_or(|state| state.field_buffer.is_empty())
-        {
+        let Some(state) = self.execution.definition.as_ref() else {
+            return false;
+        };
+        let buffer = &state.field_buffer;
+        if buffer.is_empty() {
+            return false;
+        }
+        // The inset/diagnostic HEAD is a projection boundary only.
+        // A rejecting pass is still provisional while BODY can edit any
+        // of its bounded slots (mdoc_term.c:939–945 and term.c:678–718).
+        if owner_boundary && buffer.awaits_flush() && buffer.has_editable_run_in_markers() {
             return false;
         }
         let uncaptured;
@@ -123,13 +128,7 @@ impl InlineBuilder {
             let Some(targets) = self.native_field_targets(no_break_flush, None) else {
                 return false;
             };
-            uncaptured = self
-                .execution
-                .definition
-                .as_ref()
-                .expect("native field")
-                .field_buffer
-                .flush_receipt(targets, false);
+            uncaptured = buffer.flush_receipt(targets, false);
             &uncaptured
         };
         if !owner_boundary && let Some(accepted) = receipt.accepted_passes() {
@@ -223,7 +222,7 @@ impl InlineBuilder {
                 NativeFieldDevice::collect_omitted_scalars(&accepted_owners);
         }
         if return_to_head && let Some(head) = &definition.deferred_head_projection {
-            head.accept_coverage(&mut accepted_owners);
+            head.accept_coverage(&mut accepted_owners, true);
         }
         // The detached HEAD keeps native owner anchors for deferred blanks
         // and layout. Its accepted final pass has its own structural close;
@@ -384,7 +383,7 @@ impl InlineBuilder {
             device.record_omitted_scalars(&accepted);
         }
         if pending_field_edits && let Some(head) = &definition.deferred_head_projection {
-            head.accept_coverage(&mut accepted);
+            head.accept_coverage(&mut accepted, false);
         }
         if native.is_none() {
             self.definition_state_mut().omitted_scalars =
