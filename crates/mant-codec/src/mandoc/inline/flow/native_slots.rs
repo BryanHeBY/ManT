@@ -802,10 +802,11 @@ impl NativeSlots {
                 self.prior_edit = Some(PriorSlotEdit::Rewind);
                 return MotionEffect::default();
             }
-            if !absolute && self.origin == Some(0) {
-                // term_word() stores the excess in offset and ti. A
-                // fractional displacement can still have a valid raw
-                // cursor receipt after whole-cell truncation.
+            if self.origin == Some(0) {
+                // term_word() computes a signed displacement for both
+                // absolute and relative HORIZ before updating offset
+                // and ti. Keep the excess independently of the raw
+                // cursor, even when it is less than one whole cell.
                 let available = self.cursor.saturating_sub(backbefore).saturating_mul(EN);
                 effect.before_origin_units = units.saturating_sub(available);
             }
@@ -1263,6 +1264,25 @@ mod tests {
         assert_eq!(effect.reposition, Some(CursorReposition::RelativeRetreat));
         assert_eq!(effect.before_origin_units, 12);
         assert_eq!(slots.extent_and_retreat(), (1, 1));
+    }
+
+    #[test]
+    fn absolute_retreat_below_origin_reports_only_the_excess() {
+        // \h'|-1.5n' from a slot after X rewinds the one raw cell
+        // and moves offset/ti by -1.5n, not by the total -2.5n.
+        let mut slots = NativeSlots::after_entry(false);
+        for write in FieldWrite::literal("X") {
+            slots.native_write(write, RoffFont::Regular, None);
+        }
+        let in_field = slots.motion(Some("|0n"), None);
+        assert_eq!(in_field.reposition, Some(CursorReposition::Absolute));
+        assert_eq!(in_field.before_origin_units, 0);
+        let outside = slots.motion(Some("|-1.5n"), None);
+        assert_eq!(outside.reposition, Some(CursorReposition::Absolute));
+        assert_eq!(outside.before_origin_units, 36);
+        assert_eq!(slots.extent_and_retreat(), (1, 1));
+        slots.arm_backafter();
+        assert_eq!(slots.motion(Some("|-1.5n"), None).before_origin_units, 0);
     }
 
     #[test]
