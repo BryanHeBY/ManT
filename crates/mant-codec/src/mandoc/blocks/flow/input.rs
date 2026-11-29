@@ -360,9 +360,16 @@ impl BlockState {
                             .formatter
                             .definition_body_closes_independent_literal_row(before_explicit_break)
                 });
-                self.with_row_builder(RowOwner::Literal, |builder| {
+                let ended_row = self.with_row_builder(RowOwner::Literal, |builder| {
                     builder.execute_native_literal_source_newline(follows_head)
-                })
+                });
+                if follows_head && ended_row {
+                    // The actual source newline just completed a BODY row
+                    // in this literal owner. Preserve only its existing
+                    // graphless-row receipt, before the normal literal drain.
+                    self.preserve_completed_independent_literal_row();
+                }
+                ended_row
             };
             if source_line && ended_row {
                 // NODE_LINE closed the actual inherited physical row.

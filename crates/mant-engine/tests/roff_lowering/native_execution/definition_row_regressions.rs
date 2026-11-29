@@ -134,7 +134,8 @@ fn closed_run_in_head_leaves_an_independent_invisible_body_row() {
     // flags. The no-fill source gate, another request, or the It BODY post
     // can then consume the new NBRZW cell (mdoc_term.c:314–317, 939–945).
     // Bare BACKAFTER and an empty operand after NOSPACE write no new row.
-    let cases: [(&str, &str, &[&str]); 10] = [
+    let cases: [(&str, &str, &[&str]); 11] = [
+        (".br\n.nf", ".No X\n", &["L", "A", "X", "R"]),
         (".br\n.nf", "", &["L", "A", "R"]),
         (".br\n.nf", ".No \"\\z\"\n", &["L", "A", "R"]),
         (".br\n.nf", ".No \"\"\n", &["L", "A", "R"]),
