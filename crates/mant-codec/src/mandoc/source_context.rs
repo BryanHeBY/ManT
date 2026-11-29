@@ -209,7 +209,11 @@ impl<'a> LoweringContext<'a> {
         }
         inline::append_inline_nodes(&mut builder, nodes.content, self.default_name);
         builder.observe_no_fill_source_lines(false);
-        let finished = formatter.finish_inline_line_with_rows(builder, preserve_rows);
+        let finished = if preserve_rows && self.macro_set == MacroSet::Man {
+            formatter.finish_man_definition_head(builder)
+        } else {
+            formatter.finish_inline_line_with_rows(builder, preserve_rows)
+        };
         self.native_heads.borrow_mut().capture_operands(
             nodes.content.as_ptr() as usize,
             operand_capture.borrow_mut().take(),

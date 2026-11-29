@@ -349,6 +349,7 @@ impl InlineBuilder {
         mut self,
         preserve_rows: bool,
         boundary: FormatterLineBoundary,
+        retain_tab_origin: bool,
     ) -> (
         Vec<Inline>,
         InlineExecutionState,
@@ -389,6 +390,11 @@ impl InlineBuilder {
         .flatten();
         self.flush_zero_advance();
         self.retire_native_field_with_device(native.as_ref());
+        let tab_offset = self
+            .execution
+            .definition
+            .as_ref()
+            .map_or(0, |state| state.field_buffer.tab_offset());
         if let Some((ink, viscol, minbl)) = open_ink {
             self.execution.remember_open_head_ink(ink, viscol, minbl);
         }
@@ -408,12 +414,24 @@ impl InlineBuilder {
             self.finish_nodes()
         };
         self.execution.reset_consumed_projection(surviving_armed);
-        // This API is an actual term_newln(), unlike an IR owner drain.
-        // NOSPACE is selected even when the flushed field left viscol live
-        // (term.c:475-481), independently of the preserved column registers.
+        // A line close selects NOSPACE even if the flushed field leaves
+        // viscol live (term.c:475-481). For man definitions, pre_IP/pre_TP
+        // (BODY) selects NOSPACE and the HEAD post keeps taboff.
         self.execution.native_word_spacing = super::super::NativeWordSpacing::NoSpace;
         self.execution.boundary = PendingBoundary::Tight;
-        self.reset_native_tab_origin();
+        if retain_tab_origin {
+            // term_flushln() retains taboff even if its width check ended
+            // the device row. The accepted register follows the live tcol
+            // into BODY, including when the completed HEAD field detached.
+            let buffer = if let Some(state) = &mut self.execution.definition {
+                &mut state.field_buffer
+            } else {
+                &mut self.execution.plain_input.buffer
+            };
+            buffer.set_tab_offset(tab_offset);
+        } else {
+            self.reset_native_tab_origin();
+        }
         (
             output,
             self.execution,
@@ -477,6 +495,11 @@ impl InlineBuilder {
             .as_ref()
             .is_some_and(|state| state.run_in_continuation)
         {
+            if self.execution.definition.is_none() && self.execution.plain_input.buffer.is_empty() {
+                // A non-fitting man HEAD already ended its device row,
+                // but an empty BODY post still resets its tab origin.
+                self.execution.plain_input.buffer.set_tab_offset(0);
+            }
             return;
         }
         // term_newln()477-480 calls term_flushln() only for a buffered cell

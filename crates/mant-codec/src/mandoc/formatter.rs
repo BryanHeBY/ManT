@@ -504,10 +504,27 @@ impl FormatterState {
     /// Commit an inline session at a native formatter-line boundary.
     pub(super) fn finish_inline_line_with_rows(
         &mut self,
-        mut builder: InlineBuilder,
+        builder: InlineBuilder,
         preserve_rows: bool,
     ) -> FinishedInlineLine {
-        // mdoc_term.c::termp_it_post() consumes the old field once. Capture
+        self.finish_inline_rows(builder, preserve_rows, false)
+    }
+
+    /// post_IP/post_TP use term_flushln(), which keeps the field's tab origin.
+    pub(super) fn finish_man_definition_head(
+        &mut self,
+        builder: InlineBuilder,
+    ) -> FinishedInlineLine {
+        self.finish_inline_rows(builder, true, true)
+    }
+
+    fn finish_inline_rows(
+        &mut self,
+        mut builder: InlineBuilder,
+        preserve_rows: bool,
+        retain_tab_origin: bool,
+    ) -> FinishedInlineLine {
+        // The definition HEAD post consumes the old field once. Capture
         // before rejection can move its output start; the outcome below and
         // final drain must retain the same accepted-prefix/device receipt.
         let boundary = builder.prepare_formatter_line();
@@ -537,7 +554,7 @@ impl FormatterState {
         let head_layout_must_survive =
             builder.definition_control_exited_field() || builder.has_table_data_row();
         let (mut output, execution, occupied, retirement) =
-            builder.finish_captured_formatter_line(preserve_rows, boundary);
+            builder.finish_captured_formatter_line(preserve_rows, boundary, retain_tab_origin);
         let definition_term_breaks = super::inline::take_definition_term_breaks(&mut output);
         self.definition_head_rows = DefinitionHeadRows {
             occupied,

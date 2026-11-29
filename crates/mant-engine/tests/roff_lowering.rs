@@ -72,6 +72,8 @@ mod inline_boundaries;
 mod ip_operand_provenance;
 #[path = "roff_lowering/link_seams.rs"]
 mod link_seams;
+#[path = "roff_lowering/native_tabs.rs"]
+mod native_tabs;
 #[path = "roff_lowering/row_presentation.rs"]
 mod row_presentation;
 #[path = "roff_lowering/table_definitions.rs"]

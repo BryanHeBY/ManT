@@ -179,6 +179,9 @@ impl InlineBuilder {
                 self.execution.zero_advance.discard_at_row_end();
                 self.external_head_row_pending = false;
             }
+            // A detached man HEAD can leave taboff live with no BODY cells.
+            // An empty term_newln() still resets the active register.
+            self.execution.plain_input.buffer.set_tab_offset(0);
             self.reset_native_tab_origin();
             return false;
         }
