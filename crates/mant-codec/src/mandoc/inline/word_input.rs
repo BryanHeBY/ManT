@@ -15,18 +15,28 @@ pub(super) fn append_text_node(builder: &mut InlineBuilder, node: &Node) {
     if node.flags.delimiter_close {
         builder.tighten_next_boundary();
     }
-    append_roff_word(builder, source, WordSource::Text(node));
+    append_roff_word(builder, source, WordSource::Text(node), false);
 }
 
 /// Execute normalized spelling as a native word at the current owner, with
 /// live cursor replay but without entering a source node. En uses this for
 /// stored Es operands; Lk uses it for its generated colon.
 pub(in crate::mandoc) fn append_normalized_word(builder: &mut InlineBuilder, source: &str) {
-    append_roff_word(builder, source, WordSource::NormalizedOperand);
+    append_roff_word(builder, source, WordSource::NormalizedOperand, false);
+}
+
+/// Complete a generated word whose boundary was entered while an enclosing
+/// annotation still owned a possible pending glyph. The word itself uses
+/// ordinary native slot replay after that annotation has closed.
+pub(in crate::mandoc) fn append_prepared_normalized_word(
+    builder: &mut InlineBuilder,
+    source: &str,
+) {
+    append_roff_word(builder, source, WordSource::NormalizedOperand, true);
 }
 
 pub(super) fn append_equation_word(builder: &mut InlineBuilder, source: &str) -> bool {
-    append_roff_word(builder, source, WordSource::EquationOperand)
+    append_roff_word(builder, source, WordSource::EquationOperand, false)
 }
 
 #[derive(Clone, Copy)]
@@ -47,7 +57,12 @@ impl WordSource<'_> {
     }
 }
 
-fn append_roff_word(builder: &mut InlineBuilder, source: &str, origin: WordSource<'_>) -> bool {
+fn append_roff_word(
+    builder: &mut InlineBuilder,
+    source: &str,
+    origin: WordSource<'_>,
+    prepared: bool,
+) -> bool {
     let decoded = decode_with_status(source);
     let events = &decoded.events;
     // `term_word()` consumes its inter-word boundary even for an explicit
@@ -65,11 +80,12 @@ fn append_roff_word(builder: &mut InlineBuilder, source: &str, origin: WordSourc
         | RoffInlineEvent::Overstrike { .. } => true,
         _ => false,
     });
-    let settled_boundary_glyph = builder.begin_word_projection_with_break(
-        true,
-        !builder.in_definition_field() || has_glyph,
-        leading_event_needs_native_retreat(events, builder.execution.zero_advance.is_armed()),
-    );
+    let settled_boundary_glyph = !prepared
+        && builder.begin_word_projection_with_break(
+            true,
+            !builder.in_definition_field() || has_glyph,
+            leading_event_needs_native_retreat(events, builder.execution.zero_advance.is_armed()),
+        );
     builder.execution.settled_boundary_glyph =
         settled_boundary_glyph && matches!(origin, WordSource::Text(_));
     builder.clear_word_end_break();

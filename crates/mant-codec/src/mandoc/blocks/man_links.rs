@@ -2,7 +2,8 @@
 use super::{Block, Inline, Node, NodeKind, first_part_children, source_span};
 use crate::mandoc::inline::ownership::{Annotation, OutputMembership};
 use crate::mandoc::inline::{
-    InlineBuilder, InlineExecutionState, append_inline_nodes, man_link_destination,
+    InlineBuilder, InlineExecutionState, append_inline_nodes, append_normalized_word,
+    append_prepared_normalized_word, man_link_destination,
 };
 use libmandoc_rs::{MacroToken::Man, ManMacro};
 use mant_ir::LinkTarget;
@@ -87,7 +88,7 @@ impl super::BlockLowerer<'_, '_> {
         self.state
             .finish_output_membership(output_start, membership);
         self.push_link_word(node, |builder| {
-            builder.append_prepared_text("<");
+            append_prepared_normalized_word(builder, "<");
             builder.tighten_next_boundary();
             if head_is_label {
                 builder.append_scope(
@@ -104,7 +105,7 @@ impl super::BlockLowerer<'_, '_> {
                 append_inline_nodes(builder, head, self.context.default_name);
             }
             builder.tighten_next_boundary();
-            builder.append_text(">");
+            append_normalized_word(builder, ">");
         });
         let content_marker = format!("{}:content", link_cursor_marker(registered.key));
         self.state

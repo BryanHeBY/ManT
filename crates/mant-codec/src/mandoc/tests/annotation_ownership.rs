@@ -781,3 +781,109 @@ fn generated_reference_words_replay_at_the_live_cursor() {
         assert!(compact.contains(expected), "{body}: {text}");
     }
 }
+
+#[test]
+fn man_link_generated_words_replay_without_capturing_foreign_cells() {
+    // CVS man_term.c::post_UR uses term_word for each bracket. These exact
+    // UTF-8 buffers cover ordinary entry, rewind before/inside BODY, and a
+    // BODY glyph settled at the opening bracket's word boundary.
+    for (open, close) in [("UR", "UE"), ("MT", "ME")] {
+        for (before, target, body, expected, labels) in [
+            ("HEAD\n", " x", "", "HEAD <x> END", &["x"][..]),
+            (
+                "HEAD\n",
+                " x",
+                "label\n",
+                "HEAD label <x> END",
+                &["label"][..],
+            ),
+            (
+                "HEAD\n",
+                " x",
+                "label\\zX\n",
+                "HEAD labelX<x> END",
+                &["labelX"][..],
+            ),
+            ("HEAD\n", "", "label\n", "HEAD label <> END", &[][..]),
+            (
+                "HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n\\h'|0n'R\n",
+                " x",
+                "",
+                "RE<x> ENDCDEFGHIJKLMNOPQRSTUVW",
+                &["x"][..],
+            ),
+        ] {
+            let source = format!(
+                ".TH PROBE 1\n.SH DESCRIPTION\n{before}.{open}{target}\n{body}.{close}\nEND\n"
+            );
+            let doc =
+                parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+            let text = projected_document_text(&doc);
+            assert_eq!(
+                text.strip_prefix("DESCRIPTION").unwrap(),
+                expected,
+                "{open}: {source}"
+            );
+            let mut links = Links::default();
+            links.visit_section(&doc.sections[0]);
+            let actual: Vec<_> = links
+                .0
+                .iter()
+                .map(|(_, children)| mant_ir::inline_plain_text(children))
+                .collect();
+            assert_eq!(actual, labels, "{open}: {source} {links:?}");
+        }
+    }
+}
+
+#[test]
+fn block_reference_generated_words_replay_at_the_live_cursor() {
+    // CVS mdoc_term.c::termp__a_pre, termp____post and termp__t_pre/post
+    // call term_word for conjunctions, separators and quotes. The UTF-8
+    // oracle yields the following output after removing journal underlines.
+    let head = ".Dd November 28, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n";
+    let reference = ".Rs\n.%A A\n.%A B\n.%T Title\n.%J Journal\n.Re\n.No END\n";
+    for (before, expected) in [
+        ("", "A and B, “Title”, Journal.  END"),
+        (
+            ".No HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'|0n'R\"\n",
+            "READandAB,D“Title”,MJournal.  END",
+        ),
+    ] {
+        let source = format!("{head}{before}{reference}");
+        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+        let text = projected_document_text(&doc);
+        assert_eq!(
+            text.strip_prefix("DESCRIPTION").unwrap(),
+            expected,
+            "{source}"
+        );
+        let mut links = Links::default();
+        links.visit_section(&doc.sections[0]);
+        assert!(links.0.is_empty(), "{source}: {links:?}");
+    }
+}
+
+#[test]
+fn default_nm_replays_the_validated_generated_name() {
+    // mdoc_validate.c::post_nm inserts a text child for a missing operand;
+    // mdoc_term.c prints it in bold. UTF-8 oracle paint removed below.
+    let head =
+        ".Dd November 28, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd test\n.Sh DESCRIPTION\n";
+    for (body, expected) in [
+        (".Nm\n.No END\n", "probe END"),
+        (
+            ".No HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'|0n'R\"\n.Nm\n.No END\n",
+            "REprobeKENDOPQRSTUVW",
+        ),
+    ] {
+        let source = format!("{head}{body}");
+        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+        let text = projected_document_text(&doc);
+        assert_eq!(
+            text.split_once("DESCRIPTION").unwrap().1,
+            expected,
+            "{body}"
+        );
+    }
+}

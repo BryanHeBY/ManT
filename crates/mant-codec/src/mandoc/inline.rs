@@ -44,9 +44,9 @@ pub(super) use node::append_isolated_inline_node;
 pub(in crate::mandoc) use node::{
     append_inline_node_with_siblings, append_inline_node_with_source,
 };
-pub(super) use word_input::append_normalized_word;
 #[cfg(test)]
 use word_input::append_text_node;
+pub(super) use word_input::{append_normalized_word, append_prepared_normalized_word};
 
 #[cfg(test)]
 use font::parse_roff_text_with_font;

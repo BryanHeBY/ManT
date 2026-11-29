@@ -374,7 +374,7 @@ pub(in crate::mandoc) fn append_man_link(
     // post_UR always executes <, the original HEAD word, and >, including an
     // empty logical href. man_UR_pre instead chooses HEAD as its label only
     // if BODY has no child; control-only BODY must not trigger that fallback.
-    builder.append_prepared_text("<");
+    super::word_input::append_prepared_normalized_word(builder, "<");
     builder.tighten_next_boundary();
     if head_is_label {
         builder.append_scope(
@@ -391,7 +391,7 @@ pub(in crate::mandoc) fn append_man_link(
         append_inline_nodes(builder, head, default_name);
     }
     builder.tighten_next_boundary();
-    builder.append_text(">");
+    super::word_input::append_normalized_word(builder, ">");
     append_man_link_body(
         builder,
         first_part_children(node, NodeKind::Tail),

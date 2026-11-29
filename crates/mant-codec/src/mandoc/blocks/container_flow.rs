@@ -5,7 +5,7 @@ use libmandoc_rs::{MacroToken::Mdoc, MdocMacro};
 
 fn append_generated_event(builder: &mut InlineBuilder, event: Event<'_>) {
     match event {
-        Event::Glyph(value) => builder.append_text(&value),
+        Event::Glyph(value) => crate::mandoc::inline::append_normalized_word(builder, &value),
         Event::EnclosureMark { mark, .. } => mark.append_word(builder),
         Event::Anchor(target, source) => {
             builder.append(vec![mant_ir::Inline::anchor_at(target, source)]);
