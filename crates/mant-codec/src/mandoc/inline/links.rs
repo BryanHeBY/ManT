@@ -447,6 +447,7 @@ mod contiguous_uri_tests {
         }
         for source in [
             r"https://z.test\f",
+            r"https://z.test\fX",
             r"https://z.test\zJ",
             r"https://z.test\h'1n'",
             r"https://z.test\l'1n'",
