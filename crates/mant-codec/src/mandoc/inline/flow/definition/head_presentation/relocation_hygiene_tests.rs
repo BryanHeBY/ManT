@@ -27,6 +27,19 @@ fn scrub_removes_only_alias_emptied_wrappers_and_preserves_authored_links() {
     };
     let mut nodes = vec![
         link(vec![Inline::Strong {
+            children: vec![
+                Inline::anchor(format!("{INTERNAL_FIELD_WORD}2:relocated:3")),
+                Inline::Text {
+                    value: String::new(),
+                },
+                Inline::Emphasis {
+                    children: vec![Inline::Code {
+                        value: String::new(),
+                    }],
+                },
+            ],
+        }]),
+        link(vec![Inline::Strong {
             children: vec![Inline::anchor(format!(
                 "{INTERNAL_FIELD_WORD}2:relocated:3"
             ))],

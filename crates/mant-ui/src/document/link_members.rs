@@ -355,11 +355,21 @@ mod tests {
     }
 
     fn check(bundle: &ResolvedContent, receipts: &[LinkLayoutReceipt], web: bool, mail: bool) {
+        check_links(bundle, receipts, true, web, mail);
+    }
+
+    fn check_links(
+        bundle: &ResolvedContent,
+        receipts: &[LinkLayoutReceipt],
+        split: bool,
+        web: bool,
+        mail: bool,
+    ) {
         let (members, _) = LinkMembers::collect(bundle.document.as_ref(), receipts);
         let view = DocumentView::build(bundle, members);
         let rendered = view.render(80);
         for (label, hits) in [
-            ("ZYU", vec![true, false, true]),
+            ("ZYU", vec![split, false, split]),
             ("WEB", vec![web; 3]),
             ("MAIL", vec![mail; 4]),
         ] {
@@ -372,6 +382,14 @@ mod tests {
                     rendered.link_target_at(found.row, found.start_column + offset),
                     expected.then_some(&activation),
                     "{label} at {offset}"
+                );
+            }
+        }
+        if let [bad] = &rendered.search("BAD")[..] {
+            for offset in 0..3 {
+                assert_eq!(
+                    rendered.link_target_at(bad.row, bad.start_column + offset),
+                    None
                 );
             }
         }
@@ -455,7 +473,23 @@ mod tests {
                 children: receipt.expected_children.clone(),
             });
             receipts.push(receipt);
+            let bad = receipts.last().unwrap();
+            let (members, accepted) = LinkMembers::collect(bundle.document.as_ref(), &receipts);
+            let Some(Inline::Link { target, .. }) =
+                bad.origin.resolve_link(bundle.document.as_ref().unwrap())
+            else {
+                unreachable!()
+            };
+            assert!(!accepted);
+            assert_eq!(
+                members.membership.get(&std::ptr::from_ref(target).addr()),
+                Some(&Vec::new())
+            );
             check(&bundle, &receipts, true, true);
+            // An exact but malformed receipt with a duplicate owner still
+            // revokes that owner's positive proof, never another occurrence.
+            receipts.last_mut().unwrap().occurrence = receipts[0].occurrence;
+            check_links(&bundle, &receipts, false, true, true);
         }
     }
 

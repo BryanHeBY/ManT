@@ -382,6 +382,12 @@ mod tests {
             children: vec![text("literal")],
         };
         assert_eq!(described_foreign_writer(&public), None);
+
+        // The parent description can be retired before this wrapper. Final
+        // projection must still unwrap its old ink without erasing public text.
+        let mut projected = vec![marked, public.clone()];
+        crate::mandoc::inline::links::presentation::finalize_accepted_links(&mut projected);
+        assert_eq!(projected, [text("old ink"), public]);
     }
 
     #[test]

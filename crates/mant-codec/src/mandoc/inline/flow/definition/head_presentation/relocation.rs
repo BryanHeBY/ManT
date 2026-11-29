@@ -123,7 +123,7 @@ fn scrub_aliases(nodes: &mut Vec<Inline>) -> bool {
         | Inline::Link { children, .. } => {
             let changed = scrub_aliases(children);
             removed |= changed;
-            !changed || !children.is_empty()
+            !changed || !is_empty_annotation_label(children)
         }
         _ => true,
     });

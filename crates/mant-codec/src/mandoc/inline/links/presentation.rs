@@ -199,8 +199,8 @@ struct AcceptedLabel {
 /// every private placeholder disappears before public IR can be returned.
 pub(in crate::mandoc::inline) fn finalize_accepted_links(nodes: &mut Vec<Inline>) {
     let mut labels = HashMap::new();
-    collect_labels(nodes, &mut labels, None, PhysicalWriter::Authored);
-    if !labels.is_empty() {
+    let has_foreign = collect_labels(nodes, &mut labels, None, PhysicalWriter::Authored);
+    if has_foreign || !labels.is_empty() {
         #[cfg(test)]
         description_runs::observe(&labels);
         resolve_parts(nodes, &labels, &mut HashSet::new());
@@ -212,7 +212,8 @@ fn collect_labels(
     labels: &mut HashMap<AnnotationKey, AcceptedLabel>,
     owned: Option<(AnnotationKey, Part, Option<usize>)>,
     writer: PhysicalWriter,
-) {
+) -> bool {
+    let mut has_foreign = false;
     for node in nodes {
         #[cfg(test)]
         note_visit();
@@ -240,6 +241,7 @@ fn collect_labels(
             (Some((owner, part, fragment)), PhysicalWriter::Authored)
         } else if let Some(epoch) = crate::mandoc::inline::ownership::described_foreign_writer(node)
         {
+            has_foreign = true;
             (owned, PhysicalWriter::Earlier(epoch))
         } else {
             (owned, writer)
@@ -247,7 +249,9 @@ fn collect_labels(
         match node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
-            | Inline::Link { children, .. } => collect_labels(children, labels, owned, writer),
+            | Inline::Link { children, .. } => {
+                has_foreign |= collect_labels(children, labels, owned, writer);
+            }
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 if let Some((owner, part, fragment)) = owned {
                     let label = labels.entry(owner).or_default();
@@ -281,6 +285,7 @@ fn collect_labels(
             Inline::Anchor { .. } => {}
         }
     }
+    has_foreign
 }
 
 // The allocation is unique for a nonempty child vector and does not move on
