@@ -53,11 +53,7 @@ fn bounded_append_with_leading_columns(events: &[RoffInlineEvent], initial: usiz
     let mut has_space = initial != 0;
     for event in events {
         let count = match event {
-            RoffInlineEvent::Text(text)
-                if text
-                    .bytes()
-                    .all(|byte| byte.is_ascii_graphic() || byte == b' ') =>
-            {
+            RoffInlineEvent::Text(text) if is_bounded_native_text(text) => {
                 let spaces = text.bytes().filter(|&byte| byte == b' ').count();
                 let ink = text.len() - spaces;
                 has_space |= spaces != 0;
@@ -80,6 +76,17 @@ fn bounded_append_with_leading_columns(events: &[RoffInlineEvent], initial: usiz
             | RoffInlineEvent::Link(_) => 0,
             RoffInlineEvent::ZeroWidthGlyph if has_link => 1,
             RoffInlineEvent::Glyph(text, _) if text == "\u{a0}" => 5,
+            RoffInlineEvent::Glyph(text, GlyphInput::Codepoint)
+                if text
+                    .chars()
+                    .all(|ch| !ch.is_whitespace() && !ch.is_control()) =>
+            {
+                // preconv.c encodes literal UTF-8 as Unicode escapes.
+                // term.c::encode1 counts each scalar and its decoration
+                // in raw slots, independent of its displayed width.
+                ink_after_marker |= marker && !text.is_empty();
+                text.chars().count().saturating_mul(5)
+            }
             _ => return false,
         };
         let Some(left) = remaining.checked_sub(count) else {
