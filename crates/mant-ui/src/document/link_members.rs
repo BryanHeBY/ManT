@@ -33,11 +33,7 @@ impl LinkMembers {
             else {
                 // SourceBoundLinkLayout cannot name another document; a
                 // failed structural check cannot be interpreted as Whole.
-                if matches!(restriction.target, LinkTarget::Email { .. }) {
-                    members.restrict_unidentified_email = true;
-                } else {
-                    members.restrict_unidentified = true;
-                }
+                members.restrict_kind(&restriction.target);
                 continue;
             };
             members
@@ -62,12 +58,19 @@ impl LinkMembers {
         let mut occurrences = HashMap::new();
         let mut budget = 1024 * 1024;
         let mut supported = receipts.len() <= 1000;
+        let mut restricted = Self::default();
+        // Inspect only target kinds beyond the work cap; never resolve their
+        // potentially expensive paths or retain their receipt data.
+        for receipt in receipts.iter().skip(1000) {
+            restricted.restrict_kind(&receipt.target);
+        }
         for receipt in receipts.iter().take(1000) {
             let Some(Inline::Link {
                 target, children, ..
             }) = document.and_then(|document| receipt.origin.resolve_link(document))
             else {
                 supported = false;
+                restricted.restrict_kind(&receipt.target);
                 continue;
             };
             // The paired loader supplies this position. An unrecognized
@@ -81,6 +84,7 @@ impl LinkMembers {
             };
             if !supported_target || target != &receipt.target {
                 supported = false;
+                restricted.restrict_kind(&receipt.target);
                 continue;
             }
             let address = std::ptr::from_ref(target).addr();
@@ -117,11 +121,20 @@ impl LinkMembers {
         (
             Self {
                 membership: ranges,
-                restrict_unidentified: receipts.len() > 1000,
-                restrict_unidentified_email: receipts.len() > 1000,
+                restrict_unidentified: restricted.restrict_unidentified,
+                restrict_unidentified_email: restricted.restrict_unidentified_email,
             },
             supported,
         )
+    }
+
+    #[cfg(feature = "native-link-layout")]
+    fn restrict_kind(&mut self, target: &LinkTarget) {
+        match target {
+            LinkTarget::External { .. } => self.restrict_unidentified = true,
+            LinkTarget::Email { .. } => self.restrict_unidentified_email = true,
+            _ => {}
+        }
     }
 
     pub(super) fn cursor(&self) -> MemberCursor<'_> {
@@ -256,6 +269,182 @@ impl MemberCursor<'_> {
         }
         if start < text.len() {
             emit(admitted.then_some(target), &text[start..]);
+        }
+    }
+}
+
+#[cfg(all(test, feature = "native-link-layout"))]
+mod tests {
+    use super::*;
+    use crate::document::{DocumentView, RenderedSelection, TextPosition};
+    use mant_ir::{
+        Block, ContentBlockStep, ContentInlineRoot, ContentLocation, DocumentMeta, DocumentSource,
+        ResolvedContent, SourceFormat,
+    };
+
+    fn external() -> LinkTarget {
+        LinkTarget::External {
+            uri: "https://example.test".into(),
+        }
+    }
+
+    fn email() -> LinkTarget {
+        LinkTarget::Email {
+            address: "a@example.test".into(),
+        }
+    }
+
+    fn fixture() -> (ResolvedContent, Vec<LinkLayoutReceipt>) {
+        let targets = [external(), external(), email()];
+        let labels = ["ZYU", "WEB", "MAIL"];
+        let mut children = Vec::new();
+        for (target, label) in targets.iter().zip(labels) {
+            if !children.is_empty() {
+                children.push(Inline::Text { value: " ".into() });
+            }
+            children.push(Inline::Link {
+                target: target.clone(),
+                title: None,
+                children: vec![Inline::Text {
+                    value: label.into(),
+                }],
+            });
+        }
+        let receipt = LinkLayoutReceipt {
+            origin: ContentLocation::Content {
+                sections: vec![],
+                blocks: vec![ContentBlockStep::Block { index: 0 }],
+                root: ContentInlineRoot::Inlines,
+                path: vec![0],
+            },
+            occurrence: 1,
+            target: external(),
+            expected_children: vec![Inline::Text {
+                value: "ZYU".into(),
+            }],
+            members: vec![0..1, 2..3],
+        };
+        let document = Document {
+            parser: None,
+            source: DocumentSource {
+                format: SourceFormat::Markdown,
+                path: None,
+            },
+            meta: DocumentMeta::default(),
+            heading: None,
+            fragment_aliases: vec![],
+            diagnostics: vec![],
+            blocks: vec![Block::Paragraph {
+                children,
+                inline_layout: Default::default(),
+                layout: Default::default(),
+                source: None,
+            }],
+            sections: vec![],
+        };
+        (
+            ResolvedContent {
+                label: "fixture".into(),
+                address: None,
+                document: Some(document),
+                tldr: None,
+            },
+            vec![receipt],
+        )
+    }
+
+    fn check(bundle: &ResolvedContent, receipts: &[LinkLayoutReceipt], web: bool, mail: bool) {
+        let (members, _) = LinkMembers::collect(bundle.document.as_ref(), receipts);
+        let view = DocumentView::build(bundle, members);
+        let rendered = view.render(80);
+        for (label, hits) in [
+            ("ZYU", vec![true, false, true]),
+            ("WEB", vec![web; 3]),
+            ("MAIL", vec![mail; 4]),
+        ] {
+            let [found] = rendered.search(label).try_into().unwrap();
+            let activation = view
+                .activation_target(&if label == "MAIL" { email() } else { external() })
+                .unwrap();
+            for (offset, expected) in hits.into_iter().enumerate() {
+                assert_eq!(
+                    rendered.link_target_at(found.row, found.start_column + offset),
+                    expected.then_some(&activation),
+                    "{label} at {offset}"
+                );
+            }
+        }
+        let [first] = rendered.search("ZYU").try_into().unwrap();
+        let [last] = rendered.search("MAIL").try_into().unwrap();
+        assert_eq!(
+            rendered.selected_text(RenderedSelection {
+                anchor: TextPosition {
+                    row: first.row,
+                    column: first.start_column
+                },
+                focus: TextPosition {
+                    row: last.row,
+                    column: last.end_column - 1
+                },
+            }),
+            "ZYU WEB MAIL"
+        );
+    }
+
+    #[test]
+    fn unidentified_receipts_restrict_expected_kind_only() {
+        let (bundle, genuine) = fixture();
+        for expected in [external(), email()] {
+            for mismatch in [false, true] {
+                let mut receipts = genuine.clone();
+                let mut bad = genuine[0].clone();
+                bad.occurrence = 2;
+                bad.target = expected.clone();
+                if mismatch {
+                    // Resolve to the other kind, which must stay unaffected.
+                    if let ContentLocation::Content { path, .. } = &mut bad.origin {
+                        *path = vec![if matches!(expected, LinkTarget::External { .. }) {
+                            4
+                        } else {
+                            2
+                        }];
+                    }
+                } else if let ContentLocation::Content { path, .. } = &mut bad.origin {
+                    *path = vec![99];
+                }
+                receipts.push(bad);
+                check(
+                    &bundle,
+                    &receipts,
+                    matches!(expected, LinkTarget::Email { .. }),
+                    matches!(expected, LinkTarget::External { .. }),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn overflow_restricts_only_kinds_in_unresolved_tail() {
+        let (bundle, genuine) = fixture();
+        for kind in [external(), email()] {
+            let mut receipts = genuine.clone();
+            // Unsupported origins in the retained prefix restrict no other kind.
+            let mut filler = genuine[0].clone();
+            filler.target = LinkTarget::Section {
+                id: "unused".into(),
+            };
+            if let ContentLocation::Content { path, .. } = &mut filler.origin {
+                *path = vec![99];
+            }
+            receipts.resize(1000, filler.clone());
+            filler.target = kind.clone();
+            receipts.push(filler);
+            check(
+                &bundle,
+                &receipts,
+                matches!(kind, LinkTarget::Email { .. }),
+                matches!(kind, LinkTarget::External { .. }),
+            );
         }
     }
 }
