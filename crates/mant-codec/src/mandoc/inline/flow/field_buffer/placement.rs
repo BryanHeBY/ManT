@@ -1143,6 +1143,44 @@ impl FieldBuffer {
         None
     }
 
+    /// A graphless word can advance over a drawn SP without replacing it.
+    /// Before the next graph, term_field() prints the preserved run and
+    /// every surviving entry SP (term.c:389–427, 573–589, 720–772, 860–872).
+    pub(in crate::mandoc::inline::flow) fn retained_gap_after_graphless_word(
+        &self,
+        first_content: usize,
+        word_start: usize,
+        plain_output: bool,
+    ) -> Option<RetainedMotionGap> {
+        let gap = self.retained_motion_gap(first_content, word_start, plain_output)?;
+        if gap.marker >= word_start || self.projection_length(gap.marker, gap.marker + 1) != 0 {
+            return None;
+        }
+        match self.cells[gap.marker] {
+            FieldCell::FixedDrawingAdvance(1..) => Some(gap),
+            FieldCell::DrawnSpaces(1..) if first_content >= word_start => {
+                // Graphless words can leave more SP, NBRZW, and line TABREF
+                // slots. A row break, ink, or a retreat breaks this proof.
+                let tail = self.cells.get(gap.marker + 1..first_content)?;
+                let mut graphless_slot = false;
+                for cell in tail {
+                    match cell {
+                        FieldCell::ZeroWidthGraph | FieldCell::TabReference => {
+                            graphless_slot = true
+                        }
+                        FieldCell::DrawnSpaces(_)
+                        | FieldCell::FixedDrawingAdvance(_)
+                        | FieldCell::BreakableBlank
+                        | FieldCell::NonBreakingBlank => {}
+                        _ => return None,
+                    }
+                }
+                graphless_slot.then_some(gap)
+            }
+            _ => None,
+        }
+    }
+
     fn pass_start_for(&self, end: usize) -> usize {
         // Once incremental term_fill() commits an earlier pass, `self.resume`
         // advances past `end`; use that committed pass's start as the floor

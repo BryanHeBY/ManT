@@ -355,8 +355,10 @@ impl BlockState {
                 let follows_head = source_node.is_some_and(|node| {
                     let before_explicit_break = node.macro_token.as_ref()
                         == Some(&libmandoc_rs::MacroToken::Roff(libmandoc_rs::RoffMacro::Br));
-                    self.formatter
-                        .definition_body_closes_independent_literal_row(before_explicit_break)
+                    self.run_in_head_closed_by_request
+                        || self
+                            .formatter
+                            .definition_body_closes_independent_literal_row(before_explicit_break)
                 });
                 self.with_row_builder(RowOwner::Literal, |builder| {
                     builder.execute_native_literal_source_newline(follows_head)
@@ -444,14 +446,22 @@ impl BlockState {
     /// closed HEAD; a distinct completed literal receipt must survive the
     /// initial-code-row reading exception (mdoc_term.c:314-317, term.c:475-481).
     pub(in crate::mandoc::blocks) fn preserve_completed_continued_body_row(&mut self) {
-        if !self.formatter.definition_body_follows_head_source_close()
+        if !(self.run_in_head_closed_by_request
+            || self.formatter.definition_body_follows_head_source_close())
             || !self.formatter.execution.source_row_continues()
             || self.row_owner(true) != RowOwner::Literal
         {
             return;
         }
+        self.preserve_completed_independent_literal_row();
+    }
+
+    fn preserve_completed_independent_literal_row(&mut self) {
         let nodes = self.literal.output_nodes_mut();
         if !mant_ir::has_printable_character(nodes)
+            && !nodes
+                .first()
+                .is_some_and(crate::mandoc::literal_reading::is_independent_body_row)
             && crate::mandoc::inline::trailing_completed_row_origins(nodes)
                 == [CompletedRowOrigin::LiteralText]
         {
@@ -473,36 +483,37 @@ impl BlockState {
             && !self.paragraph.is_empty()
             && self.literal.is_empty()
         {
-            let shared_native_row = self.formatter.definition_head_row_pending()
-                && self.formatter.execution.has_live_native_run_in_row();
-            let changed =
-                self.pre_break_with_owner(RowOwner::Paragraph, CompletedRowOrigin::Layout);
-            // A diagnostic run-in separator can consist entirely of deferred
-            // blanks. pre_br consumes its native cells without projecting an
-            // IR delimiter; a later BODY word does not share that closed row.
-            if changed
-                || shared_native_row && !self.formatter.execution.has_live_native_run_in_row()
-            {
-                self.run_in_mode_row = RunInModeRow::Closed;
-            }
+            self.pre_break_with_owner(RowOwner::Paragraph, CompletedRowOrigin::Layout);
         } else {
             self.pre_break_request_in_source_mode(no_fill);
         }
     }
 
     pub(in crate::mandoc::blocks) fn pre_break_request_in_source_mode(&mut self, no_fill: bool) {
-        let _ = self.pre_break_with_owner(
+        self.pre_break_with_owner(
             self.row_owner(no_fill),
             CompletedRowOrigin::for_source_mode(no_fill),
         );
     }
 
-    fn pre_break_with_owner(&mut self, owner: RowOwner, origin: CompletedRowOrigin) -> bool {
+    fn pre_break_with_owner(&mut self, owner: RowOwner, origin: CompletedRowOrigin) {
         self.note_relocated_body_ink_before_boundary();
+        let had_run_in_setup = self.formatter.definition_before_visible()
+            && self.formatter.execution.has_live_native_run_in_row();
+        let independent_body_row = self.run_in_head_closed_by_request;
         self.formatter.note_definition_boundary();
-        let closed = self.with_row_builder(owner, |builder| {
-            builder.control_line_break_with_origin(origin)
+        self.with_row_builder(owner, |builder| {
+            builder.control_line_break_with_origin(origin);
         });
+        // pre_br calls term_newln before changing BRIND (roff_term.c:69–78).
+        // A later NBRZW word can end its own BODY row once the shared input
+        // and device row have both retired, even if the close had no IR break.
+        self.run_in_head_closed_by_request |= had_run_in_setup
+            && !self.formatter.execution.has_live_native_run_in_row()
+            && !self.formatter.execution.has_open_native_device_row();
+        if independent_body_row && owner == RowOwner::Literal {
+            self.preserve_completed_independent_literal_row();
+        }
         if owner == RowOwner::Paragraph
             && let Some(origin) = self.hanging_origin
             && self.formatter.execution.has_open_native_device_row()
@@ -521,7 +532,6 @@ impl BlockState {
         }
         self.formatter.retire_no_fill_row_projection();
         self.settle_definition_line_boundary();
-        closed
     }
 
     pub(in crate::mandoc::blocks) fn no_break_formatter_flush(&mut self) {

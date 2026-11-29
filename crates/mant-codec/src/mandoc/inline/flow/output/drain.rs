@@ -427,7 +427,7 @@ impl InlineBuilder {
         &mut self,
         origin: CompletedRowOrigin,
         follows_head_source_close: bool,
-        closed_mode_row: bool,
+        closed_request_row: bool,
     ) {
         if self
             .execution
@@ -436,8 +436,13 @@ impl InlineBuilder {
             .is_some_and(|state| state.run_in_continuation)
         {
             self.finish_run_in_field_row_with_body_gap(
-                closed_mode_row
+                closed_request_row
                     || origin == CompletedRowOrigin::LiteralText && follows_head_source_close,
+                if closed_request_row {
+                    origin
+                } else {
+                    CompletedRowOrigin::Layout
+                },
             );
         } else {
             self.execute_native_newline_with_origin(origin);
@@ -448,10 +453,14 @@ impl InlineBuilder {
     /// Settle run-in output after the caller's native post.
     /// An IR paragraph drain or a Preserve return must not invoke this.
     pub(in crate::mandoc) fn finish_run_in_field_row(&mut self) {
-        self.finish_run_in_field_row_with_body_gap(false);
+        self.finish_run_in_field_row_with_body_gap(false, CompletedRowOrigin::Layout);
     }
 
-    fn finish_run_in_field_row_with_body_gap(&mut self, follows_head_source_close: bool) {
+    fn finish_run_in_field_row_with_body_gap(
+        &mut self,
+        follows_head_source_close: bool,
+        body_gap_origin: CompletedRowOrigin,
+    ) {
         // This entry represents the real BODY post, including the ordinary
         // no-field path. term_newln() selects NOSPACE before testing cells.
         self.tighten_next_boundary();
@@ -511,9 +520,16 @@ impl InlineBuilder {
                     .is_some_and(|field| self.has_unprinted_run_in_tail(field))
                 && !self.trailing_row_has_printable_character();
             self.retire_native_field_with_device(native.as_ref());
-            self.record_completed_vertical_rows(u16::from(
-                (extra_row_end || body_gap) && !closes_represented_head,
-            ));
+            self.record_completed_rows(
+                u16::from((extra_row_end || body_gap) && !closes_represented_head),
+                if body_gap {
+                    // A run-in setup consumed by pre_br cannot donate
+                    // padding to this independent literal BODY row.
+                    body_gap_origin
+                } else {
+                    CompletedRowOrigin::Layout
+                },
+            );
         }
         if let Some(state) = &mut self.execution.definition {
             state.field_buffer.clear();

@@ -55,6 +55,7 @@ impl DefinitionGeometry {
         origin: SourceIndent,
         body_origin: SourceIndent,
         terms: &[Vec<Inline>],
+        hangs: bool,
     ) -> (HeadBodyRelation, DefinitionLayout) {
         let body_indent_columns = body_origin.offset_from(origin);
         let relation = match self.placement {
@@ -77,7 +78,8 @@ impl DefinitionGeometry {
         // HEAD row. Resolve this preference once, instead of making each
         // renderer infer it from historical rows. Leading empty rows alone
         // do not consume that origin (term.c:134-136,205-207,235-253).
-        if head_body_relation == HeadBodyRelation::separated()
+        if hangs
+            && head_body_relation == HeadBodyRelation::separated()
             && body_alignment == DefinitionBodyAlignment::Indented
             && final_head_has_completed_content_row(terms)
         {

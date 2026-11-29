@@ -90,13 +90,11 @@ fn bare_zero_advance_keeps_generated_closing_glyph_in_its_row() {
 #[test]
 fn author_split_restarts_an_overrun_tag_field() {
     // Exact inputs rerun with pristine five profiles before this assertion.
-    // AfterTerm is a responsive preference after a printed prior HEAD row,
-    // independent of the native restarted-field columns.
     // Fixed CVS -Tascii: an author split that overruns the tag field ends
     // its row (term.c:250-253 through mdoc_term.c:1084-1085), but the
     // field restarts — NOBREAK and BRIND survive until the item post — so
     // the next author word is the restarted field's first word and BODY
-    // shares ITS row (`LONGTEXT A` / `Bob     BODY`), not a fresh block.
+    // shares ITS row at the configured body column (`Bob     BODY`).
     let item = definition_item_from_source(
         ".Bl -tag -width 6n\n.It Xo\n.No LONGTEXT\n.No A\n.An -split\n.An Bob\n.Xc\n.No BODY\n.El\n",
     );
@@ -104,7 +102,7 @@ fn author_split_restarts_an_overrun_tag_field() {
         (item.head_body_relation, item.layout.body_alignment),
         (
             HeadBodyRelation::separated(),
-            mant_ir::DefinitionBodyAlignment::AfterTerm
+            mant_ir::DefinitionBodyAlignment::Indented
         ),
         "{item:#?}"
     );
@@ -136,7 +134,7 @@ fn author_split_families_keep_the_reference_row_shapes() {
             2,
             (
                 HeadBodyRelation::separated(),
-                mant_ir::DefinitionBodyAlignment::AfterTerm,
+                mant_ir::DefinitionBodyAlignment::Indented,
             ),
         ),
         (

@@ -251,7 +251,12 @@ pub(super) fn definition_item(
         (empty_head_rows, carried_head_rows, retired_head_gap),
         &observed,
     );
-    let layout = geometry.layout(indent_columns, body_origin, &terms);
+    let hangs = matches!(
+        flow.head.author_break_effect(),
+        crate::mandoc::inline::AuthorBreakEffect::Field { flags, .. }
+            if flags.contains(crate::mandoc::inline::FieldFlag::Hang)
+    );
+    let layout = geometry.layout(indent_columns, body_origin, &terms, hangs);
     let item = assemble_definition_item(
         terms,
         description,
