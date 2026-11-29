@@ -336,8 +336,8 @@ mod tests {
             diagnostics: vec![],
             blocks: vec![Block::Paragraph {
                 children,
-                inline_layout: Default::default(),
-                layout: Default::default(),
+                inline_layout: mant_ir::InlineLayout::default(),
+                layout: mant_ir::LayoutHint::default(),
                 source: None,
             }],
             sections: vec![],
