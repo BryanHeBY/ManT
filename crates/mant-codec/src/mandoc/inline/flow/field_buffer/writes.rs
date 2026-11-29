@@ -112,6 +112,12 @@ impl FieldBuffer {
     ) -> usize {
         debug_assert!((1..=2).contains(&ordinary_spaces));
         let separator = usize::from(!tight) * if kept { 1 } else { ordinary_spaces };
+        if self.cursor_only_paint == CursorOnlyPaint::Intact && separator <= self.cells.len() {
+            // The preceding cursor-only word ended at raw column zero.
+            // bufferc() advances over existing bytes for both SP and
+            // NBRSP (term.c:573–581, 859–870); it adds no separator cell.
+            return 0;
+        }
         if separator > 0 {
             if kept {
                 self.push_non_breaking_blank();
@@ -231,7 +237,10 @@ impl FieldBuffer {
 
     pub(in crate::mandoc::inline::flow) fn note_tab_reference(&mut self) {
         // A source row only inserts TABREF after native buffer writes.
-        if !self.cells.is_empty() && self.write_cursor.retreat() == 0 {
+        if !self.cells.is_empty()
+            && self.write_cursor.retreat() == 0
+            && self.cursor_only_paint != CursorOnlyPaint::Intact
+        {
             if let Some(tail) = &mut self.device_tail
                 && !tail.note_tab_reference()
             {
@@ -666,9 +675,7 @@ impl FieldBuffer {
         // An unknown cursor must not certify later writes. Consecutive
         // cursor-only events can retain the unchanged raw paint.
         if self.cursor_only_paint == CursorOnlyPaint::Intact
-            && !writes
-                .iter()
-                .any(|write| matches!(write, FieldWrite::UnprovedCursorOnly))
+            && !matches!(writes, [FieldWrite::UnprovedCursorOnly])
         {
             self.cursor_only_paint = CursorOnlyPaint::Unproved;
         }

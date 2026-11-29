@@ -1,6 +1,72 @@
 use super::*;
 
 #[test]
+fn origin_reset_proof_excludes_words_that_write_native_cells() {
+    use crate::mandoc::inline::flow::native_slots::ReplayDomain;
+
+    // In the exact pinned A/marked Q/Pq fixture, |0 alone preserves A.
+    // |0 then Z replaces A, Z then |0 adds Z to the final row, and |0
+    // then NBRZW removes A from the printed row (term.c:659–718, 799–801,
+    // 859–872, 921–925). None of those three operands is cursor-only.
+    for (operand, cursor_only, continues) in [
+        (r"\h'|0n'", true, None),
+        (r"\h'-1n'\h'|0n'", true, None),
+        (r"\fR\h'|0n'", true, None),
+        (r"\h'|0n'\c", true, Some(true)),
+        (r"\h'|0n'Z", false, None),
+        (r"Z\h'|0n'", false, None),
+        (r"\h'|0n'\&", false, None),
+    ] {
+        let mut font = FontState::new();
+        let mut zero = ZeroAdvanceState::new();
+        let execution = parse_roff_text_with_zero_advance(
+            operand,
+            TextExecutionContext {
+                font: &mut font,
+                zero_advance: &mut zero,
+                defer_leading_blanks: false,
+                line_width_units: 78 * 24,
+                slot_entry: SlotEntry {
+                    domain: ReplayDomain::Filled,
+                    cursor: EntryCursor::NeedsReplay,
+                    automatic_blanks: 1,
+                    ..SlotEntry::default()
+                },
+                table_field_units: None,
+                table_leading_blanks: 0,
+                prove_pending_run_in_head: false,
+                policy: TextExecutionPolicy {
+                    recognize_generated_references: false,
+                    record_native_cells: true,
+                    field_authoritative: true,
+                    word_space: crate::mandoc::roff_escape::WordSpace::Breakable,
+                },
+            },
+        );
+        assert_eq!(
+            matches!(
+                execution.native_writes.as_slice(),
+                [FieldWrite::UnprovedCursorOnly]
+            ),
+            cursor_only,
+            "{operand:?}: {:?}",
+            execution.native_writes
+        );
+        if !cursor_only {
+            assert!(
+                execution
+                    .native_writes
+                    .iter()
+                    .any(|write| matches!(write, FieldWrite::UnprovedMotion)),
+                "{operand:?}: {:?}",
+                execution.native_writes
+            );
+        }
+        assert_eq!(execution.source_continuation, continues, "{operand:?}");
+    }
+}
+
+#[test]
 fn contiguous_deferred_source_spaces_use_one_run_receipt() {
     use crate::mandoc::inline::flow::field_buffer::FieldWrite;
 

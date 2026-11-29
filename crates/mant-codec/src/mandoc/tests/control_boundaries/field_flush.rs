@@ -1,6 +1,57 @@
 use super::*;
 
 #[test]
+fn cursor_only_words_keep_accepted_overprint_in_live_line_fields() {
+    // Exact sources ran the pinned ASCII and UTF-8 backends. The last
+    // native row contains Q\x08Q (\x08X), so X covers the opener.
+    // term_word() and term_tab_ref() (term.c:573–581, 678–718, 859–878)
+    // leave the field's paint in place when the cursor returns to zero.
+    let header =
+        ".Dd September 28, 2026\n.Dt TEST 1\n.Os\n.Sh NAME\n.Nm test\n.Nd probe\n.Sh DESCRIPTION\n";
+    let words = ".No \"A\\p \" Sy \"Q\\z\"\n.Pq X\n";
+    for (before, after, expected) in [
+        ("", "", "A\nQ X)"),
+        (".Bl -tag -width 4n\n.It TERM\n", ".El\n", "A\nQ X)"),
+        (".Bl -inset\n.It TERM\n", ".El\n", " A\nQ X)"),
+        (".Bl -diag\n.It TERM\n", ".El\n", "  A\nQ X)"),
+    ] {
+        for motion in [
+            ".No \"\\h'|0n'\"\n",
+            ".No \"\\h'|0n'\"\n.No \"\\h'|0n'\"\n",
+            ".No \"\\h'-1n'\\h'|0n'\"\n",
+            ".No \"\\fR\\h'|0n'\"\n",
+            ".No \"\\h'|0n'\\c\"\n",
+        ] {
+            let source = format!("{header}{before}{words}{motion}{after}.Sh NEXT\nDone.\n");
+            let document =
+                parse_manual_bytes(std::path::Path::new("cursor-paint.1"), source.as_bytes())
+                    .unwrap();
+            let section = document
+                .sections
+                .iter()
+                .find(|s| s.id == "description")
+                .unwrap();
+            let mut blocks = section.blocks.as_slice();
+            if let [Block::DefinitionList { items, .. }] = blocks {
+                let [item] = items.as_slice() else {
+                    panic!("{source}")
+                };
+                assert_eq!(inline_text(&item.terms[0]), "TERM", "{source}");
+                blocks = &item.description;
+            }
+            let [Block::Paragraph { children, .. }] = blocks else {
+                panic!("{source}: {blocks:#?}");
+            };
+            assert_eq!(inline_text(children), expected, "{source}");
+            assert_eq!(
+                document.sections.last().unwrap().heading.plain_text(),
+                "NEXT"
+            );
+        }
+    }
+}
+
+#[test]
 fn no_break_flush_retires_its_native_cells_without_ending_the_device_row() {
     // Six exact sources ran pristine UTF-8/ASCII/tree/lint before these
     // assertions. roff_term_pre_mc() holds NOBREAK through term_flushln();

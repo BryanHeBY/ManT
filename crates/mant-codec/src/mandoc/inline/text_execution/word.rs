@@ -21,6 +21,22 @@ impl WordExecution {
         }
     }
 
+    pub(super) fn retain_cursor_only_field(
+        &mut self,
+        events: &[RoffInlineEvent],
+        context: &mut TextExecutionContext<'_>,
+    ) {
+        // Geometry replay could not import the prior slots. Execute the
+        // word's registers and carry the proof of unchanged field paint.
+        for (index, event) in events.iter().enumerate() {
+            if !matches!(event, RoffInlineEvent::HorizontalMotion { .. }) {
+                self.append_source_event(event, context, index + 1 == events.len());
+            }
+        }
+        self.native_writes
+            .push(super::FieldWrite::UnprovedCursorOnly);
+    }
+
     pub(super) fn append_source_event(
         &mut self,
         event: &RoffInlineEvent,

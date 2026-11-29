@@ -168,6 +168,58 @@ fn fresh_no_fill_motion(events: &[RoffInlineEvent], context: &TextExecutionConte
         )
 }
 
+pub(super) fn proves_origin_reset_without_writes(
+    events: &[RoffInlineEvent],
+    context: &TextExecutionContext<'_>,
+) -> bool {
+    let entry = &context.slot_entry;
+    if !context.policy.record_native_cells
+        || !context.policy.field_authoritative
+        || !(is_filled_line_domain(entry.domain)
+            || entry.scoped_line_replay == ScopedLineReplay::Detached)
+        || !entry.cursor.has_input()
+        || context.zero_advance.is_armed()
+    {
+        return false;
+    }
+    // term_word() advances col for its separator even when bufferc() did
+    // not write a blank. This lower bound proves a preceding relative
+    // retreat stays in the field. A move to absolute zero can only go
+    // backwards. The buffer checks the outstanding BACKBEFORE flag
+    // separately (term.c:573–581, 678–718, 859–870).
+    let mut column_floor = entry.automatic_blanks * 24;
+    let mut at_origin = false;
+    for event in events {
+        match event {
+            RoffInlineEvent::HorizontalMotion {
+                argument: Some(argument),
+                ..
+            } => {
+                let absolute = argument.strip_prefix('|');
+                let Some((length, "")) =
+                    libmandoc_rs::TableColumnMetrics::motion_argument(absolute.unwrap_or(argument))
+                else {
+                    return false;
+                };
+                match (absolute.is_some(), length) {
+                    (true, 0) => {
+                        at_origin = true;
+                        column_floor = 0;
+                    }
+                    (false, ..=0) if (length.unsigned_abs() as usize) <= column_floor => {
+                        column_floor -= length.unsigned_abs() as usize / 24 * 24;
+                    }
+                    _ => return false,
+                }
+            }
+            RoffInlineEvent::Font(_) | RoffInlineEvent::PreviousFont | RoffInlineEvent::NoSpace => {
+            }
+            _ => return false,
+        }
+    }
+    at_origin
+}
+
 fn trailing_relative_retreat(mut events: &[RoffInlineEvent]) -> bool {
     while let Some((RoffInlineEvent::NoSpace, rest)) = events.split_last() {
         events = rest;

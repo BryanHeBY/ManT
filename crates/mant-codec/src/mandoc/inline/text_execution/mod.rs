@@ -221,6 +221,10 @@ fn execute_formatter_word_events(
     } else {
         None
     };
+    if geometry_word::proves_origin_reset_without_writes(events, &context) {
+        word.retain_cursor_only_field(events, &mut context);
+        return finish_text_execution(events, context.zero_advance, word);
+    }
     let entry_decorated = native_writes::has_native_decoration(context.font.current);
     let mut non_font_opaque = false;
     let mut wrote_decorated = false;
@@ -289,8 +293,7 @@ fn execute_formatter_word_events(
         }
     }
     if unproved_motion || unrecorded_prior_edit(prior_edit, &word.native_writes) {
-        word.native_writes
-            .push(unproved_motion_write(events, context.slot_entry.domain));
+        word.native_writes.push(FieldWrite::UnprovedMotion);
     }
     if (non_font_opaque
         || wrote_decorated
@@ -310,23 +313,6 @@ fn execute_formatter_word_events(
     word.finish_content_prefix();
     word.flush_segment();
     finish_text_execution(events, context.zero_advance, word)
-}
-
-fn unproved_motion_write(
-    events: &[RoffInlineEvent],
-    domain: super::flow::native_slots::ReplayDomain,
-) -> FieldWrite {
-    // term.c:678-718: exact absolute zero moves col without encoding a
-    // byte. The buffer still tests BACKBEFORE because it can move origin.
-    if domain == super::flow::native_slots::ReplayDomain::Filled
-        && matches!(events, [RoffInlineEvent::HorizontalMotion { argument: Some(value), .. }]
-            if value.strip_prefix('|').and_then(libmandoc_rs::TableColumnMetrics::motion_argument)
-                .is_some_and(|(units, remainder)| units == 0 && remainder.is_empty()))
-    {
-        FieldWrite::UnprovedCursorOnly
-    } else {
-        FieldWrite::UnprovedMotion
-    }
 }
 
 fn unrecorded_prior_edit(edit: Option<PriorSlotEdit>, writes: &[FieldWrite]) -> bool {
