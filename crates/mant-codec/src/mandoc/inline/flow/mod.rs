@@ -423,6 +423,9 @@ mod font_state_tests;
 pub(in crate::mandoc) enum PendingBoundary {
     Ordinary,
     Tight,
+    /// Do not copy the native word separator into the fresh reading owner
+    /// following a standalone equation. The physical stream stays joined.
+    DetachedEquation,
     /// A committed device field already projects its separator. The next
     /// IR word joins that padding, but native MC cleared NOSPACE and still
     /// buffers `term_word()`'s automatic blank (roff_term.c:147-151).
@@ -435,7 +438,10 @@ pub(in crate::mandoc) enum PendingBoundary {
 
 impl PendingBoundary {
     const fn is_tight(self) -> bool {
-        matches!(self, Self::Tight | Self::PrefixJoin | Self::CommittedField)
+        matches!(
+            self,
+            Self::Tight | Self::PrefixJoin | Self::CommittedField | Self::DetachedEquation
+        )
     }
 
     pub(super) const fn is_native_tight(self) -> bool {

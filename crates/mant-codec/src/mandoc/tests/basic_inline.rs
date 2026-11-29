@@ -129,7 +129,7 @@ fn quote_enclosure_angle_marks_follow_the_sole_mt_child_topology() {
 fn native_mdoc_generated_sentences_have_own_row_boundaries() {
     let document = parse_manual_bytes(
         std::path::Path::new("generated-mdoc-rows.1"),
-        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\nBefore\n.Ex -std example\n.Rv -std example\nAfter\n.Sh LIBRARY\n.Lb libc\n.Lb libm\nAFTER\n",
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\nBefore\n.No \"A\\zX\"\n.Ex -std example\n.No \"B\\zY\"\n.Rv -std example\nAfter\n.Lb libc\nNEXT\n.Sh LIBRARY\n.Lb libc\n.Lb libm\nAFTER\n",
     )
     .unwrap();
     let description = document.sections[0]
@@ -150,11 +150,25 @@ fn native_mdoc_generated_sentences_have_own_row_boundaries() {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(description.starts_with("Before\n"), "{description:?}");
+    assert!(description.starts_with("Before AX\n"), "{description:?}");
     assert!(
         description
             .lines()
-            .any(|line| line.starts_with("The example() function")),
+            .nth(1)
+            .unwrap()
+            .starts_with("The example utility"),
+        "{description:?}"
+    );
+    assert!(
+        description.lines().nth(1).unwrap().ends_with("BY"),
+        "{description:?}"
+    );
+    assert!(description.ends_with("(libc, -lc) NEXT"), "{description:?}");
+    assert!(
+        description
+            .lines()
+            .nth(2)
+            .is_some_and(|line| line.starts_with("The example() function")),
         "{description:?}",
     );
     assert_eq!(
@@ -240,4 +254,70 @@ fn centered_mdoc_display_keeps_aligned_rows_and_clears_alignment_at_post() {
             .iter()
             .all(|hint| hint.alignment == mant_ir::TextAlignment::Left)
     );
+}
+
+#[test]
+fn nested_mdoc_display_clears_center_only_when_its_own_mode_is_centered() {
+    use mant_ir::TextAlignment::{Center, Left};
+    for (inner_kind, after_inner) in [("centered", Left), ("filled", Center), ("literal", Center)] {
+        // Nested centered Bd clears the shared device CENTER bit at its post.
+        // Filled/literal do not set or clear it; their outer Bd still owns it.
+        let source = format!(
+            ".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\n.Bd -centered -compact\nOUTER ONE\n.Bd -{inner_kind} -compact\nINNER\n.Ed\nOUTER TWO\n.Ed\nOUTSIDE\n"
+        );
+        let document = parse_manual_bytes(
+            std::path::Path::new("nested-centered-display.1"),
+            source.as_bytes(),
+        )
+        .unwrap();
+        let alignment_of = |needle: &str| {
+            document.sections[0].blocks.iter().find_map(|block| {
+                let (children, inline_layout) = match block {
+                    Block::Paragraph {
+                        children,
+                        inline_layout,
+                        ..
+                    }
+                    | Block::Preformatted {
+                        children,
+                        inline_layout,
+                        ..
+                    } => (children, inline_layout),
+                    _ => return None,
+                };
+                let text = mant_ir::inline_plain_text(children);
+                let row = text.lines().position(|line| line.contains(needle))?;
+                Some(
+                    inline_layout
+                        .row_hints
+                        .iter()
+                        .find(|h| usize::try_from(h.row) == Ok(row))
+                        .map_or(Left, |h| h.alignment),
+                )
+            })
+        };
+        assert_eq!(alignment_of("OUTER ONE"), Some(Center), "{inner_kind}");
+        assert_eq!(alignment_of("INNER"), Some(Center), "{inner_kind}");
+        assert_eq!(alignment_of("OUTER TWO"), Some(after_inner), "{inner_kind}");
+        assert_eq!(alignment_of("OUTSIDE"), Some(Left), "{inner_kind}");
+    }
+}
+
+#[test]
+fn mdoc_exit_sentence_pre_settles_an_absolute_rewind() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("exit-rewind.1"),
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\nABCD\n.No \"\\h'|0n'R\"\n.Ex -std example\n",
+    )
+    .unwrap();
+    let text = document.sections[0]
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { children, .. } => Some(mant_ir::inline_plain_text(children)),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.starts_with("RBCD\nThe example utility"), "{text:?}");
 }

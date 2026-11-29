@@ -464,7 +464,12 @@ impl InlineBuilder {
         projection: &super::super::record::WordPassProjection,
     ) -> (PendingBoundary, bool) {
         let native_separator = projection.native_separator;
-        if projection.separator == SeparatorDisposition::Consumed {
+        if boundary == PendingBoundary::DetachedEquation {
+            // This is a new reading owner, not another device row. Only
+            // suppress copying the automatic blank: native replay and
+            // authored motion padding continue to use the real receipt.
+            (boundary, false)
+        } else if projection.separator == SeparatorDisposition::Consumed {
             // The word wrote a blank, but an accepted pass or BACKBEFORE
             // consumed it. A presentation fallback cannot count it again.
             (boundary, false)

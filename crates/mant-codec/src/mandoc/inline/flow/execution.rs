@@ -156,6 +156,13 @@ impl InlineBuilder {
         self.execution.boundary = PendingBoundary::Tight;
     }
 
+    pub(in crate::mandoc) fn detach_equation_projection(&mut self) {
+        // term_eqn() clears TERMP_NOSPACE after its final box (eqn_term.c).
+        // The resulting device separator must remain visible to motion.
+        self.execution.native_word_spacing = NativeWordSpacing::Separate;
+        self.execution.boundary = PendingBoundary::DetachedEquation;
+    }
+
     pub(in crate::mandoc) fn inherit_author_execution(
         &mut self,
         flow: crate::mandoc::formatter::AuthorFlow,

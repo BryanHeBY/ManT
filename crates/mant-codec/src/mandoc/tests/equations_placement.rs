@@ -87,18 +87,42 @@ fn no_fill_inline_equations_keep_their_literal_owner() {
 
 #[test]
 fn standalone_equation_does_not_leak_a_separator_into_following_prose() {
+    // The fixed device keeps the equation on the same physical row. A |0n
+    // motion overwrites the first glyph of Before, positive motion advances
+    // after the ordinary separator, and -1n consumes the separator. ManT
+    // projects the standalone equation as its own semantic block, without
+    // copying that earlier row's separator to the fresh prose root.
+    for (suffix, expected) in [
+        ("After", "After"),
+        (r"\h'|0n'Z", "Z"),
+        (r"\h'1n'Z", "Z"),
+        (r"\h'-1n'Z", "Z"),
+    ] {
+        let source =
+            format!(".TH MATH 1\n.SH DESCRIPTION\nBefore\n.EQ\nx = a + b\n.EN\n{suffix}\n");
+        let document =
+            parse_manual_bytes(std::path::Path::new("eqn-spacing.1"), source.as_bytes()).unwrap();
+        let [
+            Block::Paragraph { .. },
+            Block::Equation { display: true, .. },
+            Block::Paragraph { children, .. },
+        ] = document.sections[0].blocks.as_slice()
+        else {
+            panic!("standalone equation retains its own block: {suffix}");
+        };
+        assert_eq!(mant_ir::inline_plain_text(children), expected, "{suffix}");
+    }
+}
+
+#[test]
+fn adjacent_plain_words_keep_their_real_separator() {
     let document = parse_manual_bytes(
-        std::path::Path::new("eqn-spacing.1"),
-        b".TH MATH 1\n.SH DESCRIPTION\nBefore\n.EQ\nx = a + b\n.EN\nAfter\n",
+        std::path::Path::new("ordinary-spacing.1"),
+        b".TH MATH 1\n.SH DESCRIPTION\nBefore\nAfter\n",
     )
     .unwrap();
-    let [
-        Block::Paragraph { .. },
-        Block::Equation { display: true, .. },
-        Block::Paragraph { children, .. },
-    ] = document.sections[0].blocks.as_slice()
-    else {
-        panic!("standalone equation retains its own block");
+    let [Block::Paragraph { children, .. }] = document.sections[0].blocks.as_slice() else {
+        panic!("ordinary words share one paragraph");
     };
-    assert_eq!(mant_ir::inline_plain_text(children), "After");
+    assert_eq!(mant_ir::inline_plain_text(children), "Before After");
 }

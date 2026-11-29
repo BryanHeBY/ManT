@@ -275,7 +275,7 @@ impl BlockLowerer<'_, '_> {
                 // term_eqn() does not end a device row. Do not copy the
                 // preceding paragraph's separator into this new IR owner.
                 self.state
-                    .with_active_output_builder(|builder| builder.tighten_next_boundary());
+                    .with_active_output_builder(|builder| builder.detach_equation_projection());
             }
             if restores_macro_indent(node) {
                 self.state
