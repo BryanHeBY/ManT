@@ -9,10 +9,13 @@ impl BlockLowerer<'_, '_> {
     /// CVS `mdoc_term.c` bibliography wrapper: `termp_rs_pre()` calls
     /// `term_vspace` only for a non-first `Rs` in SEE ALSO; the wrapper
     /// itself owns no post text or formatter row break.
-    pub(super) fn push_bibliography(&mut self, node: &Node) {
+    pub(super) fn push_bibliography(&mut self, node: &Node, previous: Option<&Node>) {
         // CVS termp_rs_pre() calls term_vspace only for a non-first Rs in
         // SEE ALSO. This is an executed pre boundary, before BODY fields.
-        if node.section == libmandoc_rs::NormalizedSection::SeeAlso && self.paragraph_predecessor {
+        if node.kind == NodeKind::Block
+            && node.section == libmandoc_rs::NormalizedSection::SeeAlso
+            && previous.is_some()
+        {
             self.settle_no_fill_inline();
             self.state.flush_preformatted();
             let lines = self.state.resolve_vertical_space(1);

@@ -124,3 +124,83 @@ fn quote_enclosure_angle_marks_follow_the_sole_mt_child_topology() {
         assert_eq!(inline_text(children), expected, "{label}: {children:?}");
     }
 }
+
+#[test]
+fn native_mdoc_generated_sentences_have_own_row_boundaries() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("generated-mdoc-rows.1"),
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\nBefore\n.Ex -std example\n.Rv -std example\nAfter\n.Sh LIBRARY\n.Lb libc\n.Lb libm\nAFTER\n",
+    )
+    .unwrap();
+    let description = document.sections[0]
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { children, .. } => Some(mant_ir::inline_plain_text(children)),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let library = document.sections[1]
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { children, .. } => Some(mant_ir::inline_plain_text(children)),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(description.starts_with("Before\n"), "{description:?}");
+    assert!(
+        description
+            .lines()
+            .any(|line| line.starts_with("The example() function")),
+        "{description:?}",
+    );
+    assert_eq!(
+        library.replace('\u{a0}', " ").lines().collect::<Vec<_>>(),
+        [
+            "Standard C Library (libc, -lc)",
+            "Math Library (libm, -lm)",
+            "AFTER"
+        ]
+    );
+}
+
+#[test]
+fn first_bibliography_in_nested_bullet_does_not_inherit_a_gap() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("nested-reference.1"),
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh SEE ALSO\n.Bl -bullet -compact\n.It\n.Rs\n.%A Author\n.%T Title\n.Re\n.El\n",
+    )
+    .unwrap();
+    let [Block::List { items, .. }] = document.sections[0].blocks.as_slice() else {
+        panic!("reference list: {:?}", document.sections[0].blocks);
+    };
+    assert!(matches!(
+        items[0].blocks.first(),
+        Some(Block::Paragraph { children, .. }) if mant_ir::inline_plain_text(children).contains("Author")
+    ));
+}
+
+#[test]
+fn noncompact_diagnostic_items_only_skip_gap_after_an_empty_body() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("diag-spacing.1"),
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DIAGNOSTICS\n.Bl -diag\n.It A\nbody a\n.It B\n.It C\nbody c\n.El\n",
+    )
+    .unwrap();
+    let [
+        Block::DefinitionList {
+            items,
+            compact: false,
+            ..
+        },
+    ] = document.sections[0].blocks.as_slice()
+    else {
+        panic!("three diagnostic definitions");
+    };
+    assert_eq!(items.len(), 3);
+    assert_ne!(items[1].layout.spacing_before_lines, Some(0));
+    assert_eq!(items[2].layout.spacing_before_lines, Some(0));
+}

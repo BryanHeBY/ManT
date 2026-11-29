@@ -84,3 +84,21 @@ fn no_fill_inline_equations_keep_their_literal_owner() {
     };
     assert_eq!(mant_ir::inline_plain_text(children), "Before\na after");
 }
+
+#[test]
+fn standalone_equation_does_not_leak_a_separator_into_following_prose() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("eqn-spacing.1"),
+        b".TH MATH 1\n.SH DESCRIPTION\nBefore\n.EQ\nx = a + b\n.EN\nAfter\n",
+    )
+    .unwrap();
+    let [
+        Block::Paragraph { .. },
+        Block::Equation { display: true, .. },
+        Block::Paragraph { children, .. },
+    ] = document.sections[0].blocks.as_slice()
+    else {
+        panic!("standalone equation retains its own block");
+    };
+    assert_eq!(mant_ir::inline_plain_text(children), "After");
+}

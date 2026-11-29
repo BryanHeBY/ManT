@@ -95,6 +95,13 @@ pub(in crate::mandoc) fn append_inline_node_with_source(
         // NODE_LINE, not a document-global paragraph predecessor.
         builder.native_vertical_space(1);
     }
+    if matches!(
+        node.macro_token.as_ref(),
+        Some(Mdoc(MdocMacro::Ex | MdocMacro::Rv))
+    ) {
+        // Both use termp_ex_pre(), before executing the synthesized words.
+        builder.execute_native_newline();
+    }
     if execute_author_pre(builder, node) {
         builder.finish_executed_node(node);
         builder.restore_definition_geometry(geometry);
@@ -336,9 +343,12 @@ fn execute_inline_macro_handler(
 }
 
 fn execute_inline_macro_post(builder: &mut InlineBuilder, node: &Node) {
-    if node.macro_token.as_ref() == Some(&Mdoc(MdocMacro::Fd)) {
+    let is_library_line = node.section == libmandoc_rs::NormalizedSection::Library
+        && node.flags.line_start
+        && node.macro_token.as_ref() == Some(&Mdoc(MdocMacro::Lb));
+    if node.macro_token.as_ref() == Some(&Mdoc(MdocMacro::Fd)) || is_library_line {
         // mdoc_term.c::print_mdoc_node() restores the font before running
-        // termp_fd_post(). That post requests term_newln() for every sink,
+        // termp_fd_post() or termp_lb_post(). A requested term_newln() runs in every sink,
         // even after \c. It does not run roff_pre_br(): NOBREAK field flags
         // survive; without buffered cells or an open device row, it emits
         // no physical line (term.c::term_newln,475-480).

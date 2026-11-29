@@ -67,10 +67,11 @@ pub(super) fn lower_mdoc_definition_list(
         },
     };
     let mut all_ordinal_labels_replaceable = true;
+    let mut previous_item_has_empty_body = false;
     let lowered_items = items
         .into_iter()
         .map(|item| {
-            let lowered = lower_mdoc_definition_item(
+            let mut lowered = lower_mdoc_definition_item(
                 &item,
                 context,
                 list_indent,
@@ -79,6 +80,17 @@ pub(super) fn lower_mdoc_definition_list(
                 node,
                 formatter,
             );
+            // print_bvspace() looks at the immediately preceding AST node,
+            // and suppresses only the next diag item's extra vertical row.
+            if !node.compact
+                && node.definition_list_style == Some(DefinitionListStyle::Diagnostic)
+                && item.leading_controls.is_empty()
+                && previous_item_has_empty_body
+            {
+                lowered.item.layout.spacing_before_lines = Some(0);
+            }
+            previous_item_has_empty_body =
+                first_part_children(item.node, NodeKind::Body).is_empty();
             all_ordinal_labels_replaceable &= lowered.ordinal_label_can_be_replaced;
             lowered.item
         })

@@ -193,7 +193,7 @@ impl BlockLowerer<'_, '_> {
             return;
         }
         if node.macro_token.as_ref() == Some(&Mdoc(MdocMacro::Rs)) {
-            self.push_bibliography(node);
+            self.push_bibliography(node, siblings.previous);
             return;
         }
         if matches!(
@@ -270,6 +270,13 @@ impl BlockLowerer<'_, '_> {
                 formatter: &mut self.state.formatter,
             }
             .push(node, next, table_embedding);
+            if node.kind == libmandoc_rs::NodeKind::Equation {
+                // The reading IR owns a separate display block even though
+                // term_eqn() does not end a device row. Do not copy the
+                // preceding paragraph's separator into this new IR owner.
+                self.state
+                    .with_active_output_builder(|builder| builder.tighten_next_boundary());
+            }
             if restores_macro_indent(node) {
                 self.state
                     .set_source_indent(self.indent_columns.macro_origin());
