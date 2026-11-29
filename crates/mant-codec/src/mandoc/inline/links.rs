@@ -83,22 +83,28 @@ pub(super) fn append_link(builder: &mut InlineBuilder, node: &Node, default_name
     append_inline_nodes(builder, &children[label_end..], default_name);
 }
 
-/// A Roman font selection changes formatter state but writes no terminal
-/// cell (CVS `term.c::term_word`). Recognize only that complete escape here;
-/// other escapes may move, overstrike, or otherwise alter writer ownership.
+/// Only a continuous ASCII spelling with unpainted font selections can
+/// receive relocated native cells as one bare URI. term_word() changes the
+/// font without writing a cell; motion, drawing and invisible controls are
+/// not evidence of a continuous authored spelling.
 fn contiguous_uri_spelling(source: &str, address: &str) -> bool {
-    let mut bytes = source.as_bytes().iter().copied();
-    let mut expected = address.bytes();
-    while let Some(byte) = bytes.next() {
-        if byte == b'\\' {
-            if bytes.next() != Some(b'f') || bytes.next() != Some(b'R') {
-                return false;
+    use crate::mandoc::roff_escape::{RoffInlineEvent, decode_with_status};
+
+    let decoded = decode_with_status(source);
+    if !decoded.proves_native_glyphs() {
+        return false;
+    }
+    let mut spelling = String::new();
+    for event in decoded.events {
+        match event {
+            RoffInlineEvent::Text(text) if text.bytes().all(|byte| byte.is_ascii_graphic()) => {
+                spelling.push_str(&text);
             }
-        } else if !byte.is_ascii_graphic() || expected.next() != Some(byte) {
-            return false;
+            RoffInlineEvent::Font(_) | RoffInlineEvent::PreviousFont => {}
+            _ => return false,
         }
     }
-    expected.next().is_none()
+    spelling == address
 }
 
 /// CVS `termp_lk_pre()` font-pops after the label, selects NOSPACE, then
@@ -163,7 +169,14 @@ pub(super) fn append_mail_addresses(
                 // termp_under_pre() still executes the visible operand.
                 append_isolated_inline_node(builder, child, default_name);
             } else {
+                let contiguous = child
+                    .text
+                    .as_deref()
+                    .is_some_and(|source| contiguous_uri_spelling(source, &address));
                 append_external_link(builder, &address, true, |builder| {
+                    if contiguous {
+                        builder.zero_advance.mark_contiguous_native_receiver();
+                    }
                     append_isolated_inline_node(builder, child, default_name);
                 });
             }
@@ -413,16 +426,27 @@ mod contiguous_uri_tests {
     use super::contiguous_uri_spelling;
 
     #[test]
-    fn only_literal_graphics_and_complete_roman_font_escape_qualify() {
+    fn only_literal_graphics_and_complete_unpainted_font_selections_qualify() {
         let uri = "https://z.test";
-        for source in [uri, r"https://z.test\fR", r"https://z.\fRtest"] {
+        for source in [
+            uri,
+            r"https://z.test\fR",
+            r"https://z.\fRtest",
+            r"\fPhttps://z.test",
+            r"\f1https://z.test",
+            r"\f[]https://z.test",
+            r"\f[R]https://z.test",
+            r"\fBhttps://z.test",
+            r"\fIhttps://z.test",
+            r"\f(CWhttps://z.test",
+        ] {
             assert!(contiguous_uri_spelling(source, uri), "{source}");
         }
         for source in [
             r"https://z.test\f",
             r"https://z.test\zJ",
             r"https://z.test\h'1n'",
-            r"https://z.test\fX",
+            r"https://z.test\l'1n'",
         ] {
             assert!(!contiguous_uri_spelling(source, uri), "{source}");
         }

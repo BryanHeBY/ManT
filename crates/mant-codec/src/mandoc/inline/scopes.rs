@@ -157,7 +157,7 @@ fn append_reference_body(builder: &mut InlineBuilder, nodes: &[Node], name: Opti
     // emitted once around that execution, never as a replacement traversal.
     for (index, (node, siblings)) in crate::mandoc::adjacency::with_siblings(nodes).enumerate() {
         if reference_author_conjunction(nodes, index) {
-            builder.append_text("and");
+            super::append_normalized_word(builder, "and");
         }
         super::append_inline_node_with_source(builder, node, siblings, name);
         if let Some(punctuation) = reference_field_post(nodes, index) {
@@ -165,7 +165,7 @@ fn append_reference_body(builder: &mut InlineBuilder, nodes: &[Node], name: Opti
             // termp____post() writes one real punctuation word. Its word
             // entry consumes Tight and leaves NOSPACE according to Sm; it
             // does not execute Eo/En's separate native release operation.
-            builder.append_text(punctuation.glyph());
+            super::append_normalized_word(builder, punctuation.glyph());
             // termp____post() explicitly arms SENTENCE after the final
             // generated period. This is not inferred from its glyph.
             if punctuation.ends_sentence() {
@@ -259,7 +259,7 @@ fn append_scope_children(builder: &mut InlineBuilder, node: &Node, name: Option<
             // mdoc_term.c::termp_nd_pre() prints `\(en` (U+2013), not an em
             // dash. Its next term_word() supplies the separate automatic
             // separator; there is no authored blank in this generated word.
-            builder.append_text(&super::catalog_glyph("en").to_string());
+            super::append_normalized_word(builder, r"\(en");
             append_inline_nodes(builder, children, name);
         }
         // mdoc_html.c::mdoc__x_pre() enriches these fields with typed
@@ -589,7 +589,7 @@ impl<'node> crate::mandoc::containers::ContainerSink<'node> for InlineContainerS
             Event::AlignedChildren(nodes) => self.builder.with_grouped_line_dispatch(|builder| {
                 append_inline_nodes(builder, nodes, self.name);
             }),
-            Event::Glyph(value) => self.builder.append_text(&value),
+            Event::Glyph(value) => super::append_normalized_word(self.builder, &value),
             Event::EnclosureMark {
                 mark,
                 scope,
@@ -637,11 +637,11 @@ impl<'node> crate::mandoc::containers::ContainerSink<'node> for InlineContainerS
 fn append_quoted_title(builder: &mut InlineBuilder, children: &[Node], name: Option<&str>) {
     // post_rs() sets `norm.Rs.quote_T` after reordering fields. CVS
     // mdoc_html.c::mdoc__x_pre/post encloses only the title field.
-    builder.append_text("“");
+    super::append_normalized_word(builder, r"\(lq");
     builder.tighten_next_boundary();
     append_inline_nodes(builder, children, name);
     builder.tighten_next_boundary();
-    builder.append_text("”");
+    super::append_normalized_word(builder, r"\(rq");
 }
 
 /// Atomic syntax owns a semantic wrapper, but its visible components still

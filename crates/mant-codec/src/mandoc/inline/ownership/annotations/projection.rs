@@ -85,7 +85,7 @@ fn is_empty_text_or_style(node: &Inline) -> bool {
     // neither of which cuts two accepted receipts of one occurrence.
     // A literal space or NBSP still occupies a real position.
     match node {
-        Inline::Text { value } => value.is_empty(),
+        Inline::Text { value } | Inline::Code { value } => value.is_empty(),
         Inline::Strong { children } | Inline::Emphasis { children } => {
             children.iter().all(is_empty_text_or_style)
         }
@@ -328,6 +328,9 @@ fn only_empty_text_is_transparent_between_same_occurrence_receipts() {
     };
     for empty in [
         text(""),
+        Inline::Code {
+            value: String::new(),
+        },
         Inline::Strong {
             children: vec![Inline::Emphasis {
                 children: vec![text("")],
@@ -344,6 +347,8 @@ fn only_empty_text_is_transparent_between_same_occurrence_receipts() {
 
     for separator in [
         text(" "),
+        Inline::Code { value: " ".into() },
+        Inline::Code { value: "X".into() },
         text("\u{a0}"),
         text("."),
         text("Y"),
@@ -354,6 +359,17 @@ fn only_empty_text_is_transparent_between_same_occurrence_receipts() {
         coalesce(&mut actual);
         assert_eq!(actual, nodes);
     }
+
+    let nodes = vec![
+        fragment(0, "A"),
+        Inline::Code {
+            value: String::new(),
+        },
+        fragment(1, "W"),
+    ];
+    let mut actual = nodes.clone();
+    coalesce(&mut actual);
+    assert_eq!(actual, nodes);
 
     // Two occurrence keys can have a common address after publication:
     // preserve independent identity and the real break even amid empty text.

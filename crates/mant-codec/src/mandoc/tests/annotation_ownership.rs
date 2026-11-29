@@ -3,7 +3,7 @@ use super::*;
 mod native_members;
 mod publication_boundaries;
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Links(Vec<(mant_ir::LinkTarget, Vec<Inline>)>);
 impl<'a> Visit<'a> for Links {
     fn visit_inline(&mut self, inline: &'a Inline) {
@@ -733,5 +733,51 @@ fn contiguous_bare_uri_excludes_relocated_old_suffix_without_changing_disjoint_l
             serde_json::from_str::<mant_ir::Document>(&wire).unwrap(),
             document
         );
+    }
+}
+
+#[test]
+fn bare_links_receive_only_their_native_word_after_rewind() {
+    // CVS mdoc_term.c::termp_lk_pre and termp_under_pre execute these
+    // operands with term_word; font selection itself writes no cell. Native
+    // UTF-8 yields REhttps://z.testJENDNOPQRSTUVW for the Roman family;
+    // B/I and Mt use per-glyph overstrikes and erase the old tail.
+    let head = ".Dd November 28, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n.No HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'|0n'R\"\n";
+    for font in [
+        "", r"\fR", r"\fP", r"\f1", r"\f[]", r"\f[R]", r"\fB", r"\fI", r"\f(CW",
+    ] {
+        let source = format!("{head}.Lk {font}https://z.test\n.No END\n");
+        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+        let mut links = Links::default();
+        links.visit_section(&doc.sections[0]);
+        assert_eq!(links.0.len(), 1, "{font}: {links:?}");
+        assert_eq!(
+            mant_ir::inline_plain_text(&links.0[0].1),
+            "https://z.test",
+            "{font}: {links:?}"
+        );
+    }
+    let source = format!("{head}.Mt abc@example.org\n.No END\n");
+    let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+    let mut links = Links::default();
+    links.visit_section(&doc.sections[0]);
+    assert_eq!(links.0.len(), 1);
+    assert!(
+        matches!(&links.0[0].0, mant_ir::LinkTarget::Email { address } if address == "abc@example.org")
+    );
+    assert_eq!(mant_ir::inline_plain_text(&links.0[0].1), "abc@example.org");
+}
+
+#[test]
+fn generated_reference_words_replay_at_the_live_cursor() {
+    // CVS mdoc_term.c::termp_nd_pre calls term_word. Native UTF-8 after
+    // rewind prints the dash into the live buffer before the description.
+    let head = ".Dd November 28, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n.No HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'|0n'R\"\n";
+    for (body, expected) in [(".Nd text\n.No END\n", "RE–DtextBENDFGHIJKLMNOPQRSTUVW")] {
+        let source = format!("{head}{body}");
+        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+        let text = projected_document_text(&doc);
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(compact.contains(expected), "{body}: {text}");
     }
 }
