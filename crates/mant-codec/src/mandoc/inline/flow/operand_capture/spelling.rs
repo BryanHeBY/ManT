@@ -212,13 +212,15 @@ fn loses_typed_ink(events: &[RoffInlineEvent], font: impl FnOnce() -> FontState)
                     return true;
                 }
             }
-            RoffInlineEvent::Link(_) => {}
-            RoffInlineEvent::ZeroWidthGlyph
-            | RoffInlineEvent::Breakpoint
+            // The decoder emits presentation metadata and a distinct
+            // ZeroWidthGlyph for the same ESCAPE_IGNORE. Only the latter
+            // owns a terminal cell (term.c::term_word).
+            RoffInlineEvent::Link(_)
             | RoffInlineEvent::Presentation {
                 kind: PresentationKind::Color | PresentationKind::PointSize,
                 ..
-            } => {
+            } => {}
+            RoffInlineEvent::ZeroWidthGlyph | RoffInlineEvent::Breakpoint => {
                 if !grid.overwrite(1, TypedSlot::Other) {
                     return true;
                 }

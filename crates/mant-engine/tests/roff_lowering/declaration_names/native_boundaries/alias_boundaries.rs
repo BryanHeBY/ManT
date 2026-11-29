@@ -511,3 +511,28 @@ fn literal_angle_values_and_native_enclosures_keep_independent_names() {
         check("OPTIONS", head, names, form, true, hidden);
     }
 }
+
+#[test]
+fn color_and_size_metadata_do_not_protect_clipped_typed_aliases() {
+    // Pinned CVS term.c::term_word writes one ASCII_NBRZW for each
+    // successful ESCAPE_IGNORE. The next rewind therefore clips Y, even
+    // though XZ is still visible. Without a rewind XYZ owns all its ink.
+    for escape in [r"\m[red]", r"\s0", r"\&"] {
+        check(
+            "OPTIONS",
+            &format!(r"Fl a , Ev XY{escape}\h'-2n'Z"),
+            &["-a"],
+            "-a, XZ",
+            false,
+            &["XZ"],
+        );
+        check(
+            "OPTIONS",
+            &format!("Fl a , Ev XY{escape}Z"),
+            &["-a", "XYZ"],
+            "-a, XYZ",
+            true,
+            &["XZ"],
+        );
+    }
+}
