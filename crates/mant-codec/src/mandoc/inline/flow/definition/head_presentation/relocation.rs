@@ -112,7 +112,7 @@ pub(super) fn strip_aliases(nodes: &mut Vec<Inline>) {
         | Inline::Emphasis { children }
         | Inline::Link { children, .. } => {
             strip_aliases(children);
-            true
+            !is_empty_annotation_label(children)
         }
         _ => true,
     });
@@ -386,6 +386,7 @@ fn remove_witnessed_ink(
             }
             Inline::LineBreak {} if *remaining_rows > 0 => {
                 *remaining_rows -= 1;
+                removed = true;
                 continue;
             }
             Inline::Strong { children }
@@ -398,6 +399,9 @@ fn remove_witnessed_ink(
                         remaining.append(children);
                         continue;
                     }
+                    if is_empty_annotation_label(children) {
+                        continue;
+                    }
                 }
             }
             _ => {}
@@ -407,6 +411,10 @@ fn remove_witnessed_ink(
     *nodes = remaining;
     removed
 }
+
+#[cfg(test)]
+#[path = "relocation_hygiene_tests.rs"]
+mod relocation_hygiene_tests;
 
 #[cfg(test)]
 mod tests {
