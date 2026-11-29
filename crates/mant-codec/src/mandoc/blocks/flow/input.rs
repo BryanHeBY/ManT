@@ -355,7 +355,7 @@ impl BlockState {
                 let follows_head = source_node.is_some_and(|node| {
                     let before_explicit_break = node.macro_token.as_ref()
                         == Some(&libmandoc_rs::MacroToken::Roff(libmandoc_rs::RoffMacro::Br));
-                    self.run_in_head_closed_by_request
+                    self.run_in_head_closed_by_request()
                         || self
                             .formatter
                             .definition_body_closes_independent_literal_row(before_explicit_break)
@@ -446,7 +446,7 @@ impl BlockState {
     /// closed HEAD; a distinct completed literal receipt must survive the
     /// initial-code-row reading exception (mdoc_term.c:314-317, term.c:475-481).
     pub(in crate::mandoc::blocks) fn preserve_completed_continued_body_row(&mut self) {
-        if !(self.run_in_head_closed_by_request
+        if !(self.run_in_head_closed_by_request()
             || self.formatter.definition_body_follows_head_source_close())
             || !self.formatter.execution.source_row_continues()
             || self.row_owner(true) != RowOwner::Literal
@@ -500,7 +500,7 @@ impl BlockState {
         self.note_relocated_body_ink_before_boundary();
         let had_run_in_setup = self.formatter.definition_before_visible()
             && self.formatter.execution.has_live_native_run_in_row();
-        let independent_body_row = self.run_in_head_closed_by_request;
+        let independent_body_row = self.run_in_head_closed_by_request();
         self.formatter.note_definition_boundary();
         self.with_row_builder(owner, |builder| {
             builder.control_line_break_with_origin(origin);
@@ -508,9 +508,12 @@ impl BlockState {
         // pre_br calls term_newln before changing BRIND (roff_term.c:69–78).
         // A later NBRZW word can end its own BODY row once the shared input
         // and device row have both retired, even if the close had no IR break.
-        self.run_in_head_closed_by_request |= had_run_in_setup
+        if had_run_in_setup
             && !self.formatter.execution.has_live_native_run_in_row()
-            && !self.formatter.execution.has_open_native_device_row();
+            && !self.formatter.execution.has_open_native_device_row()
+        {
+            self.run_in_request_close = super::RunInRequestClose::Closed;
+        }
         if independent_body_row && owner == RowOwner::Literal {
             self.preserve_completed_independent_literal_row();
         }

@@ -191,6 +191,45 @@ pub(in crate::mandoc::inline::flow) fn accepted_owner_lengths(
     accepted_owners_with_tabs(buffer, anchors, passes, preserve_literal_whitespace, &[]).0
 }
 
+fn omit_covered_cells(
+    acceptance: &mut OwnerAcceptance,
+    buffer: &FieldBuffer,
+    covered: &[usize],
+    origin: (usize, usize),
+    range: std::ops::Range<usize>,
+) {
+    let first = covered.partition_point(|&cell| cell < range.start);
+    for &cell in covered[first..]
+        .iter()
+        .take_while(|&&cell| cell < range.end)
+    {
+        acceptance.omit_cell(buffer, origin, cell, true);
+    }
+}
+
+fn take_projected_tabs<'a>(
+    printed_tabs: &'a [(usize, usize)],
+    tabs: &mut Vec<TabExpansion>,
+    buffer: &FieldBuffer,
+    owner: &str,
+    range: std::ops::Range<usize>,
+    offset: usize,
+) -> &'a [(usize, usize)] {
+    let first = printed_tabs.partition_point(|&(cell, _)| cell < range.start);
+    let printed_tabs = &printed_tabs[first..];
+    let end = printed_tabs.partition_point(|&(cell, _)| cell < range.end);
+    for &(cell, spaces) in &printed_tabs[..end] {
+        if buffer.projection_length(cell, cell + 1) != 0 {
+            tabs.push(TabExpansion {
+                owner: owner.to_owned(),
+                scalar: offset + buffer.projection_length(range.start, cell),
+                spaces,
+            });
+        }
+    }
+    &printed_tabs[end..]
+}
+
 pub(in crate::mandoc::inline::flow) fn accepted_owners_with_tabs(
     buffer: &FieldBuffer,
     anchors: &[NativeWordAnchor],
@@ -252,34 +291,21 @@ pub(in crate::mandoc::inline::flow) fn accepted_owners_with_tabs(
                 let origin = (start, offset);
                 // Use the same owner positions as acceptance, including
                 // preceding fragments and gaps already removed by a row cut.
-                if !printed_tabs.is_empty() {
-                    let first = printed_tabs.partition_point(|&(cell, _)| cell < start);
-                    printed_tabs = &printed_tabs[first..];
-                    let end = printed_tabs.partition_point(|&(cell, _)| cell < projected_end);
-                    for &(cell, spaces) in &printed_tabs[..end] {
-                        if buffer.projection_length(cell, cell + 1) != 0 {
-                            tabs.push(TabExpansion {
-                                owner: owner.clone(),
-                                scalar: offset + buffer.projection_length(start, cell),
-                                spaces,
-                            });
-                        }
-                    }
-                    printed_tabs = &printed_tabs[end..];
-                }
+                printed_tabs = take_projected_tabs(
+                    printed_tabs,
+                    &mut tabs,
+                    buffer,
+                    owner,
+                    start..projected_end,
+                    offset,
+                );
                 acceptance.collect_ordered_glyphs(
                     buffer,
                     &order,
                     start..projected_end.max(start),
                     offset,
                 );
-                let covered_start = covered.partition_point(|&cell| cell < start);
-                for &cell in covered[covered_start..]
-                    .iter()
-                    .take_while(|&&cell| cell < projected_end)
-                {
-                    acceptance.omit_cell(buffer, origin, cell, true);
-                }
+                omit_covered_cells(acceptance, buffer, &covered, origin, start..projected_end);
                 let source_literal = preserve_literal_whitespace
                     && anchor.projection == WordProjectionPolicy::SourceLiteralWhitespace;
                 let padding_start = if source_literal && !printed {

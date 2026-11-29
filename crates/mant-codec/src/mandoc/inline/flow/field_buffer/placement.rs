@@ -1144,7 +1144,7 @@ impl FieldBuffer {
     }
 
     /// A graphless word can advance over a drawn SP without replacing it.
-    /// Before the next graph, term_field() prints the preserved run and
+    /// Before the next graph, `term_field()` prints the preserved run and
     /// every surviving entry SP (term.c:389–427, 573–589, 720–772, 860–872).
     pub(in crate::mandoc::inline::flow) fn retained_gap_after_graphless_word(
         &self,
@@ -1166,7 +1166,7 @@ impl FieldBuffer {
                 for cell in tail {
                     match cell {
                         FieldCell::ZeroWidthGraph | FieldCell::TabReference => {
-                            graphless_slot = true
+                            graphless_slot = true;
                         }
                         FieldCell::DrawnSpaces(_)
                         | FieldCell::FixedDrawingAdvance(_)

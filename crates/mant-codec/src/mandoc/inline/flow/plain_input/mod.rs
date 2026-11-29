@@ -338,7 +338,6 @@ impl InlineBuilder {
         mut handoff: Option<&mut SectionHandoff>,
         operands: Option<&std::cell::RefCell<super::HeadOperandCapture>>,
     ) -> Option<PlainRetirement> {
-        use super::field_buffer::FlushReceipt;
         let inherited = inherited_plain_field(execution, handoff.as_deref());
         let (inherited_printed_row, inherited_minbl) = inherited;
         let (authorless_definition, mut unit) = Self::take_plain_flush_unit(execution, nodes)?;
@@ -387,65 +386,30 @@ impl InlineBuilder {
                 handoff.as_deref().map(NativePassHandoff::Section),
             );
         }
-        let outcome = match &receipt {
-            FlushReceipt::Accepted { .. } => PlainFlushOutcome::from_unprinted_tail(
-                retain_accepted_unit_output(
-                    nodes,
-                    &buffer,
-                    &anchors,
-                    passes,
-                    output_start,
-                    &mut tabs,
-                ),
-                inherited_printed_row && passes.len() == 1,
+        let outcome = Self::finish_plain_receipt(
+            nodes,
+            &receipt,
+            (&buffer, &anchors, passes),
+            (
+                output_start,
+                boundary,
+                inherited_printed_row,
+                reprojected_literal_rows,
             ),
-            FlushReceipt::Rejected {
-                definitive: true,
-                rejected_from,
-                ..
-            } => {
-                project_rejected_plain_prefix(
-                    nodes,
-                    &buffer,
-                    &anchors,
-                    passes,
-                    output_start,
-                    (*rejected_from, reprojected_literal_rows),
-                    &mut tabs,
-                );
-                PlainFlushOutcome::rejected_prefix(&buffer, passes, *rejected_from)
-            }
-            FlushReceipt::Rejected {
-                definitive: false, ..
-            } => {
-                retain_blank_only_unit_output(
-                    nodes,
-                    &buffer,
-                    &anchors,
-                    passes,
-                    output_start,
-                    boundary.row_origin(),
-                    &mut tabs,
-                );
-                // nbr=0 over buffered ordinary blanks reaches the same
-                // final endline, but does not reject an authored suffix.
-                empty_rows = 0;
-                PlainFlushOutcome::from_unprinted_tail(true, inherited_printed_row)
-            }
-            FlushReceipt::UnmodeledRewind => unreachable!("modeled plain pass receipt"),
-        }
-        .with_printed_predecessor(inherited_printed_row && passes.is_empty());
+            (&mut tabs, &mut empty_rows),
+        );
         if accepted.rejected() {
             // term_flushln() clears both backtracking flags even when
             // term_field() printed nothing (term.c:233–237).
             execution.zero_advance.discard_at_row_end();
         }
-        project_completed_empty_passes(execution, nodes, output_start, empty_rows, boundary);
-        // Row cuts and owner acceptance still count each source TAB as
-        // one scalar. Settle advances after those cuts and before the
-        // deferred blanks or final output projection consume the markers.
-        tabs.apply(nodes, &buffer, &anchors, passes, output_start);
-        super::output::deferred_blanks::project(nodes, &buffer, passes, output_start);
+        Self::finish_plain_typographic_projection(
+            execution,
+            nodes,
+            tabs,
+            (&buffer, &anchors, passes),
+            (output_start, empty_rows, boundary),
+        );
         Self::restore_retired_buffer(execution, nodes, authorless_definition, buffer, anchors);
         Some(PlainRetirement {
             outcome,
@@ -456,6 +420,84 @@ impl InlineBuilder {
                 inherited_minbl,
             ),
         })
+    }
+
+    fn finish_plain_receipt(
+        nodes: &mut Vec<Inline>,
+        receipt: &super::field_buffer::FlushReceipt,
+        (buffer, anchors, passes): (
+            &super::field_buffer::FieldBuffer,
+            &[super::NativeWordAnchor],
+            &[super::field_buffer::FillPass],
+        ),
+        (output_start, boundary, inherited_printed_row, reprojected_literal_rows): (
+            usize,
+            PlainFlushBoundary,
+            bool,
+            bool,
+        ),
+        (tabs, empty_rows): (&mut PlainTabs, &mut u16),
+    ) -> PlainFlushOutcome {
+        use super::field_buffer::FlushReceipt;
+        match receipt {
+            FlushReceipt::Accepted { .. } => PlainFlushOutcome::from_unprinted_tail(
+                retain_accepted_unit_output(nodes, buffer, anchors, passes, output_start, tabs),
+                inherited_printed_row && passes.len() == 1,
+            ),
+            FlushReceipt::Rejected {
+                definitive: true,
+                rejected_from,
+                ..
+            } => {
+                project_rejected_plain_prefix(
+                    nodes,
+                    buffer,
+                    anchors,
+                    passes,
+                    output_start,
+                    (*rejected_from, reprojected_literal_rows),
+                    tabs,
+                );
+                PlainFlushOutcome::rejected_prefix(buffer, passes, *rejected_from)
+            }
+            FlushReceipt::Rejected {
+                definitive: false, ..
+            } => {
+                retain_blank_only_unit_output(
+                    nodes,
+                    buffer,
+                    anchors,
+                    passes,
+                    output_start,
+                    boundary.row_origin(),
+                    tabs,
+                );
+                // nbr=0 over buffered ordinary blanks reaches the same
+                // final endline, but does not reject an authored suffix.
+                *empty_rows = 0;
+                PlainFlushOutcome::from_unprinted_tail(true, inherited_printed_row)
+            }
+            FlushReceipt::UnmodeledRewind => unreachable!("modeled plain pass receipt"),
+        }
+        .with_printed_predecessor(inherited_printed_row && passes.is_empty())
+    }
+
+    fn finish_plain_typographic_projection(
+        execution: &mut super::InlineExecutionState,
+        nodes: &mut Vec<Inline>,
+        tabs: PlainTabs,
+        (buffer, anchors, passes): (
+            &super::field_buffer::FieldBuffer,
+            &[super::NativeWordAnchor],
+            &[super::field_buffer::FillPass],
+        ),
+        (output_start, empty_rows, boundary): (usize, u16, PlainFlushBoundary),
+    ) {
+        project_completed_empty_passes(execution, nodes, output_start, empty_rows, boundary);
+        // Row cuts still count each authored TAB as one scalar; settle the
+        // advances before the deferred blank projector consumes markers.
+        tabs.apply(nodes, buffer, anchors, passes, output_start);
+        super::output::deferred_blanks::project(nodes, buffer, passes, output_start);
     }
 
     fn retire_unmodeled_plain_flush(

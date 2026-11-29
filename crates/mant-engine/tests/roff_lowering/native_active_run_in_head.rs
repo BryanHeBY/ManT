@@ -150,7 +150,7 @@ fn the_body_overstrike_keeps_the_head_option_and_body_in_the_same_api_entry() {
         &content,
         &ExplanationQuery {
             entry: "-a".into(),
-            options: Default::default(),
+            options: mant_protocol::ExplanationOptions::default(),
         },
     )
     .unwrap();

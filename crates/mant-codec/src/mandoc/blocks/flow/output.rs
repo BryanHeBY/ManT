@@ -441,7 +441,7 @@ impl BlockState {
                 crate::mandoc::inline::CompletedRowOrigin::Layout
             };
             let follows_head = self.formatter.definition_body_follows_head_source_close();
-            let closed_request_row = self.run_in_head_closed_by_request;
+            let closed_request_row = self.run_in_head_closed_by_request();
             self.with_active_output_builder(|builder| {
                 builder.finish_mdoc_item_body(origin, follows_head, closed_request_row);
             });

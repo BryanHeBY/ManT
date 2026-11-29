@@ -510,7 +510,7 @@ impl FormatterState {
         self.finish_inline_rows(builder, preserve_rows, false)
     }
 
-    /// post_IP/post_TP use term_flushln(), which keeps the field's tab origin.
+    /// `post_IP` and `post_TP` use `term_flushln()`, which keeps the field's tab origin.
     pub(super) fn finish_man_definition_head(
         &mut self,
         builder: InlineBuilder,

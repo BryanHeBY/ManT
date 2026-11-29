@@ -30,11 +30,10 @@ pub(super) fn definition(content: &ResolvedContent) -> &DefinitionItem {
     let blocks = &content.document.as_ref().unwrap().sections[1].blocks;
     let [item] = blocks
         .iter()
-        .filter_map(|block| match block {
+        .find_map(|block| match block {
             Block::DefinitionList { items, .. } => Some(items.as_slice()),
             _ => None,
         })
-        .next()
         .expect("definition list in DESCRIPTION")
     else {
         panic!("expected one definition item");

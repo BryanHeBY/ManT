@@ -31,6 +31,12 @@ pub(in crate::mandoc::blocks) enum InlineOutputRole {
     Declaration,
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum RunInRequestClose {
+    NotObserved,
+    Closed,
+}
+
 pub(super) struct BlockState {
     pub(super) output: Vec<Block>,
     pub(super) formatter: crate::mandoc::formatter::FormatterState,
@@ -53,9 +59,9 @@ pub(super) struct BlockState {
     // to its cell. Transparent structures relocate this owner position;
     // later accepted graph reopens the tail.
     closed_output_tail: Option<ClosedOutputTail>,
-    /// pre_br retired the live run-in setup. A later native word can now
+    /// `pre_br` retired the live run-in setup. A later native word can now
     /// occupy its own BODY row even when it has no printable content.
-    run_in_head_closed_by_request: bool,
+    run_in_request_close: RunInRequestClose,
     pending_targets: targets::PendingTargets,
     // A paragraph pre request can finish its BODY with a live text row. Its
     // leading distance belongs to the next emitted block, not a Rust return.
@@ -66,6 +72,12 @@ pub(super) struct BlockState {
     // the current source origin instead (mdoc_term.c::termp_nm_pre(BODY)).
     source_origin: crate::mandoc::layout::SourceIndent,
     hanging_origin: Option<crate::mandoc::layout::SourceIndent>,
+}
+
+impl BlockState {
+    fn run_in_head_closed_by_request(&self) -> bool {
+        self.run_in_request_close == RunInRequestClose::Closed
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -257,7 +269,7 @@ impl BlockState {
             closes_previous_column: false,
             single_line_display_owner: false,
             closed_output_tail: None,
-            run_in_head_closed_by_request: false,
+            run_in_request_close: RunInRequestClose::NotObserved,
             pending_targets: targets::PendingTargets::new(),
             pending_spacing: None,
             indent_columns,

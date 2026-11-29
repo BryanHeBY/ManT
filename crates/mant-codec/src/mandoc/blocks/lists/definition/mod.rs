@@ -251,20 +251,11 @@ pub(super) fn definition_item(
         (empty_head_rows, carried_head_rows, retired_head_gap),
         &observed,
     );
-    let hangs = matches!(
-        flow.head.author_break_effect(),
-        crate::mandoc::inline::AuthorBreakEffect::Field { flags, .. }
-            if flags.contains(crate::mandoc::inline::FieldFlag::Hang)
-    );
-    let layout = geometry.layout(indent_columns, body_origin, &terms, hangs);
-    let item = assemble_definition_item(
-        terms,
-        description,
-        layout,
-        node,
-        head,
-        context,
-        closed_head_row,
+    let item = finish_definition_item(
+        (node, head, context),
+        (terms, description),
+        (geometry, indent_columns, body_origin),
+        (flow, closed_head_row),
     );
     session.finish(formatter);
     LoweredDefinitionItem {
@@ -273,6 +264,41 @@ pub(super) fn definition_item(
             && empty_head_rows == 0
             && !finished.head_layout_must_survive,
     }
+}
+
+fn finish_definition_item(
+    (node, head, context): (&Node, &[Node], &LoweringContext<'_>),
+    (terms, description): (Vec<Vec<Inline>>, Vec<Block>),
+    (geometry, indent_columns, body_origin): (
+        crate::mandoc::layout::DefinitionGeometry,
+        crate::mandoc::layout::SourceIndent,
+        crate::mandoc::layout::SourceIndent,
+    ),
+    (flow, closed_head_row): (DefinitionFlow, bool),
+) -> mant_ir::DefinitionItem {
+    let layout = geometry.layout(
+        indent_columns,
+        body_origin,
+        &terms,
+        definition_head_hangs(flow),
+    );
+    assemble_definition_item(
+        terms,
+        description,
+        layout,
+        node,
+        head,
+        context,
+        closed_head_row,
+    )
+}
+
+fn definition_head_hangs(flow: DefinitionFlow) -> bool {
+    matches!(
+        flow.head.author_break_effect(),
+        crate::mandoc::inline::AuthorBreakEffect::Field { flags, .. }
+            if flags.contains(crate::mandoc::inline::FieldFlag::Hang)
+    )
 }
 
 fn finish_definition_body_layout(
