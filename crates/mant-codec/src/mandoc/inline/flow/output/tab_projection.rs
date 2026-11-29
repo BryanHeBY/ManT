@@ -113,7 +113,7 @@ impl Cursor<'_> {
             let marker = native_word_marker(node);
             // Generated field padding precedes the next owner's scalars.
             let field_prefix = matches!(
-                node,
+                &*node,
                 Inline::Anchor { id, .. } if id.as_str().starts_with(INTERNAL_FIELD_PREFIX)
             );
             if marker.is_some() || field_prefix {

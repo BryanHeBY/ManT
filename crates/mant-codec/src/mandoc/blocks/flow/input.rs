@@ -1,5 +1,5 @@
 //! Execute filled and literal source input against their existing flow owners.
-use super::{BlockState, InlineBuilder, InlineOutputRole, RunInModeRow, row::RowOwner};
+use super::{BlockState, InlineBuilder, InlineOutputRole, row::RowOwner};
 use crate::mandoc::inline::CompletedRowOrigin;
 use mant_ir::{Block, Inline};
 
