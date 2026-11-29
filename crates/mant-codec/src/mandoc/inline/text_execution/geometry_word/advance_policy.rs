@@ -253,7 +253,7 @@ fn scan_inner_advances(events: &[RoffInlineEvent], context: &TextExecutionContex
                         && (followed
                             || advance
                                 && !prior_zero_advance
-                                && retreats_inside_fresh_advance(context, &events[..index], units))
+                                && retreats_within_fresh_advance(context, &events[..index], units))
                 }) => {}
             RoffInlineEvent::Presentation {
                 kind: PresentationKind::HorizontalLine,
@@ -279,18 +279,18 @@ fn scan_inner_advances(events: &[RoffInlineEvent], context: &TextExecutionContex
     followed && !armed_local && !post_advance_backbefore
 }
 
-fn retreats_inside_fresh_advance(
+fn retreats_within_fresh_advance(
     context: &TextExecutionContext<'_>,
     before: &[RoffInlineEvent],
     retreat: i32,
 ) -> bool {
-    // term.c:691–718: a retreat shorter than the immediately preceding
-    // relative advance stays inside the newly written NBRSP run. Native
-    // placement can keep both the inner advance and the trailing cursor
-    // even when the first post-advance glyph has not arrived yet.
+    // term.c:691–718: a retreat up to the immediately preceding relative
+    // advance can land anywhere in the new NBRSP run, including its start.
+    // The slots survive either landing. Subsequent authored SP advances
+    // through them without overwriting them (term.c::encode).
     is_fresh_word_entry(context)
         && matches!(before.last(), Some(RoffInlineEvent::HorizontalMotion { argument: Some(amount), .. })
-            if motion_columns(amount).is_some_and(|(absolute, units)| !absolute && units > retreat.saturating_abs()))
+            if motion_columns(amount).is_some_and(|(absolute, units)| !absolute && units >= retreat.saturating_abs()))
 }
 
 fn holds_backbefore_on_local_blank(
