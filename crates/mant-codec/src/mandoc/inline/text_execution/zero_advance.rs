@@ -201,7 +201,7 @@ impl ZeroAdvanceState {
                     .membership
                     .output_owners
                     .last()
-                    .is_some_and(|scope| epoch < scope.0)
+                    .is_some_and(|scope| epoch < scope.epoch)
                 {
                     output.push(delayed_origin(epoch, nodes));
                 } else {

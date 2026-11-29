@@ -1,16 +1,15 @@
 //! Born membership and actual root qualification, independent of native words.
 use super::{Arc, Decoration, ZeroAdvanceState};
-use crate::mandoc::inline::ownership::{Annotation, NativeReceiver, OutputMembership, markers};
+use crate::mandoc::inline::ownership::{Annotation, NativeReceiver, OutputMembership};
 
 /// The live annotation roots and their monotone member identities.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct MembershipState {
-    pub(super) output_owners: Vec<(u64, u64)>,
+    pub(super) output_owners: Vec<OutputMembership>,
     pub(super) semantic_root: u64,
     pub(super) active_links: Vec<(u64, mant_ir::LinkTarget)>,
     pub(super) output_epoch: u64,
     pub(super) authored_member_epoch: u64,
-    native_receiver: Option<(u64, NativeReceiver)>,
 }
 
 impl MembershipState {
@@ -21,7 +20,6 @@ impl MembershipState {
             authored_member_epoch: 0,
             semantic_root: 0,
             active_links: Vec::new(),
-            native_receiver: None,
         }
     }
 }
@@ -50,18 +48,18 @@ impl ZeroAdvanceState {
             .output_owners
             .last()
             .expect("active man annotation")
-            .0;
+            .epoch;
         self.membership.active_links.push((epoch, target));
     }
 
     pub(in crate::mandoc) fn has_qualified_root(&self) -> bool {
         self.membership.output_owners.iter().any(|scope| {
-            scope.1 == self.membership.semantic_root
+            scope.root == self.membership.semantic_root
                 && self
                     .membership
                     .active_links
                     .iter()
-                    .any(|(owner, _)| *owner == scope.0)
+                    .any(|(owner, _)| *owner == scope.epoch)
         })
     }
 
@@ -77,7 +75,7 @@ impl ZeroAdvanceState {
                 .membership
                 .output_owners
                 .iter()
-                .any(|scope| scope.0 == *epoch && scope.1 == self.membership.semantic_root)
+                .any(|scope| scope.epoch == *epoch && scope.root == self.membership.semantic_root)
             {
                 annotations.note_unrepresentable_member(target, source);
             }
@@ -90,24 +88,24 @@ impl ZeroAdvanceState {
             .output_owners
             .iter()
             .filter(|scope| {
-                scope.1 == self.membership.semantic_root
+                scope.root == self.membership.semantic_root
                     && self
                         .membership
                         .active_links
                         .iter()
-                        .any(|(owner, _)| *owner == scope.0)
+                        .any(|(owner, _)| *owner == scope.epoch)
             })
             .copied()
             .collect();
         // Normal recursive return binds the innermost source first. A real
         // root close must build the same decoration order for still-pending
         // cells, so an outer partial annotation cannot erase the inner label.
-        for &(epoch, root) in scopes.iter().rev() {
+        for &scope in scopes.iter().rev() {
             if let Some((_, target)) = self
                 .membership
                 .active_links
                 .iter()
-                .find(|(owner, _)| *owner == epoch)
+                .find(|(owner, _)| *owner == scope.epoch)
             {
                 let annotation = Annotation::Link {
                     target: target.clone(),
@@ -115,16 +113,7 @@ impl ZeroAdvanceState {
                 };
                 // Bind before the native close flushes a born glyph. The
                 // marker closes new admission, not that glyph's ownership.
-                self.bind_deferred(
-                    OutputMembership {
-                        epoch,
-                        root,
-                        enclosing: None,
-                        native_receiver: None,
-                    },
-                    &annotation,
-                    true,
-                );
+                self.bind_deferred(scope, &annotation, true);
             }
         }
         self.membership.semantic_root = self
@@ -134,7 +123,7 @@ impl ZeroAdvanceState {
             .expect("bounded annotation roots");
         scopes
             .into_iter()
-            .map(|scope| markers::end_marker(scope.0))
+            .map(OutputMembership::end_marker)
             .collect()
     }
     /// A semantic wrapper can begin while BACKBEFORE still owns a glyph from
@@ -146,34 +135,25 @@ impl ZeroAdvanceState {
             .output_epoch
             .checked_add(1)
             .expect("bounded annotation entries");
-        self.membership
-            .output_owners
-            .push((self.membership.output_epoch, self.membership.semantic_root));
+        let owners = &mut self.membership.output_owners;
+        owners.push(OutputMembership {
+            epoch: self.membership.output_epoch,
+            root: self.membership.semantic_root,
+            enclosing: owners.last().map(|scope| scope.epoch),
+            native_receiver: None,
+        });
     }
 
     pub(in crate::mandoc) fn end_output_owner(&mut self) -> OutputMembership {
-        let (epoch, root) = self
+        let scope = self
             .membership
             .output_owners
             .pop()
             .expect("balanced annotation owner");
         self.membership
             .active_links
-            .retain(|(owner, _)| *owner != epoch);
-        let native_receiver = self
-            .membership
-            .native_receiver
-            .filter(|&(receiver, _)| receiver == epoch)
-            .map(|(_, kind)| kind);
-        if native_receiver.is_some() {
-            self.membership.native_receiver = None;
-        }
-        OutputMembership {
-            epoch,
-            root,
-            enclosing: self.membership.output_owners.last().map(|scope| scope.0),
-            native_receiver,
-        }
+            .retain(|(owner, _)| *owner != scope.epoch);
+        scope
     }
 
     /// Capture the original writer's semantic position and the innermost
@@ -182,14 +162,9 @@ impl ZeroAdvanceState {
         (
             self.membership.output_epoch,
             self.membership
-                .native_receiver
-                .map(|(epoch, _)| epoch)
-                .filter(|&epoch| {
-                    self.membership
-                        .output_owners
-                        .last()
-                        .is_some_and(|scope| scope.0 == epoch)
-                }),
+                .output_owners
+                .last()
+                .and_then(|scope| scope.native_receiver.map(|_| scope.epoch)),
         )
     }
 
@@ -202,12 +177,16 @@ impl ZeroAdvanceState {
         self.mark_native_receiver(NativeReceiver::Described);
     }
 
+    /// CVS man_html.c::man_UR_pre labels the BODY's own content for UR and
+    /// MT. A native rewind can place earlier writers amid those cells.
+    pub(in crate::mandoc) fn mark_source_label_native_receiver(&mut self) {
+        self.mark_native_receiver(NativeReceiver::SourceLabel);
+    }
+
     fn mark_native_receiver(&mut self, kind: NativeReceiver) {
-        self.membership.native_receiver = self
-            .membership
-            .output_owners
-            .last()
-            .map(|scope| (scope.0, kind));
+        if let Some(scope) = self.membership.output_owners.last_mut() {
+            scope.native_receiver = Some(kind);
+        }
     }
 
     /// Wrapped source labels have their own reading projection.
@@ -222,11 +201,11 @@ impl ZeroAdvanceState {
         self.membership
             .output_owners
             .iter()
-            .find(|(epoch, root)| {
-                *epoch > self.membership.authored_member_epoch
-                    && *root == self.membership.semantic_root
+            .find(|scope| {
+                scope.epoch > self.membership.authored_member_epoch
+                    && scope.root == self.membership.semantic_root
             })
-            .map(|(epoch, _)| epoch - 1)
+            .map(|scope| scope.epoch - 1)
     }
 
     pub(in crate::mandoc) fn note_authored_member(&mut self) {
@@ -404,8 +383,9 @@ mod preview_tests {
         let mut state = ZeroAdvanceState::new();
         // An enclosing receiver is still active after the equation's own
         // receiver ended. Old foreign members retain their birth receipts.
-        state.membership.output_owners.push((2, 7));
         state.membership.semantic_root = 7;
+        state.membership.output_epoch = 1;
+        state.begin_output_owner();
         state.membership.output_epoch = 3;
         state.native_word_owner = Some(99);
         if matches!(pending, Pending::Projected) {

@@ -33,11 +33,9 @@ impl super::BlockLowerer<'_, '_> {
             .zero_advance
             .begin_output_owner();
         if has_target && !body.is_empty() {
-            self.state
-                .formatter
-                .execution
-                .zero_advance
-                .qualify_current_link(target.clone());
+            let ownership = &mut self.state.formatter.execution.zero_advance;
+            ownership.qualify_current_link(target.clone());
+            ownership.mark_source_label_native_receiver();
         }
         self.state.formatter.font.man_text_boundary(); // BLOCK pre
         self.state.formatter.font.man_text_boundary(); // HEAD pre

@@ -1,6 +1,7 @@
 //! Annotate already executed output without creating formatter state.
 
 use super::super::super::links;
+use super::super::super::ownership::NativeReceiver;
 use super::{Font, INTERNAL_LINK_SPLIT, INTERNAL_OUTPUT_SCOPE, Inline, InlineBuilder, projection};
 
 impl InlineBuilder {
@@ -164,8 +165,10 @@ impl InlineBuilder {
         let Some(start) = self.output_scope_start(&scope) else {
             return (false, membership);
         };
-        if membership.native_receiver.is_some()
-            && self.execution.definition.is_some()
+        if matches!(
+            membership.native_receiver,
+            Some(NativeReceiver::Contiguous | NativeReceiver::Described)
+        ) && self.execution.definition.is_some()
             && self
                 .execution
                 .author_execution

@@ -865,6 +865,33 @@ fn block_reference_generated_words_replay_at_the_live_cursor() {
 }
 
 #[test]
+fn rewound_man_link_body_does_not_admit_old_native_cells() {
+    // CVS term.c writes R over H and leaves old E as a separate writer.
+    // man_term.c::post_UR emits the suffix at that cursor, while
+    // man_html.c::man_UR_pre labels only R for both UR and MT.
+    let mut failures = Vec::new();
+    for (open, close) in [("UR", "UE"), ("MT", "ME")] {
+        let source = format!(
+            ".TH PROBE 1\n.SH DESCRIPTION\nHEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.{open} x\n\\h'|0n'R\n.{close}\nEND\n"
+        );
+        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+        let text = projected_document_text(&doc);
+        assert_eq!(
+            text.strip_prefix("DESCRIPTION").unwrap(),
+            "RE<x> ENDCDEFGHIJKLMNOPQRSTUVW"
+        );
+        let mut links = Links::default();
+        links.visit_section(&doc.sections[0]);
+        assert_eq!(links.0.len(), 1);
+        let label = mant_ir::inline_plain_text(&links.0[0].1);
+        if label != "R" {
+            failures.push(format!("{open}: {label:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join(", "));
+}
+
+#[test]
 fn default_nm_replays_the_validated_generated_name() {
     // mdoc_validate.c::post_nm inserts a text child for a missing operand;
     // mdoc_term.c prints it in bold. UTF-8 oracle paint removed below.

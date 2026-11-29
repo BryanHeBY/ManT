@@ -345,6 +345,9 @@ pub(in crate::mandoc) fn append_man_link(
         registered.key,
         true,
         |builder| {
+            if has_target && !head_is_label {
+                builder.zero_advance.mark_source_label_native_receiver();
+            }
             append_man_link_body(builder, body, default_name, no_fill);
             builder.font.select(Font::Regular);
             builder.prepare_generated_word();

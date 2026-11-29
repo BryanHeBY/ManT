@@ -60,6 +60,7 @@ pub(in crate::mandoc) struct OutputMembership {
 pub(super) enum NativeReceiver {
     Contiguous,
     Described,
+    SourceLabel,
 }
 
 pub(super) fn delayed_origin(epoch: u64, children: Vec<Inline>) -> Inline {
@@ -245,8 +246,11 @@ impl OutputMembership {
         mut map: impl FnMut(Vec<Inline>) -> Vec<Inline>,
     ) -> Vec<Inline> {
         let mut parts = Vec::new();
-        let native_cut = self.native_receiver == Some(NativeReceiver::Contiguous)
-            && prove_single_native_run(&nodes, self.epoch);
+        let native_cut = match self.native_receiver {
+            Some(NativeReceiver::SourceLabel) => true,
+            Some(NativeReceiver::Contiguous) => prove_single_native_run(&nodes, self.epoch),
+            Some(NativeReceiver::Described) | None => false,
+        };
         self.partition(nodes, &mut parts, native_cut);
         let mut output = Vec::new();
         let mut mapped = false;
