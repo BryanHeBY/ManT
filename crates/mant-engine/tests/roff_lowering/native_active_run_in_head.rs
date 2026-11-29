@@ -20,23 +20,101 @@ fn source(style: &str, head: &str, body: &str) -> String {
 
 fn description_rows(content: &ResolvedContent) -> Vec<String> {
     let rendered = mant_render::render_query_man(content);
-    let description = rendered
-        .split_once("DESCRIPTION\n")
-        .unwrap()
-        .1
-        .split_once("\nENDTEST\n")
-        .unwrap()
-        .0;
-    description
+    description(&rendered)
         .trim_end()
         .lines()
         .map(|row| row.split_whitespace().collect::<Vec<_>>().join(" "))
         .collect()
 }
 
+fn description(rendered: &str) -> &str {
+    rendered
+        .split_once("DESCRIPTION\n")
+        .unwrap()
+        .1
+        .split_once("\nENDTEST\n")
+        .unwrap()
+        .0
+}
+
 fn load(source: &str) -> ResolvedContent {
     let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
     super::json_roundtrip::json_string_roundtrip(&content)
+}
+
+fn assert_exact_description(source: &str, expected: &str) {
+    let content = load(source);
+    for rendered in [
+        mant_render::render_query_man(&content),
+        mant_render::render_query_text(&content),
+    ] {
+        assert_eq!(
+            description(&rendered).trim_end_matches('\n'),
+            expected,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_marked_run_in_head_consumes_only_the_skipped_word_spaces() {
+    // term_flushln() consumes ordinary SP at the restart (term.c:205–207).
+    // termp_it_pre() supplies one inset or two diagnostic NBSPs on BODY
+    // entry (mdoc_term.c:757–772), projected here as reading spaces.
+    for (style, head, expected) in [
+        ("inset", r#"No "A\p" Fl b"#, "A\n-b BODY"),
+        ("inset", r#"No "A\p " Fl b"#, "A\n-b BODY"),
+        (
+            "inset",
+            r#"No "A\p" Fl b No "C\p" Fl d"#,
+            "A\n-b C\n-d BODY",
+        ),
+        ("diag", r#""A\p B""#, "A\nB  BODY"),
+        ("diag", r#""A\p B\p C""#, "A\nB\nC  BODY"),
+        ("inset", "No A Fl b", "A -b BODY"),
+        ("diag", r#""A B""#, "A B  BODY"),
+        ("diag", r#""A\p \ B""#, "A\n\u{a0}B  BODY"),
+        ("inset", r#"No "A\p ""#, "A\n BODY"),
+        ("diag", r#""A\p ""#, "A\n  BODY"),
+    ] {
+        assert_exact_description(&source(style, head, "BODY\n"), expected);
+    }
+}
+
+#[test]
+fn the_native_body_rewind_overwrites_the_first_bold_copy_until_a_real_break() {
+    // term_word() handles HORIZ before termp_it_post() flushes BODY.
+    // encode1() overwrites the first raw hyphen while the next BACKLINE
+    // and its second hyphen survive (term.c:678–718, 903–929).
+    let renderer = libmandoc_rs::Renderer::new(libmandoc_rs::RenderFormat::Utf8);
+    let body = ".No \"A\\p\" B\n";
+    let rewind = ".No \"\\h'|0n'X\"\n";
+    for (next, device_rows, reading) in [
+        (rewind.to_owned(), "     X\x08-a\x08a\u{a0}A\n     B", None),
+        (
+            String::new(),
+            "     -\x08-a\x08a\u{a0}A\n     B",
+            Some("-a A\nB"),
+        ),
+        (
+            format!(".br\n{rewind}"),
+            "     -\x08-a\x08a\u{a0}A\n     B\n     X",
+            Some("-a A\nB\nX"),
+        ),
+    ] {
+        let source = source("inset", "Fl a", &format!("{body}{next}"));
+        let output = renderer
+            .render_bytes("probe.1", source.as_bytes())
+            .unwrap()
+            .output;
+        assert!(
+            output.contains(&format!("\n{device_rows}\n")),
+            "{source}\n{output:?}"
+        );
+        if let Some(reading) = reading {
+            assert_exact_description(&source, reading);
+        }
+    }
 }
 
 #[test]

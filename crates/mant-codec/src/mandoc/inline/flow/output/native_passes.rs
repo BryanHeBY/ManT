@@ -150,13 +150,13 @@ fn record_accepted_pass_boundary<'a>(
     let mut cut = cell;
     let detached = if let Some(DefinitionBoundary::Head {
         receiver,
-        last,
         anchor,
+        cut: head_cut,
     }) = definition
         && anchor >= offsets.preceding
     {
         index = anchor;
-        cut = last + 1;
+        cut = head_cut;
         Some(receiver)
     } else {
         None
@@ -184,7 +184,8 @@ fn record_accepted_pass_boundary<'a>(
         && !section_seam
         && !used_earlier_cut
         && trims_leading_gap_inside_owner(buffer, anchors, index, pass, next, offsets);
-    if pending_gap && !trim_leading_gap_inside_owner {
+    let head_consumes_gap = detached.is_some() && cut == cell;
+    if pending_gap && !trim_leading_gap_inside_owner && !head_consumes_gap {
         buffer.defer_projected_gap(pass.end, next.start);
     }
     cut = exclude_skipped_gap(buffer, anchor.content, cut, pass.end..next.start);
@@ -445,8 +446,8 @@ fn first_owner_positions<'a, 'map>(
 enum DefinitionBoundary<'a> {
     Head {
         receiver: &'a super::super::definition::head_presentation::DeferredHeadProjection,
-        last: usize,
         anchor: usize,
+        cut: usize,
     },
     Body(usize),
 }
@@ -459,6 +460,8 @@ fn definition_handoff<'a>(
     next: &super::super::field_buffer::FillPass,
     has_following_pass: bool,
 ) -> Option<DefinitionBoundary<'a>> {
+    use super::super::field_buffer::{FieldCell, FillBoundary};
+
     let Some(NativePassHandoff::Definition(head)) = handoff else {
         return None;
     };
@@ -477,13 +480,13 @@ fn definition_handoff<'a>(
     let Some(first) =
         (next.start..next.end).find(|&cell| buffer.projection_length(cell, cell + 1) > 0)
     else {
-        return (pass.boundary == super::super::field_buffer::FillBoundary::WordEndBreak
+        return (pass.boundary == FillBoundary::WordEndBreak
             && (has_following_pass
                 || buffer.printed_content_end(next.start, next.end) > next.start))
             .then_some(DefinitionBoundary::Head {
                 receiver: head,
-                last,
                 anchor,
+                cut: last + 1,
             });
     };
     let following = anchors
@@ -493,13 +496,38 @@ fn definition_handoff<'a>(
         // Both accepted intervals still belong to the suspended term. Keep
         // its authored hard row even when BODY flushes it (term.c:205-220).
         // Device-width wrapping remains the reader's responsibility.
-        (pass.boundary == super::super::field_buffer::FillBoundary::WordEndBreak).then_some(
-            DefinitionBoundary::Head {
-                receiver: head,
-                last,
-                anchor,
-            },
-        )
+        if pass.boundary != FillBoundary::WordEndBreak {
+            return None;
+        }
+        let mut cut = last + 1;
+        let mut anchor = anchor;
+        // Place the cut after the ordinary SP that term_flushln() swept.
+        // The detached splitter then consumes the gap at the endline,
+        // including a separator owned by the next HEAD operand. A retained
+        // BODY separator still belongs to the pass that accepted it.
+        if pass.end < next.start
+            && !buffer.projects_skipped_gap(pass.end, next.start)
+            && let Some(blank) = buffer.last_projected_cell(pass.end..next.start)
+            && buffer.cells()[pass.end..next.start]
+                .iter()
+                .all(|cell| *cell == FieldCell::BreakableBlank)
+        {
+            let restart = anchors
+                .partition_point(|owner| owner.content <= blank)
+                .checked_sub(1)?;
+            if anchors[anchor..=restart]
+                .iter()
+                .all(|owner| head.owns_word(&owner.owner))
+            {
+                anchor = restart;
+                cut = next.start;
+            }
+        }
+        Some(DefinitionBoundary::Head {
+            receiver: head,
+            anchor,
+            cut,
+        })
     } else {
         // term_flushln() skips the automatic SP, then term_field() paints
         // the generated run-in NBSP on the new row before the BODY word
