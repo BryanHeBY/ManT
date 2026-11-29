@@ -288,11 +288,11 @@ impl FieldBuffer {
             && self.projection_length(0, self.cells.len()) > 0
     }
 
-    /// Inset and diagnostic HEAD post do not flush (mdoc_term.c:939–945).
-    /// bufferc('\n') only marks a buffer slot, independent of its operand
+    /// Inset and diagnostic HEAD post do not flush (`mdoc_term.c:939–945`).
+    /// `bufferc('\n')` only marks a buffer slot, independent of its operand
     /// or adjacent cell. Later HEAD and BODY writes can reach the marker
-    /// and its preceding ink before term_fill() accepts either (term.c:
-    /// 659, 678–718, 860–872).
+    /// and its preceding ink before `term_fill()` accepts either
+    /// (`term.c:659,678–718,860–872`).
     pub(in crate::mandoc::inline::flow) fn has_editable_run_in_markers(&self) -> bool {
         self.projection_owner == super::FieldProjectionOwner::RunInHead
             && self.has_pending_break_markers()

@@ -93,7 +93,7 @@ fn empty_words_traverse_retained_motion_blanks() {
                 "A    B BODY",
                 "A    B  BODY",
             ),
-            (r#"A\h'2n'\h'-2n' B"#, "A B", "A B BODY", "A B     BODY"),
+            (r"A\h'2n'\h'-2n' B", "A B", "A B BODY", "A B     BODY"),
             (r#"A "" "" B"#, "A   B", "A   B BODY", "A   B   BODY"),
             (r#"A\h'1n'\h'-1n' "" ,"#, "A ,", "A , BODY", "A ,     BODY"),
         ],

@@ -773,13 +773,15 @@ fn generated_reference_words_replay_at_the_live_cursor() {
     // CVS mdoc_term.c::termp_nd_pre calls term_word. Native UTF-8 after
     // rewind prints the dash into the live buffer before the description.
     let head = ".Dd November 28, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n.No HEAD\nYABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'|0n'R\"\n";
-    for (body, expected) in [(".Nd text\n.No END\n", "RE–DtextBENDFGHIJKLMNOPQRSTUVW")] {
-        let source = format!("{head}{body}");
-        let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
-        let text = projected_document_text(&doc);
-        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-        assert!(compact.contains(expected), "{body}: {text}");
-    }
+    let body = ".Nd text\n.No END\n";
+    let source = format!("{head}{body}");
+    let doc = parse_manual_bytes(std::path::Path::new("probe.1"), source.as_bytes()).unwrap();
+    let text = projected_document_text(&doc);
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    assert!(
+        compact.contains("RE–DtextBENDFGHIJKLMNOPQRSTUVW"),
+        "{body}: {text}"
+    );
 }
 
 #[test]

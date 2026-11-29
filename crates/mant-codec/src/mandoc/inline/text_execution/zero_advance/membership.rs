@@ -177,7 +177,7 @@ impl ZeroAdvanceState {
         self.mark_native_receiver(NativeReceiver::Described);
     }
 
-    /// CVS man_html.c::man_UR_pre labels the BODY's own content for UR and
+    /// CVS `man_html.c::man_UR_pre` labels the BODY's own content for UR and
     /// MT. A native rewind can place earlier writers amid those cells.
     pub(in crate::mandoc) fn mark_source_label_native_receiver(&mut self) {
         self.mark_native_receiver(NativeReceiver::SourceLabel);

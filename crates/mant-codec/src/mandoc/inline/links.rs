@@ -84,7 +84,7 @@ pub(super) fn append_link(builder: &mut InlineBuilder, node: &Node, default_name
 }
 
 /// Only a continuous ASCII spelling with unpainted font selections can
-/// receive relocated native cells as one bare URI. term_word() changes the
+/// receive relocated native cells as one bare URI. `term_word()` changes the
 /// font without writing a cell; motion, drawing and invisible controls are
 /// not evidence of a continuous authored spelling.
 fn contiguous_uri_spelling(source: &str, address: &str) -> bool {
