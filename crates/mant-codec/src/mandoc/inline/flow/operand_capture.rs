@@ -488,8 +488,8 @@ fn option_punctuation_role(
     }
     let spelling = node.decoder_text();
     // CVS can allocate an empty Fl, then execute its closing punctuation as
-    // a separate native word. Preserve its priority over sibling delimiters.
-    if adjacent_empty_dash && matches!(spelling, Some("," | "." | ";" | ":" | "?" | "!")) {
+    // separate native word. mdoc_isdelim() recognizes both period spellings.
+    if adjacent_empty_dash && matches!(spelling, Some("," | "." | r"\." | ";" | ":" | "?" | "!")) {
         return Some(NativeOperandRole::OptionPunctuation);
     }
     // A completed Fl excludes sibling closing punctuation, even when the
