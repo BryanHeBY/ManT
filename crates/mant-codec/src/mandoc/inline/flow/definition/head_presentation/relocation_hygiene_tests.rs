@@ -13,25 +13,40 @@ fn link(children: Vec<Inline>) -> Inline {
 }
 
 #[test]
-fn scrub_removes_empty_wrappers_and_preserves_anchor_only_wrappers() {
+fn scrub_removes_only_alias_emptied_wrappers_and_preserves_authored_links() {
     let meaningful = link(vec![Inline::Strong {
         children: vec![Inline::anchor("authored")],
     }]);
+    let empty = link(vec![Inline::Emphasis {
+        children: vec![Inline::Text {
+            value: String::new(),
+        }],
+    }]);
+    let nested = Inline::Strong {
+        children: vec![link(Vec::new())],
+    };
     let mut nodes = vec![
+        link(vec![Inline::Strong {
+            children: vec![Inline::anchor(format!(
+                "{INTERNAL_FIELD_WORD}2:relocated:3"
+            ))],
+        }]),
         Inline::Strong {
             children: vec![Inline::anchor(format!(
                 "{INTERNAL_FIELD_WORD}2:relocated:3"
             ))],
         },
-        link(vec![Inline::Emphasis {
-            children: vec![Inline::Text {
-                value: String::new(),
-            }],
-        }]),
+        empty.clone(),
+        Inline::Strong {
+            children: vec![
+                Inline::anchor(format!("{INTERNAL_FIELD_WORD}2:relocated:3")),
+                link(Vec::new()),
+            ],
+        },
         meaningful.clone(),
     ];
     strip_aliases(&mut nodes);
-    assert_eq!(nodes, [meaningful]);
+    assert_eq!(nodes, [empty, nested, meaningful]);
 }
 
 #[test]

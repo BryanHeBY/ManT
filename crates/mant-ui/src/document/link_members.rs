@@ -82,7 +82,7 @@ impl LinkMembers {
                 }
                 _ => false,
             };
-            if !supported_target || target != &receipt.target {
+            if target != &receipt.target {
                 supported = false;
                 restricted.restrict_kind(&receipt.target);
                 continue;
@@ -96,7 +96,8 @@ impl LinkMembers {
             }
             let mut actual = String::new();
             let mut expected = String::new();
-            let representable = repeated.is_none()
+            let representable = supported_target
+                && repeated.is_none()
                 && !ranges.contains_key(&address)
                 && (1..=1024).contains(&receipt.members.len())
                 && receipt
@@ -420,6 +421,41 @@ mod tests {
                     matches!(expected, LinkTarget::External { .. }),
                 );
             }
+        }
+    }
+
+    #[test]
+    fn malformed_but_identified_receipts_restrict_only_their_own_link() {
+        for target in [
+            LinkTarget::External {
+                uri: "foo.html".into(),
+            },
+            LinkTarget::Email {
+                address: "alice".into(),
+            },
+        ] {
+            let (mut bundle, mut receipts) = fixture();
+            let document = bundle.document.as_mut().unwrap();
+            let Block::Paragraph { children, .. } = &mut document.blocks[0] else {
+                unreachable!()
+            };
+            let mut receipt = receipts[0].clone();
+            receipt.occurrence = 2;
+            receipt.target = target.clone();
+            let ContentLocation::Content { path, .. } = &mut receipt.origin else {
+                unreachable!()
+            };
+            *path = vec![u32::try_from(children.len()).unwrap()];
+            receipt.expected_children = vec![Inline::Text {
+                value: "BAD".into(),
+            }];
+            children.push(Inline::Link {
+                target,
+                title: None,
+                children: receipt.expected_children.clone(),
+            });
+            receipts.push(receipt);
+            check(&bundle, &receipts, true, true);
         }
     }
 

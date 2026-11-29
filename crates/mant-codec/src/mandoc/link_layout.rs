@@ -95,6 +95,14 @@ pub(super) fn is_marker(title: &str) -> bool {
     title.starts_with(TOKEN)
 }
 
+fn valid_target(target: &LinkTarget) -> bool {
+    match target {
+        LinkTarget::External { uri } => mant_ir::is_valid_external_uri(uri),
+        LinkTarget::Email { address } => mant_ir::is_valid_email_address(address),
+        _ => false,
+    }
+}
+
 fn decode(title: &str, children: &[Inline]) -> Option<(u32, Vec<Range<usize>>)> {
     let mut fields = title.strip_prefix(TOKEN)?.splitn(3, ';');
     let occurrence = fields.next()?.parse().ok()?;
@@ -147,6 +155,7 @@ pub(super) fn seal(document: &mut Document) -> NativeLinkLayout {
                     return ControlFlow::Continue(());
                 };
                 if layout.receipts.len() < MAX_RECEIPTS
+                    && valid_target(link.target)
                     && let Some((occurrence, members)) = decode(title, children)
                 {
                     layout.receipts.push(LinkLayoutReceipt {
@@ -259,6 +268,48 @@ mod tests {
     };
 
     #[test]
+    fn malformed_targets_keep_their_own_restrictions_not_positive_receipts() {
+        let children = vec![Inline::Text {
+            value: "ZYU".into(),
+        }];
+        let mut document = fixture_document(
+            [
+                LinkTarget::External {
+                    uri: "foo.html".into(),
+                },
+                LinkTarget::Email {
+                    address: "alice".into(),
+                },
+                LinkTarget::External {
+                    uri: "https://example.test".into(),
+                },
+                LinkTarget::Email {
+                    address: "a@example.test".into(),
+                },
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(owner, target)| Inline::Link {
+                title: Some(marker(owner, &children, Some(3), &[0..1, 2..3])),
+                target,
+                children: children.clone(),
+            })
+            .collect(),
+        );
+        let layout = seal(&mut document);
+        assert_eq!(
+            layout
+                .receipts
+                .iter()
+                .map(|r| r.occurrence)
+                .collect::<Vec<_>>(),
+            [2, 3]
+        );
+        assert_eq!(layout.restrictions.len(), 2);
+        assert!(!layout.restrict_unidentified && !layout.restrict_unidentified_email);
+    }
+
+    #[test]
     fn a_late_duplicate_revokes_only_its_own_membership() {
         // Synthetic sealed input, not a parser fixture: test the uniqueness
         // check where a later receipt no longer fits the positive budget.
@@ -274,24 +325,7 @@ mod tests {
         };
         let mut children: Vec<_> = (0..MAX_RECEIPTS).map(inline).collect();
         children.push(inline(0));
-        let mut document = Document {
-            parser: None,
-            source: DocumentSource {
-                format: SourceFormat::Mdoc,
-                path: None,
-            },
-            meta: DocumentMeta::default(),
-            heading: None,
-            fragment_aliases: Vec::new(),
-            diagnostics: Vec::new(),
-            blocks: vec![Block::Paragraph {
-                children,
-                inline_layout: InlineLayout::default(),
-                layout: LayoutHint::default(),
-                source: None,
-            }],
-            sections: Vec::new(),
-        };
+        let mut document = fixture_document(children);
         let layout = seal(&mut document);
         assert_eq!(layout.receipts.len(), MAX_RECEIPTS - 1);
         assert!(
@@ -310,5 +344,25 @@ mod tests {
                 .iter()
                 .all(|inline| matches!(inline, Inline::Link { title: None, .. }))
         );
+    }
+    fn fixture_document(children: Vec<Inline>) -> Document {
+        Document {
+            parser: None,
+            source: DocumentSource {
+                format: SourceFormat::Mdoc,
+                path: None,
+            },
+            meta: DocumentMeta::default(),
+            heading: None,
+            fragment_aliases: Vec::new(),
+            diagnostics: Vec::new(),
+            blocks: vec![Block::Paragraph {
+                children,
+                inline_layout: InlineLayout::default(),
+                layout: LayoutHint::default(),
+                source: None,
+            }],
+            sections: Vec::new(),
+        }
     }
 }

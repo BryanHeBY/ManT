@@ -106,16 +106,28 @@ pub(in crate::mandoc::inline::flow) fn is_detached_alias(node: &Inline) -> bool 
 }
 
 pub(super) fn strip_aliases(nodes: &mut Vec<Inline>) {
+    scrub_aliases(nodes);
+}
+
+/// Report actual alias removal so an originally empty authored wrapper is
+/// not confused with a temporary shell that was emptied by this pass.
+fn scrub_aliases(nodes: &mut Vec<Inline>) -> bool {
+    let mut removed = false;
     nodes.retain_mut(|node| match node {
-        node if is_detached_alias(node) => false,
+        node if is_detached_alias(node) => {
+            removed = true;
+            false
+        }
         Inline::Strong { children }
         | Inline::Emphasis { children }
         | Inline::Link { children, .. } => {
-            strip_aliases(children);
-            !is_empty_annotation_label(children)
+            let changed = scrub_aliases(children);
+            removed |= changed;
+            !changed || !children.is_empty()
         }
         _ => true,
     });
+    removed
 }
 
 pub(super) fn strip_block_aliases(block: &mut Block) {

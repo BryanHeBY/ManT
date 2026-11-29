@@ -118,7 +118,7 @@ fn relocate_origin(node: &Inline) -> Option<u64> {
         .flatten()
 }
 
-const DESCRIBED_FOREIGN: &str = "\\0mant:lk-described-foreign:";
+const DESCRIBED_FOREIGN: &str = "\0mant:lk-described-foreign:";
 
 fn described_foreign_origin(epoch: u64, children: Vec<Inline>) -> Inline {
     let marker = format!("{DESCRIBED_FOREIGN}{epoch}");
@@ -356,6 +356,32 @@ mod tests {
         vec![Inline::Code {
             value: mant_ir::inline_plain_text(nodes),
         }]
+    }
+
+    #[test]
+    fn described_foreign_writer_uses_private_nul_namespace() {
+        let marked = described_foreign_origin(42, vec![text("old ink")]);
+        let Inline::Link {
+            target: LinkTarget::External { uri },
+            title: Some(title),
+            ..
+        } = &marked
+        else {
+            panic!("missing foreign writer marker")
+        };
+        assert_eq!(uri.as_bytes().first(), Some(&0));
+        assert_eq!(title, uri);
+        assert_eq!(described_foreign_writer(&marked), Some(42));
+
+        // An authored value spelling the backslash and zero is not private.
+        let public = Inline::Link {
+            target: LinkTarget::External {
+                uri: r"\0mant:lk-described-foreign:42".into(),
+            },
+            title: Some(r"\0mant:lk-described-foreign:42".into()),
+            children: vec![text("literal")],
+        };
+        assert_eq!(described_foreign_writer(&public), None);
     }
 
     #[test]
