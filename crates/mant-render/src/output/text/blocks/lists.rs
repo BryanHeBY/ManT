@@ -62,14 +62,9 @@ impl BlockRenderer<'_> {
                         )
                         .first_visual_origin,
                 ));
-                // Zero-width navigation keeps its identity, but cannot turn
-                // the marker's content gap into a copied physical cell.
-                let prefix = if body.has_physical_rows() {
-                    format!("{prefix}{}", " ".repeat(gap))
-                } else {
-                    prefix.trim_end().to_owned()
-                };
-                output.extend(body.prefix_first_row(&indent, &prefix));
+                // A roff .br/.ce/.rj closes the marker row before the
+                // following text; do not materialize an unused run-in gap.
+                output.extend(body.prefix_first_row(&indent, prefix.trim_end(), gap));
                 output.extend(self.block_flow(&item.blocks[1..], body_origin));
             } else {
                 output.push_text(prefix.trim_end().into());

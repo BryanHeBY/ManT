@@ -142,7 +142,7 @@ fn empty_first_roots_keep_the_original_bare_marker_and_body_rows() {
 }
 
 #[test]
-fn author_spaces_hard_rows_and_positive_spacing_keep_their_marker_content() {
+fn author_spaces_and_hard_rows_keep_content_without_a_phantom_gap() {
     for (kind, marker, indent) in [
         (ListKind::Bullet, "•", "  "),
         (ListKind::Ordered { start: Some(2) }, "2.", "   "),
@@ -151,8 +151,8 @@ fn author_spaces_hard_rows_and_positive_spacing_keep_their_marker_content() {
             for spacing in [0, 1] {
                 for (prefix, marker_tail, hard_row) in [
                     (Prefix::Spaces, "      ", ""),
-                    (Prefix::Hard, "    ", ""),
-                    (Prefix::Completed, "    ", "\n"),
+                    (Prefix::Hard, "", ""),
+                    (Prefix::Completed, "", "\n"),
                 ] {
                     let actual = render(&list(
                         kind,
@@ -167,5 +167,41 @@ fn author_spaces_hard_rows_and_positive_spacing_keep_their_marker_content() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn aligned_body_on_a_later_row_keeps_the_first_list_marker_bare() {
+    // Pinned CVS mdoc_term.c::termp_it_pre prints the HEAD marker.
+    // roff_term.c::roff_term_pre_ce closes that row before .ce/.rj text.
+    for alignment in [
+        mant_ir::TextAlignment::Center,
+        mant_ir::TextAlignment::Right,
+    ] {
+        let mut paragraph = first(Prefix::Hard, 0);
+        let Block::Paragraph {
+            children,
+            inline_layout,
+            ..
+        } = &mut paragraph
+        else {
+            unreachable!();
+        };
+        children.push(Inline::Text {
+            value: "ALIGNED".into(),
+        });
+        inline_layout.row_hints.push(mant_ir::RowLayoutHint {
+            row: 1,
+            alignment,
+            ..Default::default()
+        });
+        let output = render(&list(ListKind::Bullet, vec![paragraph], None));
+        let [before, marker, aligned, after] = output.lines().collect::<Vec<_>>()[..] else {
+            panic!("expected four physical rows: {output:?}");
+        };
+        assert_eq!(
+            (before, marker, aligned.trim(), after),
+            ("BEFORE", "•", "ALIGNED", "AFTER")
+        );
     }
 }

@@ -69,13 +69,19 @@ impl Flow {
     }
 
     /// Put a run-in marker before the first physical row without flattening
-    /// the flow's completed tail or its pending vertical boundaries.
-    pub(super) fn prefix_first_row(mut self, removed: &str, prefix: &str) -> Self {
+    /// the flow's completed tail or its pending vertical boundaries. Supply
+    /// the run-in gap only to a row that actually carries a same-line body.
+    pub(super) fn prefix_first_row(mut self, removed: &str, prefix: &str, gap: usize) -> Self {
         if let Some(text) = self.parts.iter_mut().find_map(|part| match part {
             Part::Text(text) | Part::CompletedText(text) | Part::Literal(text) => Some(text),
             Part::Gap(_) | Part::CompleteGap | Part::TableRule(_) => None,
         }) {
-            *text = std::mem::take(text).strip_prefix(removed).prefixed(prefix);
+            let body = std::mem::take(text).strip_prefix(removed);
+            *text = if body.visible.is_empty() || body.visible.starts_with('\n') {
+                body.prefixed(prefix)
+            } else {
+                body.prefixed(&format!("{prefix}{}", " ".repeat(gap)))
+            };
         } else {
             self.push_text(prefix.into());
         }
