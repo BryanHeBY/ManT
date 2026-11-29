@@ -154,15 +154,22 @@ fn fresh_no_fill_motion(events: &[RoffInlineEvent], context: &TextExecutionConte
     // At a no-fill field's origin, relative and absolute HORIZ use the
     // same ASCII_NBRSP writes. There is no preceding ink to cover and
     // leading motion belongs to row geometry (term.c:678–718, 389–427).
+    // Font, NOSPACE and relative-zero HORIZ occupy no slot here. They
+    // remain in the original event stream so native control flags still
+    // execute before the displacement. Absolute zero is not transparent.
     context.slot_entry.fill_mode == FillMode::NoFill
         && !context.slot_entry.cursor.has_input()
         && context.slot_entry.automatic_blanks == 0
         && !context.zero_advance.has_buffered_glyph()
         && matches!(
-            events.iter().find(|event| !matches!(
-                event,
-                RoffInlineEvent::Font(_) | RoffInlineEvent::PreviousFont
-            )),
+            events.iter().find(|event| match event {
+                RoffInlineEvent::Font(_)
+                | RoffInlineEvent::PreviousFont
+                | RoffInlineEvent::NoSpace => false,
+                RoffInlineEvent::HorizontalMotion { argument, .. }
+                    if relative_zero_motion(argument.as_deref()) => false,
+                _ => true,
+            }),
             Some(RoffInlineEvent::HorizontalMotion { argument: Some(value), .. })
                 if motion_columns(value).is_some_and(|(_, units)| units != 0)
         )

@@ -349,6 +349,11 @@ fn leading_literal_motion_changes_row_geometry_without_copyable_padding() {
             (r"\h'|4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
             (r"\h'|20n'RIGHT", "LEFT\nRIGHT\nRIGHT", 20),
             (r"\fR\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            // Nonpositioning controls are replayed, not counted as input.
+            (r"\&\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\h'0n'\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\fR\h'0n'\&\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\&\h'0n'RIGHT", "LEFT\nRIGHT\nRIGHT", 0),
             (r"\h'1n'\h'3n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
             ("\\h'4n'\\c\nRIGHT", "LEFT\nRIGHT\nRIGHT", 4),
             (r"\h'-1n'", "LEFT\nRIGHT", -1),
