@@ -2,8 +2,8 @@
 
 use super::{
     DOCUMENT_ROOT_ID, EntryProjection, EntrySummary, OutlineNode, OutlinePath, ProjectionError,
-    ResolvedContent, SemanticEntry, TLDR_ID, borrowed_summary, entry_node, overview_node,
-    record_projected_summary, tldr_node,
+    ResolvedContent, SemanticEntry, TLDR_ID, borrowed_summary, entry_node,
+    include_projected_section, overview_node, record_projected_summary, tldr_node,
 };
 use crate::selectors::{
     DocumentSelectorIndex, LocatedNode, collect_selection_root_entries, collect_selection_sections,
@@ -81,7 +81,9 @@ impl<'ir> RootedOutline<'ir> {
             Target::Located(index) => {
                 let mut subtree = &self.locations[index..];
                 if subtree[0].is_section() {
-                    projection.section(&mut subtree)
+                    projection
+                        .section(&mut subtree, true)
+                        .expect("explicit section root")
                 } else {
                     projection
                         .entry(&mut subtree, true)
@@ -137,7 +139,7 @@ struct Projection<'a> {
 }
 
 impl Projection<'_> {
-    fn section(&self, remaining: &mut &[LocatedNode<'_>]) -> OutlineNode {
+    fn section(&self, remaining: &mut &[LocatedNode<'_>], explicit: bool) -> Option<OutlineNode> {
         let (node, rest) = remaining.split_first().expect("section root");
         let LocatedNode::Section { section, .. } = node else {
             unreachable!("section traversal ends after its entries")
@@ -152,15 +154,17 @@ impl Projection<'_> {
             .first()
             .is_some_and(|child| child.coordinates().starts_with(coordinates))
         {
-            children.push(self.section(remaining));
+            children.extend(self.section(remaining, false));
         }
-        OutlineNode::DocumentSection {
-            path: node.path().to_string().into(),
-            id: section.id.clone(),
-            title: section.heading.single_line_text(),
-            entry_summary,
-            children,
-        }
+        (explicit || include_projected_section(self.entries, &children)).then(|| {
+            OutlineNode::DocumentSection {
+                path: node.path().to_string().into(),
+                id: section.id.clone(),
+                title: section.heading.single_line_text(),
+                entry_summary,
+                children,
+            }
+        })
     }
 
     fn entry_list(&self, mut remaining: &[LocatedNode<'_>]) -> Vec<OutlineNode> {

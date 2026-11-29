@@ -485,6 +485,50 @@ fn outline_root_preserves_identity_excludes_siblings_and_rejects_names() {
 }
 
 #[test]
+fn kind_filtered_root_retains_the_selected_section_and_only_matching_paths() {
+    let mut query = query_with_semantic_entries();
+    let root = &mut query.document.as_mut().unwrap().sections[1];
+    let matching = root.blocks.pop().unwrap();
+    root.children[1]
+        .children
+        .push(section("matching", "Matching", Vec::new()));
+    root.children[1].children[0].blocks.push(matching);
+    let kinds = EntryProjection::Kinds {
+        kinds: vec![EntryKind::Parameter {
+            parameter_kind: ParameterKind::Option,
+        }],
+    };
+
+    let plain = build_outline_projection(&query, kinds.clone(), None).unwrap();
+    let rooted =
+        build_outline_projection(&query, kinds.clone(), Some(ContentSelector::path("2"))).unwrap();
+    assert_eq!(plain.nodes, rooted.nodes);
+    let [root] = rooted.nodes.as_slice() else {
+        panic!("expected one section root");
+    };
+    let [ancestor] = root.children() else {
+        panic!("only matching ancestry should be visible");
+    };
+    assert_eq!(ancestor.path(), "2.2");
+    let [child] = ancestor.children() else {
+        panic!("expected matching child");
+    };
+    assert_eq!(child.path(), "2.2.1");
+    let [option] = child.children() else {
+        panic!("exclude the end-options marker");
+    };
+    assert_eq!(option.id(), "option-local-forward");
+
+    let empty =
+        build_outline_projection(&query, kinds, Some(ContentSelector::id("common-3"))).unwrap();
+    let [explicit] = empty.nodes.as_slice() else {
+        panic!("retain the selected empty root");
+    };
+    assert_eq!(explicit.path(), "2.1");
+    assert!(explicit.children().is_empty());
+}
+
+#[test]
 fn explicit_section_ids_are_independent_from_semantic_explanations() {
     let mut query = query();
     query.document.as_mut().expect("document").sections[0] = Section {

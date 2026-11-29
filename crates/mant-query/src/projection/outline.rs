@@ -239,7 +239,10 @@ fn outline_nodes(
                 entries,
                 current_address,
             ));
-            let node = OutlineNode::DocumentSection {
+            if !include_projected_section(entries, &children) {
+                return None;
+            }
+            Some(OutlineNode::DocumentSection {
                 path: path.to_string().into(),
                 id: section.id.clone(),
                 title: section.heading.single_line_text(),
@@ -249,11 +252,13 @@ fn outline_nodes(
                     borrowed_summary(&section.blocks, entries)
                 },
                 children,
-            };
-            (!matches!(entries, EntryProjection::Kinds { .. }) || !node.children().is_empty())
-                .then_some(node)
+            })
         })
         .collect()
+}
+
+fn include_projected_section(entries: &EntryProjection, children: &[OutlineNode]) -> bool {
+    !matches!(entries, EntryProjection::Kinds { .. }) || !children.is_empty()
 }
 
 fn projected_summary(
