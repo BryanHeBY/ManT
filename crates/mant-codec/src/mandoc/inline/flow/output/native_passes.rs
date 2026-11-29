@@ -502,6 +502,7 @@ fn definition_handoff<'a>(
         let mut cut = last + 1;
         let mut anchor = anchor;
         // Place the cut after the ordinary SP that term_flushln() swept.
+        // A run of authored SP can use the packed DrawnSpaces encoding.
         // The detached splitter then consumes the gap at the endline,
         // including a separator owned by the next HEAD operand. A retained
         // BODY separator still belongs to the pass that accepted it.
@@ -510,7 +511,7 @@ fn definition_handoff<'a>(
             && let Some(blank) = buffer.last_projected_cell(pass.end..next.start)
             && buffer.cells()[pass.end..next.start]
                 .iter()
-                .all(|cell| *cell == FieldCell::BreakableBlank)
+                .all(|cell| matches!(cell, FieldCell::BreakableBlank | FieldCell::DrawnSpaces(_)))
         {
             let restart = anchors
                 .partition_point(|owner| owner.content <= blank)

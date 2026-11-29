@@ -64,6 +64,7 @@ fn a_marked_run_in_head_consumes_only_the_skipped_word_spaces() {
     for (style, head, expected) in [
         ("inset", r#"No "A\p" Fl b"#, "A\n-b BODY"),
         ("inset", r#"No "A\p " Fl b"#, "A\n-b BODY"),
+        ("inset", r#"No "A\p   " Fl b"#, "A\n-b BODY"),
         (
             "inset",
             r#"No "A\p" Fl b No "C\p" Fl d"#,
