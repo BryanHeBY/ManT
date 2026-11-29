@@ -155,8 +155,7 @@ impl WordPassProjection {
             .or_else(|| {
                 use super::super::field_buffer::FieldCell;
 
-                if !plain_output || replayed || !preceding_empty_word || self.native_separator == 0
-                {
+                if replayed || !preceding_empty_word || self.native_separator == 0 {
                     return None;
                 }
                 // A graphless term_word can advance over a preserved blank
@@ -168,14 +167,19 @@ impl WordPassProjection {
                     word_start,
                     plain_output,
                 )?;
-                (gap.marker < word_start
+                let preserved = matches!(
+                    buffer.cells()[gap.marker],
+                    FieldCell::FixedDrawingAdvance(1..)
+                ) || plain_output
                     && matches!(
                         buffer.cells().get(gap.marker..gap.marker + 2),
                         Some([
                             FieldCell::DrawnSpaces(1),
-                            FieldCell::ZeroWidthGraph | FieldCell::TabReference
+                            FieldCell::ZeroWidthGraph | FieldCell::TabReference,
                         ])
-                    )
+                    );
+                (gap.marker < word_start
+                    && preserved
                     && buffer.projection_length(gap.marker, gap.marker + 1) == 0)
                     .then_some(gap)
             });
@@ -425,7 +429,7 @@ impl InlineBuilder {
             native_word_start,
             &entry,
             projected_keep,
-            (false, false),
+            (false, self.execution.empty_word),
         );
         self.align_last_definition_separator(
             &projection,
