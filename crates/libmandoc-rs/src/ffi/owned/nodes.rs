@@ -148,6 +148,7 @@ fn display_kind(value: i32) -> Result<Option<DisplayKind>, String> {
         1 => Ok(Some(DisplayKind::Literal)),
         2 => Ok(Some(DisplayKind::Filled)),
         3 => Ok(Some(DisplayKind::Unfilled)),
+        4 => Ok(Some(DisplayKind::Centered)),
         _ => Err("libmandoc returned an unknown display kind".to_owned()),
     }
 }

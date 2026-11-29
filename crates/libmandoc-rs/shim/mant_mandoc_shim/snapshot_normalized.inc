@@ -121,6 +121,8 @@ snapshot_normalized_data(struct mant_mandoc_node_view *view,
 			view->display_kind = MANT_MANDOC_DISPLAY_LITERAL;
 			break;
 		case DISP_centered:
+			view->display_kind = MANT_MANDOC_DISPLAY_CENTERED;
+			break;
 		case DISP_ragged:
 		case DISP_filled:
 			view->display_kind = MANT_MANDOC_DISPLAY_FILLED;

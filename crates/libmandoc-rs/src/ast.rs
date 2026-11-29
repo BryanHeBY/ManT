@@ -147,7 +147,7 @@ pub enum DefinitionListStyle {
     Overhang,
 }
 
-/// Whether an mdoc display preserves source line layout.
+/// Native fill and alignment mode for an mdoc display.
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DisplayKind {
@@ -157,6 +157,8 @@ pub enum DisplayKind {
     Unfilled,
     /// Reflow content as filled prose.
     Filled,
+    /// Reflow content and center its device rows.
+    Centered,
 }
 
 /// Normalized font selected by an mdoc `Bf` block.

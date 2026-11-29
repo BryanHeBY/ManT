@@ -205,6 +205,10 @@ impl InlineBuilder {
         }
         self.execute_native_newline();
         self.execution.no_fill_word_active = false;
+        if display == Some(libmandoc_rs::DisplayKind::Centered) {
+            // Bd BODY post flushes the final row before clearing TERMP_CENTER.
+            self.set_text_alignment(mant_ir::TextAlignment::Left);
+        }
     }
 
     /// Execute `term_newln()` before any enclosing node restores geometry.

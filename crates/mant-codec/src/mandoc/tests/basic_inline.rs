@@ -204,3 +204,40 @@ fn noncompact_diagnostic_items_only_skip_gap_after_an_empty_body() {
     assert_ne!(items[1].layout.spacing_before_lines, Some(0));
     assert_eq!(items[2].layout.spacing_before_lines, Some(0));
 }
+
+#[test]
+fn centered_mdoc_display_keeps_aligned_rows_and_clears_alignment_at_post() {
+    let document = parse_manual_bytes(
+        std::path::Path::new("centered-display.1"),
+        b".Dd November 29, 2026\n.Dt EXAMPLE 1\n.Os\n.Sh DESCRIPTION\nbefore\n.Bd -centered -compact\nFIRST\nSECOND\n.br\nTHIRD\n.Ed\nafter\n",
+    )
+    .unwrap();
+    let alignments = document.sections[0]
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { inline_layout, .. } | Block::Preformatted { inline_layout, .. } => {
+                Some(inline_layout.row_hints.iter().map(|hint| hint.alignment))
+            }
+            _ => None,
+        })
+        .flatten()
+        .filter(|&alignment| alignment == mant_ir::TextAlignment::Center)
+        .count();
+    assert_eq!(alignments, 2, "{:?}", document.sections[0].blocks);
+    let Some(Block::Paragraph {
+        inline_layout,
+        children,
+        ..
+    }) = document.sections[0].blocks.last()
+    else {
+        panic!("display must return to ordinary prose");
+    };
+    assert_eq!(mant_ir::inline_plain_text(children), "after");
+    assert!(
+        inline_layout
+            .row_hints
+            .iter()
+            .all(|hint| hint.alignment == mant_ir::TextAlignment::Left)
+    );
+}
