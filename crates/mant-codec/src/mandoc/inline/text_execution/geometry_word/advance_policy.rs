@@ -4,7 +4,8 @@ use super::{
     EntryCursor, FieldCell, GeometrySeed, GlyphInput, LocalOverwrite, MarkerReplay,
     PresentationKind, PriorPendingSlot, ReplayDomain, ReplayPass, RoffFont, RoffInlineEvent,
     SeedPlan, TextExecutionContext, absolute_motion, can_place_pending, fits_bounded_filled_prefix,
-    is_filled_line_domain, is_fresh_word_entry, local_overwrite, motion_columns,
+    fresh_no_fill_motion, is_filled_line_domain, is_fresh_word_entry, local_overwrite,
+    motion_columns,
 };
 use crate::mandoc::inline::flow::native_slots::DeferredTail;
 
@@ -51,7 +52,8 @@ pub(super) fn can_place_relative_advance(
     events: &[RoffInlineEvent],
     context: &TextExecutionContext<'_>,
 ) -> bool {
-    can_publish_inner_advances(events, context)
+    fresh_no_fill_motion(events, context)
+        || can_publish_inner_advances(events, context)
         || appends_held_nbsp_before_authored_blank(events, context)
         || places_settled_nbsp_before_a_source_blank(events, context)
         || can_defer_retreated_advances(events, context)

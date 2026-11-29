@@ -314,21 +314,89 @@ fn literal_row_sources_keep_all_entered_and_retired_boundary_positions() {
 
 #[test]
 fn motion_only_literal_rows_use_written_device_cells_not_readable_whitespace() {
+    // Pinned term_fill() and term_field() (term.c:340–349, 389–420)
+    // accept ASCII_NBRSP without printing it at the end of a row.
     for header in [MAN_HEADER, MDOC_HEADER] {
         for (motion, rows) in [
             (r"\h'|1n'", "LEFT\n\nRIGHT"),
-            // The existing relative-motion path projects its explicit
-            // whitespace; absolute positioning adds no new reading glyph.
-            (r"\h'1n'", "LEFT\n \nRIGHT"),
+            (r"\h'1n'", "LEFT\n\nRIGHT"),
+            (r"\h'2n'", "LEFT\n\nRIGHT"),
             (r"\h'|1n'\h'|0n'", "LEFT\n\nRIGHT"),
             (r"\h'|0n'\h'|1n'", "LEFT\n\nRIGHT"),
             (r"\h'|0n'", "LEFT\nRIGHT"),
             (r"\h'0n'", "LEFT\nRIGHT"),
             (r"\z\h'|1n'", "LEFT\nRIGHT"),
+            (r"\z\h'2n'", "LEFT\nRIGHT"),
         ] {
             let body = format!("LEFT\n{motion}\nRIGHT\n");
             assert_eq!(literal_text(header, &body), rows, "{header:?} {motion:?}");
         }
         assert_eq!(literal_text(header, "LEFT\n\\h'|1n'\n"), "LEFT\n");
+    }
+}
+
+#[test]
+fn leading_literal_motion_changes_row_geometry_without_copyable_padding() {
+    // Exact man and mdoc sources ran pinned ASCII and UTF-8. Positive
+    // HORIZ has identical output for relative and absolute forms at col
+    // zero. Negative HORIZ changes offset and ti, with no input cell.
+    // An empty term_newln() does not consume ti (term.c:475–482, 678–718;
+    // term_ascii.c::ascii_endline()).
+    for header in [MAN_HEADER, MDOC_HEADER] {
+        for (word, content, indent) in [
+            (r"\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\h'20n'RIGHT", "LEFT\nRIGHT\nRIGHT", 20),
+            (r"\h'|4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\h'|20n'RIGHT", "LEFT\nRIGHT\nRIGHT", 20),
+            (r"\fR\h'4n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\h'1n'\h'3n'RIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            ("\\h'4n'\\c\nRIGHT", "LEFT\nRIGHT\nRIGHT", 4),
+            (r"\h'-1n'", "LEFT\nRIGHT", -1),
+            (r"\h'-1n'RIGHT", "LEFT\nRIGHT\nRIGHT", -1),
+            ("\\h'-1n'\\c\nRIGHT", "LEFT\nRIGHT\nRIGHT", -1),
+        ] {
+            let document = literal_document(header, &format!("LEFT\n{word}\nRIGHT\n"));
+            let blocks = &document
+                .sections
+                .iter()
+                .find(|s| s.id == "description")
+                .unwrap()
+                .blocks;
+            let [
+                Block::Preformatted {
+                    children,
+                    inline_layout,
+                    ..
+                },
+            ] = blocks.as_slice()
+            else {
+                panic!("{header:?} {word:?}: {blocks:#?}");
+            };
+            assert_eq!(
+                mant_ir::inline_plain_text(children),
+                content,
+                "{header:?} {word:?}"
+            );
+            assert_eq!(
+                inline_layout.row_layout(1).first_line_indent_columns,
+                indent,
+                "{header:?} {word:?}: {inline_layout:?}"
+            );
+            assert!(
+                inline_layout.row_layout(0).is_empty(),
+                "{header:?} {word:?}"
+            );
+            assert!(
+                inline_layout.row_layout(2).is_empty(),
+                "{header:?} {word:?}"
+            );
+        }
+        // With NONEWLINE set, the next source word still has LEFT's buffer.
+        // The same retreat replaces its T instead of moving the row origin.
+        assert_eq!(
+            literal_text(header, "LEFT\\c\n\\h'-1n'RIGHT\n"),
+            "LEFRIGHT",
+            "{header:?}"
+        );
     }
 }

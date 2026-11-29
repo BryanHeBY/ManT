@@ -274,12 +274,18 @@ impl RowPresentation {
 
 impl super::InlineExecutionState {
     pub(in crate::mandoc) fn apply_native_origin_retreat(&mut self, units: usize) {
-        if units > 0
-            && self.macro_set == libmandoc_rs::MacroSet::Mdoc
-            && let Some(state) = &self.definition
+        if units == 0 {
+            return;
+        }
+        if self.no_fill_word_active
+            || self.macro_set == libmandoc_rs::MacroSet::Mdoc && self.definition.is_some()
         {
+            let offset = self
+                .definition
+                .as_ref()
+                .map_or(0, |state| state.field_offset_units);
             self.row_presentation
-                .retreat_before_column_zero(units, state.field_offset_units);
+                .retreat_before_column_zero(units, offset);
         }
     }
 

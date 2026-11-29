@@ -216,12 +216,20 @@ pub(in crate::mandoc::inline) enum ScopedLineReplay {
     Detached,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::mandoc::inline) enum FillMode {
+    #[default]
+    Filled,
+    NoFill,
+}
+
 #[derive(Default)]
 pub(in crate::mandoc) struct SlotEntry {
     pub(in crate::mandoc::inline) domain: ReplayDomain,
     pub(in crate::mandoc::inline) scoped_line_replay: ScopedLineReplay,
     pub(in crate::mandoc::inline) projection_owner: super::field_buffer::FieldProjectionOwner,
     pub(in crate::mandoc::inline) cursor: EntryCursor,
+    pub(in crate::mandoc::inline) fill_mode: FillMode,
     pub(in crate::mandoc::inline) automatic_blanks: usize,
     pub(in crate::mandoc::inline) kept_blanks: bool,
     pub(in crate::mandoc::inline) trailing_tab_reference: bool,

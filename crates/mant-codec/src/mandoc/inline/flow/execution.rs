@@ -3,7 +3,7 @@ use super::field_buffer::{
     DeferredSourceBlank, FieldBuffer, FieldCell, FieldWrite, RunInWordSlots,
 };
 use super::native_slots::{
-    EntryCursor, FieldPrefix, PrefixExtension, ReplayDomain, ScopedLineReplay,
+    EntryCursor, FieldPrefix, FillMode, PrefixExtension, ReplayDomain, ScopedLineReplay,
 };
 use super::{
     AuthorBreakEffect, AuthorExecution, FormatterColumn, Inline, InlineBuilder,
@@ -1055,6 +1055,11 @@ impl super::InlineExecutionState {
                 EntryCursor::NeedsReplay
             },
             domain,
+            fill_mode: if self.no_fill_word_active && self.table_cell.is_none() {
+                FillMode::NoFill
+            } else {
+                FillMode::Filled
+            },
             scoped_line_replay,
             projection_owner: input.projection_owner(),
             automatic_blanks,

@@ -4,8 +4,8 @@ use super::{Font, FontState, RoffInlineEvent, TextExecutionContext, WordExecutio
 use crate::mandoc::inline::flow::{
     field_buffer::{FieldCell, FieldProjectionOwner, FieldWrite},
     native_slots::{
-        CursorReposition, EntryCursor, NativeSlots, PrefixImport, PriorSlotEdit, ReplayDomain,
-        ReplayPass, ScopedLineReplay, SlotEntry,
+        CursorReposition, EntryCursor, FillMode, NativeSlots, PrefixImport, PriorSlotEdit,
+        ReplayDomain, ReplayPass, ScopedLineReplay, SlotEntry,
     },
 };
 use crate::mandoc::roff_escape::{GlyphInput, PresentationKind, RoffFont};
@@ -150,6 +150,24 @@ fn motion_columns(value: &str) -> Option<(bool, i32)> {
         .map(|(units, _)| (absolute.is_some(), units))
 }
 
+fn fresh_no_fill_motion(events: &[RoffInlineEvent], context: &TextExecutionContext<'_>) -> bool {
+    // At a no-fill field's origin, relative and absolute HORIZ use the
+    // same ASCII_NBRSP writes. There is no preceding ink to cover and
+    // leading motion belongs to row geometry (term.c:678–718, 389–427).
+    context.slot_entry.fill_mode == FillMode::NoFill
+        && !context.slot_entry.cursor.has_input()
+        && context.slot_entry.automatic_blanks == 0
+        && !context.zero_advance.has_buffered_glyph()
+        && matches!(
+            events.iter().find(|event| !matches!(
+                event,
+                RoffInlineEvent::Font(_) | RoffInlineEvent::PreviousFont
+            )),
+            Some(RoffInlineEvent::HorizontalMotion { argument: Some(value), .. })
+                if motion_columns(value).is_some_and(|(_, units)| units != 0)
+        )
+}
+
 fn trailing_relative_retreat(mut events: &[RoffInlineEvent]) -> bool {
     while let Some((RoffInlineEvent::NoSpace, rest)) = events.split_last() {
         events = rest;
@@ -183,7 +201,8 @@ fn can_replay_relative_retreat(
 ) -> bool {
     // A local BACKBEFORE write can establish the cursor before the retreat
     // even when the previous word defers its final blank (term.c::encode1).
-    has_proved_overstrike_entry(context)
+    fresh_no_fill_motion(events, context)
+        || has_proved_overstrike_entry(context)
         || local_advance && !has_prior_retreat(context)
         || context.slot_entry.cursor == EntryCursor::AtEnd && trailing_relative_retreat(events)
 }
@@ -975,9 +994,9 @@ impl<'a> Placement<'a> {
                 let effect = self.slots.motion(argument.as_deref(), owner);
                 self.reposition = effect.reposition;
                 self.retreated |= effect.reposition.is_some();
-                if effect.before_origin_units > 0 {
-                    self.pre_column_retreat_units = effect.before_origin_units;
-                }
+                self.pre_column_retreat_units = self
+                    .pre_column_retreat_units
+                    .saturating_add(effect.before_origin_units);
             }
             RoffInlineEvent::Presentation {
                 kind: PresentationKind::HorizontalLine,
@@ -1370,7 +1389,8 @@ pub(super) fn try_execute(
     let plan = SeedPlan {
         existing_tail,
         deferred_trailing: !existing_tail && can_defer_trailing_advance(events, context),
-        tracks_origin_retreat: marked_operands::tracks_literal_control_retreat(events, context),
+        tracks_origin_retreat: fresh_no_fill_motion(events, context)
+            || marked_operands::tracks_literal_control_retreat(events, context),
         marker: events
             .iter()
             .any(|event| matches!(event, RoffInlineEvent::LineBreak))
