@@ -6,7 +6,7 @@ use super::super::super::{
     NativeWordAnchor, WordProjectionPolicy,
     field_buffer::{FieldBuffer, FieldCell, FillBoundary, FillPass},
 };
-use super::super::INTERNAL_FIELD_WORD;
+use super::super::{INTERNAL_FIELD_WORD, tab_projection::TabExpansion};
 
 #[cfg(test)]
 std::thread_local! {
@@ -188,7 +188,18 @@ pub(in crate::mandoc::inline::flow) fn accepted_owner_lengths(
     passes: &[FillPass],
     preserve_literal_whitespace: bool,
 ) -> BTreeMap<String, OwnerAcceptance> {
+    accepted_owners_with_tabs(buffer, anchors, passes, preserve_literal_whitespace, &[]).0
+}
+
+pub(in crate::mandoc::inline::flow) fn accepted_owners_with_tabs(
+    buffer: &FieldBuffer,
+    anchors: &[NativeWordAnchor],
+    passes: &[FillPass],
+    preserve_literal_whitespace: bool,
+    mut printed_tabs: &[(usize, usize)],
+) -> (BTreeMap<String, OwnerAcceptance>, Vec<TabExpansion>) {
     let mut lengths = BTreeMap::new();
+    let mut tabs = Vec::new();
     let (covered, order) = collect_native_overprints(buffer, anchors, passes);
     let printed_ends: Vec<_> = passes
         .iter()
@@ -239,6 +250,23 @@ pub(in crate::mandoc::inline::flow) fn accepted_owner_lengths(
                 let projected_end = projected_end.min(accepted_end);
                 let offset = acceptance.scalars;
                 let origin = (start, offset);
+                // Use the same owner positions as acceptance, including
+                // preceding fragments and gaps already removed by a row cut.
+                if !printed_tabs.is_empty() {
+                    let first = printed_tabs.partition_point(|&(cell, _)| cell < start);
+                    printed_tabs = &printed_tabs[first..];
+                    let end = printed_tabs.partition_point(|&(cell, _)| cell < projected_end);
+                    for &(cell, spaces) in &printed_tabs[..end] {
+                        if buffer.projection_length(cell, cell + 1) != 0 {
+                            tabs.push(TabExpansion {
+                                owner: owner.clone(),
+                                scalar: offset + buffer.projection_length(start, cell),
+                                spaces,
+                            });
+                        }
+                    }
+                    printed_tabs = &printed_tabs[end..];
+                }
                 acceptance.collect_ordered_glyphs(
                     buffer,
                     &order,
@@ -295,7 +323,7 @@ pub(in crate::mandoc::inline::flow) fn accepted_owner_lengths(
         }
     }
     resolve_buffered_prefixes(anchors, passes, &printed_ends, &covered, &mut lengths);
-    lengths
+    (lengths, tabs)
 }
 
 fn starts_projected_pass(

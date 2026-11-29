@@ -25,6 +25,7 @@ mod equations_piles;
 mod equations_placement;
 mod literal_owners;
 mod literal_space_rows;
+mod native_tabs;
 mod parser_contracts;
 mod section_owner;
 

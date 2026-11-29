@@ -576,7 +576,6 @@ fn deeply_nested_escape_arguments_remain_bounded_at_the_native_boundary() {
 #[test]
 fn numbered_and_named_nonbreaking_glyphs_defer_word_end_breaks() {
     for (label, spelling, expected_glyph) in [
-        ("numbered-tab", r"\N'9'", "\t"),
         ("numbered-nbsp", r"\N'160'", "\u{a0}"),
         ("unicode-nbsp", "\u{a0}", "\u{a0}"),
         ("named-unicode-nbsp", r"\[u00A0]", "\u{a0}"),
@@ -648,7 +647,6 @@ fn man_no_fill_settles_an_unrealized_word_end_break_at_the_physical_line() {
     for (source, expected_first_row) in [
         (r"PLAIN:A\pB", "PLAIN:AB"),
         (r"PLAIN:A\pB\N'160'C", "PLAIN:AB\u{a0}C"),
-        (r"PLAIN:A\pB\N'9'C", "PLAIN:AB\tC"),
         (r"PLAIN:A\zX\p", "PLAIN:AX"),
     ] {
         let manual = format!(".TH PROBE 1\n.SH DESCRIPTION\n.nf\n{source}\nNEXT\n.fi\n");

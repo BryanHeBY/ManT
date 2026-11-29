@@ -338,6 +338,38 @@ impl FieldBuffer {
         self.printed_columns_with_tabs(start, end, tab_offset, initial_padding, None)
     }
 
+    /// Read TAB advances from the accepted `term_field()` intervals.
+    pub(in crate::mandoc::inline::flow) fn printed_pass_tabs(
+        &self,
+        passes: &[FillPass],
+        targets: FillTargets,
+        mut initial_padding: impl FnMut() -> usize,
+    ) -> Vec<(usize, usize)> {
+        let mut tabs = Vec::new();
+        if passes.is_empty() || !self.cells.contains(&FieldCell::Tab) {
+            return tabs;
+        }
+        let mut tab_offset = self.tab_offset;
+        for (index, pass) in passes.iter().enumerate() {
+            let previous = tabs.len();
+            let _ = self.printed_columns_with_tabs(
+                pass.start,
+                pass.end,
+                tab_offset,
+                initial_padding(),
+                Some(&mut tabs),
+            );
+            if tabs.len() > previous {
+                // A zero-column TAB before a graph was consumed. A TAB
+                // after the final graph never reached ascii_advance().
+                let end = self.printed_content_end(pass.start, pass.end);
+                tabs.truncate(previous + tabs[previous..].partition_point(|&(cell, _)| cell < end));
+            }
+            tab_offset = next_tab_offset(tab_offset, pass.units, targets.actual(index == 0));
+        }
+        tabs
+    }
+
     /// `term_field()` only commits deferred blanks and tabs at a real
     /// graph or backspace. NBRZW can make `term_fill()` accept the tail
     /// without printing that padding (term.c:389-427).
@@ -917,11 +949,14 @@ impl FieldBuffer {
     }
 
     fn advance_tab_offset(&mut self, width: usize, target: usize) {
-        self.pass_tab_offset = self
-            .pass_tab_offset
-            .saturating_add(signed(width.min(target)))
-            .saturating_add(signed(EN));
+        self.pass_tab_offset = next_tab_offset(self.pass_tab_offset, width, target);
     }
+}
+
+fn next_tab_offset(offset: i64, width: usize, target: usize) -> i64 {
+    offset
+        .saturating_add(signed(width.min(target)))
+        .saturating_add(signed(EN))
 }
 
 #[cfg(test)]

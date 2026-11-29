@@ -9,7 +9,9 @@ mod acceptance;
 mod rows;
 
 pub(super) use acceptance::OrderedGlyph;
-pub(in crate::mandoc::inline::flow) use acceptance::{OwnerAcceptance, accepted_owner_lengths};
+pub(in crate::mandoc::inline::flow) use acceptance::{
+    OwnerAcceptance, accepted_owner_lengths, accepted_owners_with_tabs,
+};
 pub(in crate::mandoc::inline::flow) use rows::{
     native_word_marker, split_retired_native_field_passes,
 };

@@ -28,6 +28,8 @@ use projection::{
     project_rejected_plain_prefix, retain_accepted_unit_output, retain_blank_only_unit_output,
     retire_plain_presentation,
 };
+mod tabs;
+use tabs::PlainTabs;
 
 #[cfg(test)]
 mod tests;
@@ -346,6 +348,7 @@ impl InlineBuilder {
             return Some(PlainRetirement::UNMODELED);
         };
         let passes = accepted.all();
+        let mut tabs = PlainTabs::capture(execution, &unit.buffer, passes, inherited);
         let edits = retire_plain_paint(
             execution,
             nodes,
@@ -386,7 +389,14 @@ impl InlineBuilder {
         }
         let outcome = match &receipt {
             FlushReceipt::Accepted { .. } => PlainFlushOutcome::from_unprinted_tail(
-                retain_accepted_unit_output(nodes, &buffer, &anchors, passes, output_start),
+                retain_accepted_unit_output(
+                    nodes,
+                    &buffer,
+                    &anchors,
+                    passes,
+                    output_start,
+                    &mut tabs,
+                ),
                 inherited_printed_row && passes.len() == 1,
             ),
             FlushReceipt::Rejected {
@@ -400,8 +410,8 @@ impl InlineBuilder {
                     &anchors,
                     passes,
                     output_start,
-                    *rejected_from,
-                    reprojected_literal_rows,
+                    (*rejected_from, reprojected_literal_rows),
+                    &mut tabs,
                 );
                 PlainFlushOutcome::rejected_prefix(&buffer, passes, *rejected_from)
             }
@@ -415,6 +425,7 @@ impl InlineBuilder {
                     passes,
                     output_start,
                     boundary.row_origin(),
+                    &mut tabs,
                 );
                 // nbr=0 over buffered ordinary blanks reaches the same
                 // final endline, but does not reject an authored suffix.
@@ -430,6 +441,10 @@ impl InlineBuilder {
             execution.zero_advance.discard_at_row_end();
         }
         project_completed_empty_passes(execution, nodes, output_start, empty_rows, boundary);
+        // Row cuts and owner acceptance still count each source TAB as
+        // one scalar. Settle advances after those cuts and before the
+        // deferred blanks or final output projection consume the markers.
+        tabs.apply(nodes, &buffer, &anchors, passes, output_start);
         super::output::deferred_blanks::project(nodes, &buffer, passes, output_start);
         Self::restore_retired_buffer(execution, nodes, authorless_definition, buffer, anchors);
         Some(PlainRetirement {

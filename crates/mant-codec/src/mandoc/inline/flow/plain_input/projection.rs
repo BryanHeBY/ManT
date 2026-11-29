@@ -20,6 +20,7 @@ use std::{cell::OnceCell, collections::BTreeSet};
 use super::super::output::retain_inline_identities as retain_unprinted_field_targets;
 use super::super::{Inline, InlineBuilder};
 use super::PlainFlushBoundary;
+use super::tabs::PlainTabs;
 
 /// Bind resolved layout to accepted source cells before output edits retire
 /// their stable owner coordinates. An IR drain is not this native flush.
@@ -113,12 +114,12 @@ pub(super) fn project_rejected_plain_prefix(
     anchors: &[super::super::NativeWordAnchor],
     passes: &[super::super::field_buffer::FillPass],
     output_start: usize,
-    rejected_from: usize,
-    literal_rows: bool,
+    (rejected_from, literal_rows): (usize, bool),
+    tabs: &mut PlainTabs,
 ) {
     let accepted_owned_prefix =
         !passes.is_empty() && anchors.iter().any(|anchor| anchor.start < rejected_from);
-    retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, false);
+    retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, false, tabs);
     if literal_rows {
         reproject_plain_literal_loops(nodes, buffer, anchors, passes, output_start, rejected_from);
     } else if accepted_owned_prefix && accepted_prefix_endline(&nodes[output_start..]) != Some(true)
@@ -152,8 +153,9 @@ pub(super) fn retain_blank_only_unit_output(
     passes: &[super::super::field_buffer::FillPass],
     output_start: usize,
     row_origin: super::super::output::CompletedRowOrigin,
+    tabs: &mut PlainTabs,
 ) {
-    retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, false);
+    retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, false, tabs);
     if row_origin == super::super::output::CompletedRowOrigin::LiteralText
         && !InlineBuilder::has_literal_tail_row(&nodes[output_start.min(nodes.len())..])
     {
@@ -368,6 +370,7 @@ pub(super) fn retain_accepted_unit_output(
     anchors: &[super::super::NativeWordAnchor],
     passes: &[super::super::field_buffer::FillPass],
     output_start: usize,
+    tabs: &mut PlainTabs,
 ) -> bool {
     // An accepted unit can still leave ordinary trailing blanks outside
     // its final nbr. Use exactly the same native ownership intervals as
@@ -378,7 +381,7 @@ pub(super) fn retain_accepted_unit_output(
         || buffer.has_pass_retreats()
         || buffer.has_unprinted_tail(passes)
     {
-        retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, true);
+        retain_unit_owner_ranges(nodes, buffer, anchors, passes, output_start, true, tabs);
     }
     let accepted_empty_tail = passes.last().is_some_and(|pass| {
         let start = pass.start.max(pending_start);
@@ -404,13 +407,9 @@ fn retain_unit_owner_ranges(
     passes: &[super::super::field_buffer::FillPass],
     output_start: usize,
     preserve_literal_whitespace: bool,
+    tabs: &mut PlainTabs,
 ) {
-    let accepted_owners = super::super::output::native_passes::accepted_owner_lengths(
-        buffer,
-        anchors,
-        passes,
-        preserve_literal_whitespace,
-    );
+    let accepted_owners = tabs.retain(buffer, anchors, passes, preserve_literal_whitespace);
     let mut pending_output = nodes.split_off(output_start);
     let owned = crate::mandoc::inline::flow::output::split::retain_native_field_owners(
         &mut pending_output,

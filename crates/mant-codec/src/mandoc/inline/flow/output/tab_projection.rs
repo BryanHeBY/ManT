@@ -7,7 +7,7 @@ use super::super::{
     NativeWordAnchor,
     field_buffer::{FieldBuffer, FieldCell},
 };
-use super::{Inline, native_passes::native_word_marker};
+use super::{INTERNAL_FIELD_PREFIX, Inline, native_passes::native_word_marker};
 
 #[cfg(test)]
 std::thread_local! {
@@ -110,14 +110,19 @@ impl Cursor<'_> {
         for node in nodes {
             #[cfg(test)]
             NODES_VISITED.with(|count| count.set(count.get() + 1));
-            if let Some(marker) = native_word_marker(node) {
+            let marker = native_word_marker(node);
+            // Generated field padding precedes the next owner's scalars.
+            let field_prefix = matches!(
+                node,
+                Inline::Anchor { id, .. } if id.as_str().starts_with(INTERNAL_FIELD_PREFIX)
+            );
+            if marker.is_some() || field_prefix {
                 if let Some(owner) = self.owner.take() {
                     self.previous.insert(owner, (self.scalar, self.next));
                 }
-                self.owner = self
-                    .positions
-                    .contains_key(marker)
-                    .then(|| marker.to_owned());
+                self.owner = marker
+                    .filter(|marker| self.positions.contains_key(*marker))
+                    .map(str::to_owned);
                 (self.scalar, self.next) = self
                     .owner
                     .as_ref()
