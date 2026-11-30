@@ -54,3 +54,37 @@ fn local_styled_tail_trim_releases_the_stroke_not_the_recycled_author() {
         assert_eq!(rows.lines().next(), Some(expected), "{source}\n{rendered}");
     }
 }
+
+#[test]
+fn man_filled_origin_uses_the_native_retreat_not_the_parent_offset() {
+    // CVS shows two, not four, columns after the normal five-cell page
+    // margin. That is the actual native origin, not authored whitespace.
+    assert_body(".RS 4\n\\h'-2n'negh\nnext\n.RE", "  negh next");
+    assert_body(".RS 4\nnegh\nnext\n.RE", "    negh next");
+}
+
+#[test]
+fn resetting_the_raw_cursor_does_not_reverse_the_origin_retreat() {
+    const MDOC: &str = ".Dd November 29, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd fixture\n.Sh CASESTART\n";
+    // Pinned ASCII and UTF-8 agree after subtracting the five-column
+    // page margin. Separate operands and a combined operand both carry
+    // the two cells of origin excess forward to physical line close.
+    for mode in ["-ragged", "-filled"] {
+        for (motion, second) in [
+            (r#".No "\h'-2n'\h'|0n'""#, "        TAILMARK"),
+            (".No \"\\h'-2n'\"\n.No \"\\h'|0n'\"", "        TAILMARK"),
+            (r#".No "\h'0n'\h'|0n'""#, "      TAILMARK"),
+        ] {
+            let source = format!(
+                "{MDOC}.Bd {mode} -offset 6n\n{motion}\n.No ROWMARK\n.br\n.No TAILMARK\n.Ed\n"
+            );
+            let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+            let rendered = mant_render::render_query_man(&doc);
+            let rows: Vec<_> = rendered
+                .lines()
+                .filter(|line| line.contains("ROWMARK") || line.contains("TAILMARK"))
+                .collect();
+            assert_eq!(rows, ["       ROWMARK", second], "{source}\n{rendered}");
+        }
+    }
+}

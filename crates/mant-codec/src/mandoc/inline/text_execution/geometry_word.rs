@@ -178,8 +178,17 @@ fn first_fresh_no_fill_motion(
     events: &[RoffInlineEvent],
     context: &TextExecutionContext<'_>,
 ) -> Option<(bool, i32, bool)> {
-    if context.slot_entry.fill_mode != FillMode::NoFill
-        || context.slot_entry.cursor.has_input()
+    if context.slot_entry.fill_mode != FillMode::NoFill {
+        return None;
+    }
+    first_fresh_origin_motion(events, context)
+}
+
+fn first_fresh_origin_motion(
+    events: &[RoffInlineEvent],
+    context: &TextExecutionContext<'_>,
+) -> Option<(bool, i32, bool)> {
+    if context.slot_entry.cursor.has_input()
         || context.slot_entry.automatic_blanks != 0
         || context.zero_advance.has_buffered_glyph()
     {
@@ -215,6 +224,22 @@ fn first_fresh_no_fill_motion(
     };
     let (absolute, units) = motion_columns(value)?;
     Some((absolute, units, wrote_zero_width))
+}
+
+fn fresh_filled_origin_retreat(
+    events: &[RoffInlineEvent],
+    context: &TextExecutionContext<'_>,
+) -> bool {
+    // Only an untouched filled field can carry excess before a known origin.
+    // The no-fill advance path independently admits zero-width writes; a
+    // filled retreat cannot claim an untouched origin across such a write.
+    context.slot_entry.domain == ReplayDomain::Filled
+        && context.slot_entry.prefix.is_none()
+        && context.slot_entry.device_tail.is_none()
+        && !context.zero_advance.is_armed()
+        && !context.zero_advance.has_annotation_output_owner()
+        && first_fresh_origin_motion(events, context)
+            .is_some_and(|(_, units, wrote_slot)| units < 0 && !wrote_slot)
 }
 
 pub(super) fn proves_origin_reset_without_writes(
@@ -1491,6 +1516,7 @@ pub(super) fn try_execute(
         existing_tail,
         deferred_trailing: !existing_tail && can_defer_trailing_advance(events, context),
         tracks_origin_retreat: fresh_no_fill_motion(events, context)
+            || fresh_filled_origin_retreat(events, context)
             || marked_operands::tracks_literal_control_retreat(events, context),
         marker: events
             .iter()

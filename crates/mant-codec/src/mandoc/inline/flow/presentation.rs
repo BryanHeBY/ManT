@@ -277,16 +277,15 @@ impl super::InlineExecutionState {
         if units == 0 {
             return;
         }
-        if self.no_fill_word_active
-            || self.macro_set == libmandoc_rs::MacroSet::Mdoc && self.definition.is_some()
-        {
-            let offset = self
-                .definition
-                .as_ref()
-                .map_or(0, |state| state.field_offset_units);
-            self.row_presentation
-                .retreat_before_column_zero(units, offset);
-        }
+        // The executor emits this displacement only from a complete
+        // origin or an explicitly proved literal replay. Scope is part
+        // of that proof, not an additional restriction on row layout.
+        let offset = self
+            .definition
+            .as_ref()
+            .map_or(0, |state| state.field_offset_units);
+        self.row_presentation
+            .retreat_before_column_zero(units, offset);
     }
 
     pub(in crate::mandoc) fn apply_temporary_indent(&mut self, argument: Option<&str>) {
