@@ -542,10 +542,12 @@ fn man_signed_and_optional_flags_use_only_literal_option_boundaries() {
     // CVS man_term.c::pre_B and pre_alternate preserve each operand's
     // authored ink/style. The terminal bytes and HTML agree on the text;
     // selectable spelling is a separate ManT policy and range contract.
+    // Definition facts list ordinary dash names before plus and multipart
+    // alternatives; native term text and source-part bindings stay authored.
     for (head, expected) in [
         (".B -e, +e", &["-e", "+e"][..]),
-        (".B +e, -e", &["+e", "-e"]),
-        (".B [-+]e, --end", &["-e", "+e", "--end"]),
+        (".B +e, -e", &["-e", "+e"]),
+        (".B [-+]e, --end", &["--end", "-e", "+e"]),
         (".B +o=val", &["+o"]),
         (r#".B "\fB+\fIoption\fR""#, &[]),
         (".I +e", &[]),
@@ -563,6 +565,9 @@ fn man_signed_and_optional_flags_use_only_literal_option_boundaries() {
         let facts = owner.facts().unwrap();
         assert_eq!(facts.names, expected, "{source}");
         assert_eq!(facts.name_bindings.len(), expected.len(), "{source}");
+        if head == ".B +e, -e" {
+            assert!(mant_render::render_query_man(&query).contains("+e, -e"));
+        }
         for name in expected {
             assert_name_positions(&query, *owner, name);
             let explained = mant_query::explain_query(
