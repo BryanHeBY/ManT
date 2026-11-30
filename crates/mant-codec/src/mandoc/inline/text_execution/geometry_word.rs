@@ -78,18 +78,7 @@ pub(super) fn applies(events: &[RoffInlineEvent], context: &TextExecutionContext
                 edits |= *buffered || authored_blank;
                 overstrike_edit |= *buffered
                     || terminal.is_none()
-                        && (context.slot_entry.prefix.is_some()
-                            || context.slot_entry.trailing_tab_reference
-                                && context.slot_entry.automatic_blanks > 0
-                            // term.c tests lastcol even if the operand
-                            // wrote nothing. An authored blank or tab
-                            // in this same fresh word is still in slots.
-                            || !context.slot_entry.cursor.has_input()
-                                && matches!(
-                                    events[..index].last(),
-                                    Some(RoffInlineEvent::Text(value))
-                                        if value.ends_with([' ', '\t'])
-                                ));
+                        && empty_overstrike_has_replayable_tail(context, events[..index].last());
                 armed_overstrike |= armed && *buffered && terminal.is_none();
                 armed_empty_overstrike |= armed && !buffered;
             }
@@ -151,6 +140,19 @@ pub(super) fn applies(events: &[RoffInlineEvent], context: &TextExecutionContext
                 || marker_then_graph_can_replay(events, context)
                 || word_can_consume_projected_blank(events, context)
                 || replayable_device_tail(context, edits, !events.is_empty()))
+}
+
+fn empty_overstrike_has_replayable_tail(
+    context: &TextExecutionContext<'_>,
+    preceding: Option<&RoffInlineEvent>,
+) -> bool {
+    let entry = &context.slot_entry;
+    entry.prefix.is_some()
+        || entry.trailing_tab_reference && entry.automatic_blanks > 0
+        // term.c tests lastcol even if the operand wrote nothing. An
+        // authored blank or tab in this same fresh word is still in slots.
+        || !entry.cursor.has_input()
+            && matches!(preceding, Some(RoffInlineEvent::Text(value)) if value.ends_with([' ', '\t']))
 }
 
 fn motion_columns(value: &str) -> Option<(bool, i32)> {
