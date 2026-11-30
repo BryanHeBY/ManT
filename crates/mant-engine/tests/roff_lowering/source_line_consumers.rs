@@ -137,10 +137,7 @@ fn source_line_tab_stays_filled_and_enclosures_break_after_generated_prefix() {
     // term_word then clears the previous \c before the child's ASCII SP.
     let content = load(TAB, "\tMIDDLE");
     let text = inline_plain_text(first_paragraph(description(&content)));
-    assert!(
-        text.contains("\tMIDDLE") && !text.contains('\n'),
-        "{text:?}"
-    );
+    assert_eq!(text, "BEFORE      MIDDLE AFTER");
     assert_text_and_markdown(
         &content,
         &["BEFORE", "MIDDLE", "AFTER"],
