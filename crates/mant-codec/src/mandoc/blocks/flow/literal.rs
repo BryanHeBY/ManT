@@ -386,6 +386,10 @@ impl LiteralFlow {
         begins_column_output: bool,
         capture: Option<&RefCell<HeadOperandCapture>>,
     ) -> (Vec<Block>, bool) {
+        eprintln!(
+            "AY drain occupied={} nodes={:?}",
+            self.row_occupied, self.nodes
+        );
         let mut previous = std::mem::replace(self, Self::new());
         let origins = crate::mandoc::inline::trailing_completed_row_origins(&previous.nodes);
         // The typed receipts retain their original order across this owner.

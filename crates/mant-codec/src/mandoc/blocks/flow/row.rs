@@ -82,6 +82,12 @@ impl BlockState {
             }
             return Some(result);
         }
+        eprintln!(
+            "AY boundary subsection={subsection} literal={} len={} predicate={}",
+            owner == RowOwner::Literal,
+            nodes.len(),
+            InlineBuilder::has_live_motion_only_section_input(&self.formatter.execution, nodes)
+        );
         if subsection
             && owner == RowOwner::Literal
             && InlineBuilder::has_live_motion_only_section_input(&self.formatter.execution, nodes)

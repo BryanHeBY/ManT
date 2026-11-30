@@ -193,6 +193,13 @@ impl InlineBuilder {
         nodes: &[Inline],
     ) -> bool {
         let input = &execution.plain_input;
+        eprintln!(
+            "AY field resume={} start={} cells={:?} projection={:?}",
+            input.buffer.resume_offset(),
+            input.output_start,
+            input.buffer.cells(),
+            &nodes[input.output_start.min(nodes.len())..]
+        );
         let cells = &input.buffer.cells()[input.buffer.resume_offset()..];
         execution.definition.is_none()
             && !execution.zero_advance.has_buffered_glyph()

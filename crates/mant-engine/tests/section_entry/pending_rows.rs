@@ -95,6 +95,11 @@ fn assert_case(case: Case<'_>) {
             + 1,
         "{source}",
     );
+    eprintln!(
+        "AY heading before trim {:?} input {:?}",
+        target.heading.plain_text(),
+        case.input
+    );
     let rendered = mant_render::render_query_man(&roundtrip);
     assert_eq!(interval(&rendered), case.rows, "{source}");
     let excerpt = mant_query::select_excerpt(&roundtrip, &[ContentSelector::id(case.id)]).unwrap();

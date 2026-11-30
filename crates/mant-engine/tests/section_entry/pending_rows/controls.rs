@@ -214,6 +214,7 @@ fn an_accepted_empty_pass_is_distinct_from_closing_the_preceding_glyph_row() {
 fn pd0_subsection_absorbs_only_the_last_motion_padding_row() {
     // Pinned CVS: the final nonprinting horizontal advance is shared with
     // SS at PD=0. Earlier motion rows, real source blanks and .sp stay.
+    let mut failures = 0;
     for (input, old_rows, rows) in [
         (
             ".nf\nLEFT\n\\h'|1n'\n.SS NEXT\nAFTERMARK\n",
@@ -246,30 +247,40 @@ fn pd0_subsection_absorbs_only_the_last_motion_padding_row() {
             &["LEFT", "", "NEXT", BODY][..],
         ),
     ] {
-        assert_case(Case {
-            input,
-            id: "next",
-            title: "NEXT",
-            old_rows,
-            body: BODY,
-            rows,
-        });
+        eprintln!("AY case {input:?}");
+        if std::panic::catch_unwind(|| {
+            assert_case(Case {
+                input,
+                id: "next",
+                title: "NEXT",
+                old_rows,
+                body: BODY,
+                rows,
+            })
+        })
+        .is_err()
+        {
+            failures += 1;
+        }
     }
+    assert_eq!(failures, 0, "AY diagnostic aggregate");
 }
 
 #[test]
 fn pd0_top_level_section_keeps_the_motion_padding_row() {
-    assert_case(Case {
-        input: r".nf
-LEFT
-\h'|1n'
-.SH NEXT
-AFTERMARK
-",
-        id: "next",
-        title: "NEXT",
-        old_rows: &["LEFT"],
-        body: BODY,
-        rows: &["LEFT", "", "NEXT", BODY],
-    });
+    let source = format!("{HEADER}.nf\nLEFT\n\\h'|1n'\n.SH NEXT\nAFTERMARK\n{FOOTER}");
+    let input = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let document = input.document.as_ref().unwrap();
+    assert_eq!(mant_ir::validate_document(document), []);
+    let [_, first, next, _] = document.sections.as_slice() else {
+        panic!("FIRST and NEXT must remain top-level siblings: {source}");
+    };
+    assert_eq!(first.id.as_str(), "first");
+    assert!(first.children.is_empty(), "{source}");
+    assert_eq!(next.id.as_str(), "next");
+    assert_eq!(next.heading.plain_text(), "NEXT", "{source}");
+    assert_eq!(body_text(first), ["LEFT"], "{source}");
+    assert_eq!(body_text(next), [BODY], "{source}");
+    let rendered = mant_render::render_query_man(&input);
+    assert_eq!(interval(&rendered), ["LEFT", "", "NEXT", BODY], "{source}");
 }

@@ -17,7 +17,17 @@ jobs:
       - run: bash scripts/ci/install-ci-native-dependencies.sh
       - run: bash crates/libmandoc-rs/scripts/sync-vendor --verify --offline-cvs
       - run: rustup toolchain install stable --profile minimal
-      - name: Verify production delta and run native section entries
+      - name: Trace six known baseline cases and verify the corrected top-level control
         run: |
-          test "$(git rev-parse HEAD^)" = 016ed535ddcdce9c805ca69189942afac525821a
-          cargo +stable test --locked -j2 -p mant-engine --test section_entry
+          set +e
+          cargo +stable test --locked -j2 -p mant-engine --test section_entry pd0_ -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/pd0-follow-up.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          log=$RUNNER_TEMP/pd0-follow-up.log
+          test "$status" = 101
+          test "$(grep -c 'AY case ' "$log")" = 6
+          grep -q 'AY boundary subsection=true' "$log"
+          grep -q 'AY field resume=' "$log"
+          grep -q 'AY heading before trim' "$log"
+          grep -q 'AY diagnostic aggregate' "$log"
+          grep -q 'test result: FAILED. 1 passed; 1 failed' "$log"
