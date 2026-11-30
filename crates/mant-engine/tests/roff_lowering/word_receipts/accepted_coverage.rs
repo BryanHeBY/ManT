@@ -1502,11 +1502,18 @@ fn authored_run_in_passes_close_the_detached_head_row() {
     ] {
         let mut content =
             json_string_roundtrip(&mant_loader::load_roff_bytes(source.as_bytes()).unwrap());
-        for _ in 0..3 {
+        for roundtrip in 0..3 {
             let rendered = mant_render::render_query_man(&content);
             let rows = description_rows(&rendered, source);
             assert_eq!(rows.len(), 2, "{source}");
-            assert_eq!(rows[0].trim_start_matches("• "), head, "{source}");
+            // The Markdown list introduces a marker absent from the native
+            // inset. A closed synthetic marker row no longer has a padding cell.
+            let first = match (roundtrip, rows[0]) {
+                (0, row) => row,
+                (_, "•") => "",
+                (_, row) => row.trim_start_matches("• "),
+            };
+            assert_eq!(first, head, "{source}");
             assert_eq!(rows[1].trim_start(), "Y", "{source}");
             let markdown = mant_codec::encode::render_markdown(&content);
             content =

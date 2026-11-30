@@ -429,11 +429,22 @@ fn field_edits_keep_native_passes_and_reading_owners() {
     for &(source, expected, link, absent) in FIELD_HANDOFF_CASES {
         let mut content =
             json_string_roundtrip(&mant_loader::load_roff_bytes(source.as_bytes()).unwrap());
-        for _ in 0..3 {
+        for roundtrip in 0..3 {
             let rendered = mant_render::render_query_man(&content);
             let rows: Vec<_> = description_rows(&rendered, source)
                 .iter()
-                .map(|line| line.trim_start().trim_start_matches("• ").trim())
+                .enumerate()
+                .map(|(index, line)| {
+                    // Do not normalize native rows or standalone bullets away
+                    // from the synthetic Markdown list's leading head row.
+                    let line = line.trim_start();
+                    match (roundtrip, index, line) {
+                        (0, _, row) => row,
+                        (_, 0, "•") => "",
+                        (_, _, row) => row.trim_start_matches("• "),
+                    }
+                    .trim_end()
+                })
                 .collect();
             assert_eq!(rows, expected, "{source}");
             let mut labels = Labels::default();
