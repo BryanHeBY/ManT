@@ -283,7 +283,7 @@ fn matches_blank_row_payload(block: &crate::mandoc::TableTextBlock, text: &str) 
     let mut seen_text = false;
     let mut seen_separator = false;
     while let Some(line) = lines.next() {
-        if matches!(line, "" | ".PP") {
+        if line.is_empty() || matches!(line.trim_end_matches([' ', '\t']), ".P" | ".LP" | ".PP") {
             if !seen_text || lines.peek().is_none() {
                 return false;
             }
