@@ -1063,7 +1063,8 @@ Displays lower as follows:
 | Macros | ManT result |
 | --- | --- |
 | `Bd -literal`, `Bd -unfilled` | Preformatted flow; nested `tbl` rows remain structured tables |
-| `Bd -filled`, `Bd -ragged`, `Bd -centered` | Filled blocks; device alignment is not retained |
+| `Bd -filled`, `Bd -ragged` | Filled blocks; device alignment is not retained |
+| `Bd -centered` | Filled blocks retain a centering alignment hint in the IR. Plain-text output without a viewport does not reproduce native centering |
 | `D1`, `Dl` | Single preformatted display |
 | `Bf -emphasis` | Scoped emphasis default; inner font selections can override it |
 | `Bf -literal` | Scoped code default; inner font selections can override it |
