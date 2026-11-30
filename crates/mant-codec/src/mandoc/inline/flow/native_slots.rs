@@ -24,6 +24,7 @@ pub(in crate::mandoc::inline) struct FillSlot {
 pub(in crate::mandoc::inline) enum Underline {
     None,
     Stroke,
+    ExposedByTailTrim,
     Overstrike,
 }
 
@@ -32,6 +33,7 @@ enum Pattern {
     Plain(FieldCell),
     DeferredAdvance(FieldCell),
     UnderlineDecoration,
+    ExposedUnderline,
     DrawingAdvance,
     ImportedAdvance {
         cell: FieldCell,
@@ -51,7 +53,7 @@ impl Pattern {
             | Self::DeferredAdvance(cell)
             | Self::ImportedAdvance { cell, .. } => cell,
             Self::DrawingAdvance => &FieldCell::NonBreakingBlank,
-            Self::UnderlineDecoration => &FieldCell::Graph {
+            Self::UnderlineDecoration | Self::ExposedUnderline => &FieldCell::Graph {
                 text: '_',
                 width: 1,
             },
@@ -66,6 +68,7 @@ impl Pattern {
             Self::Plain(_)
             | Self::DeferredAdvance(_)
             | Self::UnderlineDecoration
+            | Self::ExposedUnderline
             | Self::DrawingAdvance
             | Self::ImportedAdvance { .. } => self.clone(),
             Self::Overstrike { cells, phase } => Self::Overstrike {
@@ -104,10 +107,10 @@ impl Pattern {
                 owner,
                 drawing_advance: self.is_fixed_advance(),
                 advance_source,
-                underline: if matches!(self, Self::UnderlineDecoration) {
-                    Underline::Stroke
-                } else {
-                    Underline::None
+                underline: match self {
+                    Self::UnderlineDecoration => Underline::Stroke,
+                    Self::ExposedUnderline => Underline::ExposedByTailTrim,
+                    _ => Underline::None,
                 },
                 owned_deferred_blank: matches!(self, Self::DeferredAdvance(_)),
             });
@@ -382,11 +385,11 @@ impl NativeSlots {
         if self.pending_owner().is_some() {
             return None;
         }
-        let mut suffix = self
-            .runs
-            .iter()
-            .rev()
-            .take_while(|(_, run)| run.owner.is_none());
+        let mut suffix = self.runs.iter().rev().take_while(|(_, run)| {
+            // A proved surviving stroke publishes its own scalar.
+            // Do not also carry it as an unowned tail to a later word.
+            run.owner.is_none() && !matches!(run.pattern, Pattern::ExposedUnderline)
+        });
         let mut runs = BTreeMap::new();
         let captured = suffix.by_ref().take(MAX_TAIL_RUNS).collect::<Vec<_>>();
         if suffix.next().is_some()
@@ -915,10 +918,42 @@ impl NativeSlots {
             // The final blank after a retreat removes the generated
             // backspace/blank pair, not the preceding original graph.
             let end = self.extent - 2;
+            if source.is_empty() {
+                self.mark_exposed_underline(end);
+            }
             self.split_at(end);
             drop(self.runs.split_off(&end));
             self.extent = end;
             self.cursor = self.cursor.min(end);
+        }
+    }
+
+    /// A complete native field can prove that an empty overstrike
+    /// removed the final one-cell glyph paired with an underline.
+    /// Mark only the local ownerless stroke, not preceding paint.
+    fn mark_exposed_underline(&mut self, end: usize) {
+        let Some(stroke) = end.checked_sub(2) else {
+            return;
+        };
+        if self.origin != Some(0)
+            || self.prior_input
+            || self.backbefore
+            || self.backafter
+            || (stroke != 0 && self.previous_cell(stroke) == Some(&FieldCell::Backline))
+            || self.previous_cell(end) != Some(&FieldCell::Backline)
+            || !matches!(
+                self.previous_cell(end + 1),
+                Some(FieldCell::Graph { width: 1, .. })
+            )
+        {
+            return;
+        }
+        if let Some(run) = self.runs.get_mut(&stroke)
+            && run.end == stroke + 1
+            && run.owner.is_none()
+            && matches!(run.pattern, Pattern::UnderlineDecoration)
+        {
+            run.pattern = Pattern::ExposedUnderline;
         }
     }
 
@@ -1132,6 +1167,66 @@ fn glyph_width(glyph: char) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn trim_receipt_marks_only_the_remaining_complete_local_stroke() {
+        fn sample(prior_input: bool, blank: bool) -> NativeSlots {
+            let mut slots = NativeSlots::after_entry(prior_input);
+            slots.native_write(
+                FieldWrite::Cell(FieldCell::Graph {
+                    text: 'X',
+                    width: 1,
+                }),
+                RoffFont::Emphasis,
+                Some(0),
+            );
+            if blank {
+                slots.native_write(
+                    FieldWrite::Cell(FieldCell::BreakableBlank),
+                    RoffFont::Regular,
+                    None,
+                );
+            }
+            slots.overstrike("", RoffFont::Regular, |_| None);
+            slots
+        }
+        let complete = sample(false, true);
+        assert_eq!(complete.extent_and_retreat(), (2, 0));
+        assert!(
+            complete
+                .unowned_tail()
+                .is_some_and(|tail| tail.fill_cells == 1)
+        );
+        let slots = complete.into_fill_slots();
+        assert!(matches!(slots.as_slice(), [stroke, backspace]
+            if stroke.underline == Underline::ExposedByTailTrim
+                && stroke.owner.is_none()
+                && backspace.cell == FieldCell::Backline));
+        for (prior, blank) in [(true, true), (false, false)] {
+            assert!(
+                sample(prior, blank)
+                    .into_fill_slots()
+                    .iter()
+                    .all(|slot| slot.underline != Underline::ExposedByTailTrim)
+            );
+        }
+        let mut new_writer = sample(false, true);
+        new_writer.motion(Some("|0n"), None);
+        new_writer.native_write(
+            FieldWrite::Cell(FieldCell::Graph {
+                text: 'Y',
+                width: 1,
+            }),
+            RoffFont::Regular,
+            Some(1),
+        );
+        assert!(
+            new_writer
+                .into_fill_slots()
+                .iter()
+                .all(|slot| slot.underline != Underline::ExposedByTailTrim)
+        );
+    }
+
     use super::*;
 
     #[test]

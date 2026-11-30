@@ -1,0 +1,56 @@
+//! Exact reading rows for native motion and overstrike controls.
+
+const MAN: &str = ".TH PROBE 1 \"November 29, 2026\"\n.SH NAME\nprobe \\- fixture\n.SH CASESTART\n";
+const END: &str = "\n.SH CASEEND\nENDTEXT\n";
+
+fn assert_body(body: &str, expected: &str) {
+    let source = format!("{MAN}{body}{END}");
+    let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let restored = super::json_string_roundtrip(&doc);
+    for document in [&doc, &restored] {
+        let rendered = mant_render::render_query_man(document);
+        let (_, body) = rendered.split_once("CASESTART\n").unwrap();
+        let (body, _) = body.split_once("\nCASEEND").unwrap();
+        assert_eq!(
+            body.trim_end_matches('\n'),
+            expected,
+            "{source}\n{rendered}"
+        );
+    }
+}
+
+#[test]
+fn the_empty_overstrike_still_trims_a_native_blank_tail() {
+    // term.c::ESCAPE_OVERSTRIKE checks lastcol after the operand loop,
+    // even when there was no operand. Pinned UTF-8 and ASCII agree.
+    for (body, expected) in [
+        (r"XY \o''", "X"),
+        ("XY\t\\o''", "X"),
+        (r"XY\o''", "XY"),
+        (r"X \o''", "X"),
+        (r"XY\~\o''", "XY\u{a0}"),
+        (r"XYZ \o''", "XY"),
+    ] {
+        assert_body(body, expected);
+    }
+}
+
+#[test]
+fn local_styled_tail_trim_releases_the_stroke_not_the_recycled_author() {
+    // Both fixed CVS devices send '_', BS after the empty operand trims
+    // X and the trailing SP. If the style's source glyph survives, only
+    // that glyph is reading content. A prior same-style scalar survives.
+    for (body, expected) in [
+        (r#".Em "X \o''""#, "_"),
+        (r#".Em "X\o''""#, "X"),
+        (r#".Em "XY \o''""#, "X_"),
+        (r#".Em "X \o'R'""#, "X R"),
+        (r#".Sy "X \o''""#, "X"),
+    ] {
+        let source = format!(".Dd November 29, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n{body}\n");
+        let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let rendered = mant_render::render_query_man(&doc);
+        let (_, rows) = rendered.split_once("DESCRIPTION\n").unwrap();
+        assert_eq!(rows.lines().next(), Some(expected), "{source}\n{rendered}");
+    }
+}

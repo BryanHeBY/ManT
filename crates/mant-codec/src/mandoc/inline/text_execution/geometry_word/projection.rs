@@ -73,6 +73,7 @@ impl<'a> PlacedWord<'a> {
         let mut slots = slots.into_fill_slots();
         let tail_fill_sum = device_tail_raw_sum(next_tail.as_ref(), &slots);
         let can_edit_tail = retain_suffix && extent <= slot_limit;
+        release_exposed_tail_stroke(&mut slots, &mut reading);
         if can_edit_tail && (editable_pass || domain == ReplayDomain::Filled) {
             release_unpaired_underlines(&mut slots, &mut reading, domain, projection_owner);
         }
@@ -501,6 +502,24 @@ fn settle_prior_slot(
             PriorPendingSlot::Projected(_) => PriorSlotProjection::ConsumedProjected,
         }),
     ))
+}
+
+fn release_exposed_tail_stroke(slots: &mut [FillSlot], reading: &mut Vec<ReadingCell<'_>>) {
+    // The trim receipt is attached to the real raw stroke and can be
+    // overwritten like any other byte. A following glyph could still
+    // consume this backline, so release only the exact surviving tail.
+    if let [.., stroke, backline] = slots
+        && stroke.underline == Underline::ExposedByTailTrim
+        && backline.cell == FieldCell::Backline
+        && backline.count == 1
+    {
+        stroke.owner = Some(Placement::push_reading(
+            reading,
+            ReadingGlyph::Scalar('_'),
+            Font::Regular,
+            None,
+        ));
+    }
 }
 
 fn release_unpaired_underlines(
