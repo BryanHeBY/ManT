@@ -1,15 +1,23 @@
 //! Accepted physical-row origins become owner-local row layout, not blocks.
 
+use crate::mandoc::inline::HeadOperandCapture;
 use mant_ir::{Block, Inline, LayoutHint, RowLayoutHint, SourceSpan};
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap};
 
 pub(super) fn literal_blocks(
     mut nodes: Vec<Inline>,
     layout: LayoutHint,
     source: Option<SourceSpan>,
+    capture: Option<&RefCell<HeadOperandCapture>>,
 ) -> Vec<Block> {
     let mut rows = Origins::default();
     rows.visit(&mut nodes);
+    // Like the filled owner drain, observe accepted output while its native
+    // word anchors still identify source operands. No second execution and
+    // no evidence outside the active capture scope.
+    if let Some(capture) = capture {
+        capture.borrow_mut().observe_accepted_output(&nodes);
+    }
     crate::mandoc::inline::strip_literal_projection_markers(&mut nodes);
     let mut inline_layout = crate::mandoc::inline::take_inline_layout(&mut nodes);
     if nodes.is_empty() {

@@ -297,8 +297,11 @@ impl BlockState {
         let retires_active_owner =
             self.literal.has_output() && self.inline_output_is_literal(self.formatter.no_fill);
         let begins_column_output = self.column_display_owner && output_start == 0;
-        let (blocks, closes_previous) =
-            self.literal.take(self.indent_columns, begins_column_output);
+        let (blocks, closes_previous) = self.literal.take(
+            self.indent_columns,
+            begins_column_output,
+            self.formatter.head_operand_capture.as_deref(),
+        );
         self.closes_previous_column |= closes_previous;
         self.output.extend(blocks);
         if retire && retires_active_owner {

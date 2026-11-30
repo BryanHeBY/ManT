@@ -1,6 +1,8 @@
 //! Literal payload, row occupancy and continuation reset as one buffer.
 use super::layout;
+use crate::mandoc::inline::HeadOperandCapture;
 use mant_ir::{Block, Inline, SourceSpan};
+use std::cell::RefCell;
 
 pub(super) struct LiteralFlow {
     nodes: Vec<Inline>,
@@ -382,6 +384,7 @@ impl LiteralFlow {
         &mut self,
         indent: crate::mandoc::layout::SourceIndent,
         begins_column_output: bool,
+        capture: Option<&RefCell<HeadOperandCapture>>,
     ) -> (Vec<Block>, bool) {
         let mut previous = std::mem::replace(self, Self::new());
         let origins = crate::mandoc::inline::trailing_completed_row_origins(&previous.nodes);
@@ -412,7 +415,7 @@ impl LiteralFlow {
         }
         crate::mandoc::inline::prepare_inline_output(&mut previous.nodes);
         let layout = previous.adopted_layout.unwrap_or_else(|| layout(indent));
-        let mut blocks = origins::literal_blocks(previous.nodes, layout, previous.source);
+        let mut blocks = origins::literal_blocks(previous.nodes, layout, previous.source, capture);
         append_completed_rows(&mut blocks, &origins, layout, previous.source);
         if leading_rows.spacing > 0 {
             // mdoc_term.c::print_bvspace asserts a gap on its own, even

@@ -540,3 +540,63 @@ fn hanging_owner_queries_and_portable_export_borrow_the_retained_content() {
         }
     }
 }
+
+#[test]
+fn literal_hanging_heads_keep_the_receipt_of_original_option_operands() {
+    // Both CVS devices agree on the displayed head in .nf, filled HP and
+    // TP. man_term.c::pre_alternate executes the quoted comma and --fake
+    // in one operand; post_HP's final endline does not change its owner.
+    for (start, end) in [
+        (".nf\n.HP\n", ".IP\nDescription.\n.fi\n"),
+        (".HP\n", ".IP\nDescription.\n"),
+        (".TP\n", "Description.\n"),
+    ] {
+        let source =
+            format!(".TH FIXTURE 1\n.SH OPTIONS\n{start}.BI -a \"\\fB, --fake\\fR\"\n{end}");
+        let query = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        for (candidate, expected) in [("-a", 1), ("--fake", 0)] {
+            let explained = mant_query::explain_query(
+                &query,
+                &ExplanationQuery {
+                    entry: candidate.into(),
+                    options: ExplanationOptions::default(),
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                explained.counts.direct_entry.total, expected,
+                "{source}: {candidate}"
+            );
+            if expected == 1 {
+                assert!(mant_render::render_explanation_text(&explained).contains("Description."));
+            }
+        }
+    }
+}
+
+#[test]
+fn hanging_head_replacement_does_not_publish_a_full_form() {
+    // CVS preserves the actual printed 'y', not the replaced argument.
+    // It remains readable in the original owner, but cannot prove the
+    // entire form. Plain .OP supplies the positive counterpart.
+    for (argument, admitted) in [(r"x\h'-1n'y", false), ("y", true)] {
+        let source = format!(
+            ".TH FIXTURE 1\n.SH OPTIONS\n.nf\n.HP\n.OP -a \"{argument}\"\n.IP\nDescription.\n.fi\n"
+        );
+        let query = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        for (candidate, expected) in [("-a", 1), ("[-a y]", u32::from(admitted))] {
+            let explained = mant_query::explain_query(
+                &query,
+                &ExplanationQuery {
+                    entry: candidate.into(),
+                    options: ExplanationOptions::default(),
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                explained.counts.direct_entry.total, expected,
+                "{source}: {candidate}"
+            );
+        }
+    }
+}

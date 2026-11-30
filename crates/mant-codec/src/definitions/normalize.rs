@@ -109,19 +109,29 @@ fn hanging_owner_facts(
     {
         part.root = mant_ir::EntryInlineRoot::Block { index: 0 };
     }
+    let forms = if identity.excluded_forms.is_empty() {
+        vec![mant_ir::EntryForm {
+            parts: vec![mant_ir::EntryContentSlice {
+                root: mant_ir::EntryInlineRoot::Block { index: 0 },
+                path: Vec::new(),
+                bytes: None,
+            }],
+        }]
+    } else {
+        // The accepted short names remain queryable even when native ink
+        // replacement prevents a proof of the full compound invocation.
+        bindings
+            .iter()
+            .flat_map(|binding| binding.occurrences.iter().cloned())
+            .collect()
+    };
     mant_ir::EntryFacts {
         // Allocation uses the same collision policy as existing list owners.
         id: "pending-native-owner".into(),
         kind: identity.kind,
         case: identity.case,
         names: identity.names,
-        forms: vec![mant_ir::EntryForm {
-            parts: vec![mant_ir::EntryContentSlice {
-                root: mant_ir::EntryInlineRoot::Block { index: 0 },
-                path: Vec::new(),
-                bytes: None,
-            }],
-        }],
+        forms,
         name_bindings: bindings,
         alias_groups: Vec::new(),
         alias_of: None,

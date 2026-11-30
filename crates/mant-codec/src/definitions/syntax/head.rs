@@ -147,7 +147,11 @@ pub(in crate::definitions) fn recognize_inferred_head_with_operands(
         case,
         names,
         occurrences: vec![occurrences],
-        excluded_forms: Vec::new(),
+        excluded_forms: if options.unproved_form {
+            vec![0]
+        } else {
+            Vec::new()
+        },
         limit: None,
         semantic: true,
     })

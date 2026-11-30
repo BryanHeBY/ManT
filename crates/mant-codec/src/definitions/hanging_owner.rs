@@ -122,7 +122,7 @@ impl HangingOwnerEvidence {
         block: &mut Block,
         key: usize,
         next_key: usize,
-        captured: super::CapturedHeadOperands,
+        mut captured: super::CapturedHeadOperands,
     ) {
         let literal = matches!(block, Block::Preformatted { .. });
         let (Block::Paragraph {
@@ -140,6 +140,20 @@ impl HangingOwnerEvidence {
         else {
             return;
         };
+        let visible = mant_ir::inline_plain_text(children);
+        if captured.text != visible && !captured.operands.is_empty() {
+            // post_HP() closes the no-fill BODY (man_term.c). The literal
+            // block owns that final row implicitly, but capture records the
+            // explicit terminator. No displaced ink or interior row can
+            // acquire lexical authority by losing the accepted receipts.
+            if !literal || captured.text.strip_suffix('\n') != Some(visible.as_str()) {
+                return;
+            }
+            captured.operands.retain_mut(|operand| {
+                operand.bytes.end = operand.bytes.end.min(visible.len());
+                operand.bytes.start < operand.bytes.end
+            });
+        }
         self.pending.insert(
             next_key,
             HeadWitness {
@@ -150,11 +164,7 @@ impl HangingOwnerEvidence {
                     .pop()
                     .unwrap_or_default(),
                 layout: *layout,
-                operands: if captured.text == mant_ir::inline_plain_text(children) {
-                    captured.operands
-                } else {
-                    Vec::new()
-                },
+                operands: captured.operands,
             },
         );
         super::groups::mark_native_inline_owner(children, key);
