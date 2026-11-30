@@ -395,10 +395,13 @@ impl<'a> Scanner<'a> {
             && !self.view.is_parameter(self.cursor)
             && !self.view.is_parameter(self.cursor + 1)
             && rest.starts_with(char::is_whitespace)
-            && rest.trim_start().starts_with('-')
         {
-            self.cursor += 2;
-            self.skip_whitespace();
+            let next = self.view.skip_space(self.cursor + 2);
+            if self.view.text[next..].starts_with('-')
+                || special_options::at(self.view, next).is_some()
+            {
+                self.cursor = next;
+            }
         }
         // Whitespace before a separator is still part of the same
         // declaration separator. Do not start an argument until that

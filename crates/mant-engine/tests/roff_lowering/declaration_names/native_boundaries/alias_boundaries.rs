@@ -547,6 +547,10 @@ fn man_signed_and_optional_flags_use_only_literal_option_boundaries() {
     for (head, expected) in [
         (".B -e, +e", &["-e", "+e"][..]),
         (".B +e, -e", &["-e", "+e"]),
+        (".B -e or +e", &["-e", "+e"]),
+        (".B +e or -e", &["-e", "+e"]),
+        (".B -a or [-+]e", &["-a", "-e", "+e"]),
+        (r#".B "-e or +\fIoption\fR""#, &["-e"]),
         (".B [-+]e, --end", &["--end", "-e", "+e"]),
         (".B +o=val", &["+o"]),
         (r#".B "\fB+\fIoption\fR""#, &[]),
