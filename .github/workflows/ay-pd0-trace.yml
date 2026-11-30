@@ -1,0 +1,34 @@
+name: ManT AY PD0 row trace
+on:
+  push:
+    branches: [ci/mant-ay-pd0-trace]
+permissions:
+  contents: read
+jobs:
+  native-linux-trace:
+    if: github.repository == 'BryanHeBY/ManT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/install-ci-native-dependencies.sh
+      - run: bash crates/libmandoc-rs/scripts/sync-vendor --verify --offline-cvs
+      - run: rustup toolchain install stable --profile minimal
+      - name: Capture the known-red six-case trace
+        shell: bash
+        env:
+          MANT_AY_PD0_TRACE: '1'
+        run: |
+          set +e
+          cargo +stable test --locked -j2 -p mant-engine --test section_entry pd0_subsection_absorbs_only_the_last_motion_padding_row -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/pd0-trace.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          log=$RUNNER_TEMP/pd0-trace.log
+          test "$status" = 101
+          test "$(grep -c 'AY case ' "$log")" = 6
+          grep -q 'AY word motion=true' "$log"
+          grep -q 'AY literal take' "$log"
+          grep -q 'AY trace captured all cases before checking aggregate' "$log"
+          echo 'Diagnostic reached all cases and reproduced the expected baseline discrepancy.'

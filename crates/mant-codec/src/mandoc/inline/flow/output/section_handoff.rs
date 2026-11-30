@@ -283,6 +283,9 @@ impl InlineBuilder {
         let (mut previous, mut head, found) =
             projection::split_output_scope_prefix(std::mem::take(&mut self.nodes), BOUNDARY);
         assert!(found, "section owner boundary survives native acceptance");
+        if std::env::var_os("MANT_AY_PD0_TRACE").is_some() {
+            eprintln!("AY split shared={} previous_cells={} projection_start={} empty_passes={} previous={} head={}", match handoff.shared_row { Some(SharedRow::PrintedTail) => "PrintedTail", Some(SharedRow::UnprintedTail) => "UnprintedTail", Some(SharedRow::HeadingPrefix) => "HeadingPrefix", Some(SharedRow::PreviousPadding) => "PreviousPadding", None => "none" }, handoff.previous_cell_end, handoff.projection_start, handoff.previous_empty_passes, previous.len(), head.len());
+        }
         let mut rows = handoff.previous_empty_passes;
         if handoff.shared_row == Some(SharedRow::PreviousPadding) {
             // A detached row was already projected before the new buffer's

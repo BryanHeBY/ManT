@@ -413,6 +413,9 @@ impl LiteralFlow {
                 value: String::new(),
             });
         }
+        if std::env::var_os("MANT_AY_PD0_TRACE").is_some() {
+            eprintln!("AY literal take occupied={} origins={} trailing_break={} tail_types={:?}", previous.row_occupied, origins.len(), crate::mandoc::inline::ends_with_executed_line_break(&previous.nodes), previous.nodes.iter().rev().take(4).map(|node| match node { Inline::Text {value} => if value.is_empty() {"empty-text"} else if value.trim().is_empty() {"blank-text"} else {"ink-text"}, Inline::LineBreak {..} => "break", _ => "other", }).collect::<Vec<_>>());
+        }
         crate::mandoc::inline::prepare_inline_output(&mut previous.nodes);
         let layout = previous.adopted_layout.unwrap_or_else(|| layout(indent));
         let mut blocks = origins::literal_blocks(previous.nodes, layout, previous.source, capture);

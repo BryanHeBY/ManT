@@ -342,6 +342,9 @@ impl InlineBuilder {
         let (inherited_printed_row, inherited_minbl) = inherited;
         let (authorless_definition, mut unit) = Self::take_plain_flush_unit(execution, nodes)?;
         let receipt = unit.buffer.flush_receipt(PLAIN_FIELD_TARGETS, false);
+        if std::env::var_os("MANT_AY_PD0_TRACE").is_some() {
+            eprintln!("AY retirement accepted={}", receipt.accepted_passes().is_some());
+        }
         let Some(accepted) = receipt.accepted_passes() else {
             Self::retire_unmodeled_plain_flush(execution, nodes, authorless_definition, unit);
             return Some(PlainRetirement::UNMODELED);

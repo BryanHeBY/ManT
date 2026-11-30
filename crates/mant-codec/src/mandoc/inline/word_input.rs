@@ -140,6 +140,9 @@ fn append_roff_word(
 
     let occupies_motion_cell = execution.output.is_empty()
         && builder.has_unprojected_no_fill_motion(&execution.native_writes);
+    if std::env::var_os("MANT_AY_PD0_TRACE").is_some() {
+        eprintln!("AY word motion={occupies_motion_cell} writes={} output={} glyph={has_glyph}", execution.native_writes.len(), execution.output.len());
+    }
     builder.native_word_writes = Some(execution.native_writes);
     // A visited empty source TEXT takes the vertical path before reaching
     // here. roff_term_pre_ce() executes its empty TEXT as a direct term_word:

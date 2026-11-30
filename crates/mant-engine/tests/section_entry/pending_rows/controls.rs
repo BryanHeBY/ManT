@@ -209,3 +209,55 @@ fn an_accepted_empty_pass_is_distinct_from_closing_the_preceding_glyph_row() {
         }
     }
 }
+
+#[test]
+fn pd0_subsection_absorbs_only_the_last_motion_padding_row() {
+    // Pinned CVS: the final nonprinting horizontal advance is shared with
+    // SS at PD=0. Earlier motion rows, real source blanks and .sp stay.
+    let mut failures = 0;
+    for (input, old_rows, rows) in [
+        (
+            ".nf\nLEFT\n\\h'|1n'\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT"][..],
+            &["LEFT", "NEXT", BODY][..],
+        ),
+        (
+            ".nf\nLEFT\n\\h'1n'\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT"][..],
+            &["LEFT", "NEXT", BODY][..],
+        ),
+        (
+            ".nf\nLEFT\n\\h'|1n'\n\\h'|1n'\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT"][..],
+            &["LEFT", "", "NEXT", BODY][..],
+        ),
+        (
+            ".nf\nLEFT\n\\h'|1n'\nRIGHT\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT", "RIGHT"][..],
+            &["LEFT", "", "RIGHT", "NEXT", BODY][..],
+        ),
+        (
+            ".nf\nLEFT\n\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT"][..],
+            &["LEFT", "", "NEXT", BODY][..],
+        ),
+        (
+            ".nf\nLEFT\n.sp 1\n.SS NEXT\nAFTERMARK\n",
+            &["LEFT"][..],
+            &["LEFT", "", "NEXT", BODY][..],
+        ),
+    ] {
+        eprintln!("AY case {input:?}");
+        if std::panic::catch_unwind(|| assert_case(Case {
+            input,
+            id: "next",
+            title: "NEXT",
+            old_rows,
+            body: BODY,
+            rows,
+        })).is_err() {
+            failures += 1;
+        }
+    }
+    assert_eq!(failures, 0, "AY trace captured all cases before checking aggregate");
+}

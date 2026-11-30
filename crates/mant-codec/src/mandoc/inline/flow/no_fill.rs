@@ -63,6 +63,9 @@ impl NoFillInlineState {
         }
         let represented_marker_row = execution.plain_input.buffer.has_projected_rows();
         let rejected_row = InlineBuilder::retire_plain_literal_source_row_at(execution, output);
+        if std::env::var_os("MANT_AY_PD0_TRACE").is_some() {
+            eprintln!("AY close accepted_invisible={accepted_invisible_row} rejected={rejected_row} pending_break={} needs_invisible_witness={} output_len={}", execution.word_end_break == WordEndBreak::Pending, !InlineBuilder::has_literal_tail_row(output), output.len());
+        }
         if rejected_row {
             execution.word_end_break = WordEndBreak::Clear;
         }
