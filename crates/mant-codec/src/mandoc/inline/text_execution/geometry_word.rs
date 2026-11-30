@@ -1517,6 +1517,7 @@ pub(super) fn try_execute(
         deferred_trailing: !existing_tail && can_defer_trailing_advance(events, context),
         tracks_origin_retreat: fresh_no_fill_motion(events, context)
             || fresh_filled_origin_retreat(events, context)
+            || proved_prefixed_motion_retreat(events, context)
             || marked_operands::tracks_literal_control_retreat(events, context),
         marker: events
             .iter()
@@ -1623,6 +1624,52 @@ fn proved_fresh_midword_retreat(
         ] if !before.is_empty() && !after.is_empty()
             && before.bytes().chain(after.bytes()).all(|byte| byte.is_ascii_graphic())
             && motion_columns(motion).is_some_and(|(absolute, units)| !absolute && units < 0))
+}
+
+fn proved_prefixed_motion_retreat(
+    events: &[RoffInlineEvent],
+    context: &TextExecutionContext<'_>,
+) -> bool {
+    let entry = &context.slot_entry;
+    let Some(prefix) = entry.prefix.as_ref() else {
+        return false;
+    };
+    // Check the complete prefix before GeometrySeed consumes it.
+    // Existing raw slot authority remains the gate: reaching col zero by
+    // a known underflow is not equivalent to having only automatic blanks.
+    if !context.policy.field_authoritative
+        || !context.policy.record_native_cells
+        || entry.domain != ReplayDomain::Filled
+        || entry.device_tail.is_some()
+        || prefix.import != PrefixImport::Regular
+        || prefix.start != 0
+        || prefix.cells.is_empty()
+        || prefix.raw_slot_count() > prefix.slot_limit
+        || prefix.backbefore
+        || prefix.backafter
+        || prefix.pending_cell.is_some()
+        || context.zero_advance.has_buffered_glyph()
+        || context.zero_advance.is_armed()
+        || context.zero_advance.has_annotation_output_owner()
+    {
+        return false;
+    }
+    let [first, remaining @ ..] = events else {
+        return false;
+    };
+    let motion = |event: &RoffInlineEvent| match event {
+        RoffInlineEvent::HorizontalMotion {
+            argument: Some(value),
+            ..
+        } => motion_columns(value),
+        _ => None,
+    };
+    motion(first).is_some_and(|(absolute, units)| !absolute && units < 0)
+        && match remaining {
+            [] => true,
+            [reset] => motion(reset) == Some((true, 0)),
+            _ => false,
+        }
 }
 
 fn seed_retention_flags(

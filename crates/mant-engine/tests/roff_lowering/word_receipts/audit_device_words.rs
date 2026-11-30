@@ -113,3 +113,77 @@ fn fresh_midword_retreat_preserves_native_current_row_origin() {
         }
     }
 }
+
+#[test]
+fn complete_prefix_motion_reset_retains_only_the_proved_origin_excess() {
+    // Frozen device profiles agree on both word boundaries. The -1 case
+    // reaches an in-field spot and must not report any origin excess.
+    const MDOC: &str = ".Dd November 19, 2026\n.Dt PROBE 1\n.Os\n.Sh DESCRIPTION\n.Bd -filled -offset 6n\n.No B\\c\n";
+    for (motion, tail) in [
+        (".No \"\\h'-3n'\"\n.No \"\\h'|0n'\"", "       TAILMARK"),
+        (r#".No "\h'-3n'\h'|0n'""#, "       TAILMARK"),
+        (r#".No "\h'-1n'\h'|0n'""#, "      TAILMARK"),
+    ] {
+        let source = format!("{MDOC}{motion}\n.No ROWMARK\n.br\n.No TAILMARK\n.Ed\n");
+        let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let doc = super::json_string_roundtrip(&doc);
+        let man = mant_render::render_query_man(&doc);
+        let rows: Vec<_> = man
+            .lines()
+            .filter(|row| row.contains("ROWMARK") || row.contains("TAILMARK"))
+            .collect();
+        assert_eq!(rows, ["      BROWMARK", tail], "{source}\n{man}");
+    }
+}
+
+#[test]
+fn absolute_no_fill_outdent_stays_signed_even_when_viewport_clips_it() {
+    // The frozen terminal has a fixed five-column page margin. Our reader
+    // has zero base padding and cannot draw left of it; retain the signed
+    // clue in IR and verify the actual three columns inside a wider owner.
+    for (frame, close, margin) in [("", "", 0), (".RS 4\n", ".RE\n", 4)] {
+        for (motion, offset) in [("|-3", -3), ("-3", -3), ("|0", 0)] {
+            let source = format!(
+                ".TH PROBE 1\n.SH DESCRIPTION\n{frame}.nf\n\\h'{motion}n'X\nY\n.fi\n{close}"
+            );
+            let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+            let doc = super::json_string_roundtrip(&doc);
+            let [
+                mant_ir::Block::Preformatted {
+                    children,
+                    inline_layout,
+                    ..
+                },
+            ] = doc.document.as_ref().unwrap().sections[0].blocks.as_slice()
+            else {
+                panic!("missing preformatted block: {source}");
+            };
+            assert_eq!(mant_ir::inline_plain_text(children), "X\nY", "{source}");
+            let correction = inline_layout
+                .row_hints
+                .iter()
+                .find(|h| h.row == 0)
+                .map_or(0, |h| h.first_line_indent_columns);
+            assert_eq!(correction, offset, "{source}");
+            let man = mant_render::render_query_man(&doc);
+            let columns = |tag: &str| {
+                man.lines()
+                    .find_map(|line| {
+                        let text = line.trim_start_matches(' ');
+                        (text == tag).then_some(line.len() - text.len())
+                    })
+                    .unwrap_or_else(|| panic!("missing {tag}: {source}\n{man}"))
+            };
+            assert_eq!(
+                columns("X"),
+                usize::try_from((margin + offset).max(0)).unwrap(),
+                "{source}\n{man}"
+            );
+            assert_eq!(
+                columns("Y"),
+                usize::try_from(margin).unwrap(),
+                "{source}\n{man}"
+            );
+        }
+    }
+}
