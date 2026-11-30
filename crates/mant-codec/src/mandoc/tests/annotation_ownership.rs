@@ -916,3 +916,48 @@ fn default_nm_replays_the_validated_generated_name() {
         );
     }
 }
+
+#[test]
+fn contiguous_visible_link_keeps_all_three_glyphs_after_reference_rewrite() {
+    // Frozen AY contiguous.1: source perturbations establish the surviving
+    // contiguous V/W/X cells all belong to the first .Lk, not the later %U.
+    let source = br#".Dd November 26, 2026
+.Dt SEL 1
+.Os
+.Sh NAME
+.Nm sel
+.Nd test reading
+.Sh DESCRIPTION
+.Lk https://a.c QSTUVWX
+.No "\h'|0n'R"
+.Rs
+.%U https://b.c
+.Re
+.Sh ENDTEST
+Done.
+"#;
+    let document = parse_manual_bytes(std::path::Path::new("contiguous.1"), source).unwrap();
+    let wire = serde_json::to_string(&document).unwrap();
+    let restored: mant_ir::Document = serde_json::from_str(&wire).unwrap();
+    for value in [&document, &restored] {
+        let mut links = Links::default();
+        for section in &value.sections {
+            links.visit_section(section);
+        }
+        let labels = |expected: &str| {
+            links
+                .0
+                .iter()
+                .filter_map(|(target, children)| match target {
+                    mant_ir::LinkTarget::External { uri } if uri == expected => {
+                        Some(mant_ir::inline_plain_text(children))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(labels("https://a.c"), ["VWX"]);
+        assert_ne!(labels("https://b.c"), [] as [String; 0]);
+        assert!(projected_document_text(value).contains("https://b.c.VWX: https://a.c"));
+    }
+}

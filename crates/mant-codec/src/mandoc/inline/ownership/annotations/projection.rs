@@ -48,9 +48,7 @@ pub(super) fn coalesce(nodes: &mut Vec<Inline>) {
     let mut output: Vec<Inline> = Vec::with_capacity(lifted.len());
     let mut between = Vec::new();
     for node in lifted {
-        if matches!(node, Inline::Anchor { .. } | Inline::LineBreak { .. })
-            || is_empty_text_or_style(&node)
-        {
+        if keeps_occurrence_open(&node) {
             between.push(node);
             continue;
         }
@@ -63,12 +61,11 @@ pub(super) fn coalesce(nodes: &mut Vec<Inline>) {
                 }),
                 Inline::Link {
                     target: LinkTarget::External { uri },
-                    mut children,
+                    children,
                     ..
                 },
             ) if is_target(previous) && *previous == uri => {
-                before.append(&mut between);
-                before.append(&mut children);
+                append_coalesced_edge(before, &mut between, children);
             }
             (_, node) => {
                 output.append(&mut between);
@@ -78,6 +75,60 @@ pub(super) fn coalesce(nodes: &mut Vec<Inline>) {
     }
     output.append(&mut between);
     *nodes = output;
+}
+
+fn keeps_occurrence_open(node: &Inline) -> bool {
+    matches!(node, Inline::Anchor { .. } | Inline::LineBreak { .. }) || is_empty_text_or_style(node)
+}
+
+/// Each child vector is already normalized. Joining the two parent
+/// occurrences can reveal one child edge that did not previously exist.
+/// Revisit only that boundary, including any transparent interstitial nodes.
+fn append_coalesced_edge(
+    left: &mut Vec<Inline>,
+    between: &mut Vec<Inline>,
+    mut right: Vec<Inline>,
+) {
+    // If the right side is all separators, do not rescan the left's growing
+    // trailing separator run. The next substantive fragment handles it once.
+    let right_position = right.iter().position(|node| !keeps_occurrence_open(node));
+    let adjacent = right_position.and_then(|right_position| {
+        let left_position = left.iter().rposition(|node| !keeps_occurrence_open(node))?;
+        let same_occurrence = matches!(
+            (&left[left_position], &right[right_position]),
+            (
+                Inline::Link { target: LinkTarget::External { uri: a }, .. },
+                Inline::Link { target: LinkTarget::External { uri: b }, .. }
+            ) if is_target(a) && a == b
+        );
+        same_occurrence.then_some((left_position, right_position))
+    });
+    let Some((left_position, right_position)) = adjacent else {
+        left.append(between);
+        left.append(&mut right);
+        return;
+    };
+
+    let mut separators = left.split_off(left_position + 1);
+    separators.append(between);
+    let mut right = right.into_iter();
+    separators.extend(right.by_ref().take(right_position));
+    let Some(Inline::Link {
+        children: right_children,
+        ..
+    }) = right.next()
+    else {
+        unreachable!("same occurrence edge requires a right link");
+    };
+    let Some(Inline::Link {
+        children: left_children,
+        ..
+    }) = left.last_mut()
+    else {
+        unreachable!("same occurrence edge requires a left link");
+    };
+    append_coalesced_edge(left_children, &mut separators, right_children);
+    left.extend(right);
 }
 
 fn is_empty_text_or_style(node: &Inline) -> bool {
@@ -434,4 +485,60 @@ pub(super) fn has_annotation(nodes: &[Inline]) -> bool {
             _ => false,
         }
     })
+}
+
+#[cfg(test)]
+#[test]
+fn merging_outer_fragments_also_joins_a_new_inner_occurrence_edge() {
+    let wrap = |key, children| Inline::Link {
+        target: LinkTarget::External {
+            uri: super::markers::target_key(key),
+        },
+        title: None,
+        children,
+    };
+    let glyph = |letter: &str| Inline::Text {
+        value: letter.into(),
+    };
+    let mut nodes = vec![
+        wrap(
+            1,
+            vec![wrap(0, vec![glyph("V")]), Inline::anchor("visible")],
+        ),
+        wrap(
+            1,
+            vec![
+                Inline::Code {
+                    value: String::new(),
+                },
+                wrap(0, vec![glyph("W")]),
+            ],
+        ),
+        wrap(
+            1,
+            vec![wrap(0, vec![glyph("X")]), wrap(2, vec![glyph("Y")])],
+        ),
+    ];
+    coalesce(&mut nodes);
+    assert_eq!(
+        nodes,
+        [wrap(
+            1,
+            vec![
+                wrap(
+                    0,
+                    vec![
+                        glyph("V"),
+                        Inline::anchor("visible"),
+                        Inline::Code {
+                            value: String::new()
+                        },
+                        glyph("W"),
+                        glyph("X"),
+                    ]
+                ),
+                wrap(2, vec![glyph("Y")]),
+            ]
+        )]
+    );
 }
