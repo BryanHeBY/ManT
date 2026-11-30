@@ -275,3 +275,38 @@ fn pd0_top_level_section_keeps_the_motion_padding_row() {
     let rendered = mant_render::render_query_man(&input);
     assert_eq!(interval(&rendered), ["LEFT", "", "NEXT", BODY], "{source}");
 }
+
+#[test]
+fn supplemental_subsection_motion_retains_authored_space_and_heading_column() {
+    // The pinned CVS oracle retains exactly one real blank in each mixed
+    // PD0 case. ManT adds one native-motion cell to its own two-cell
+    // subsection margin; the nonzero PD case starts at the ordinary margin.
+    let fixtures = [
+        ("motion", "", "", 0, 3),
+        ("blank then motion", "", "\n", 1, 3),
+        ("sp then motion", "", ".sp 1\n", 1, 3),
+        ("PD 1", ".PD 1\n", "", 2, 2),
+    ];
+    let expected: Vec<_> = fixtures
+        .iter()
+        .map(|(label, _, _, blanks, column)| (*label, *blanks, *column))
+        .collect();
+    let observed: Vec<_> = fixtures
+        .into_iter()
+        .map(|(label, distance, before_motion, _, _)| {
+            let source = format!(
+                "{HEADER}{distance}.nf\nLEFT\n{before_motion}\\h'|1n'\n.SS NEXT\n{BODY}\n{FOOTER}"
+            );
+            let input = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+            let rendered = mant_render::render_query_man(&input);
+            let rows = rendered.lines().collect::<Vec<_>>();
+            let left = rows.iter().position(|row| row.trim() == "LEFT").unwrap();
+            let next = rows.iter().position(|row| row.trim() == "NEXT").unwrap();
+            assert!(next > left, "{label}: {rendered:?}");
+            assert!(rows[left + 1..next].iter().all(|row| row.trim().is_empty()));
+            assert_eq!(rows[next + 1].trim(), BODY, "{label}: {rendered:?}");
+            (label, next - left - 1, rows[next].len() - "NEXT".len())
+        })
+        .collect();
+    assert_eq!(observed, expected);
+}
