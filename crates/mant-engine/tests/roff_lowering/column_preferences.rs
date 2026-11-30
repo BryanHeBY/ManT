@@ -708,8 +708,13 @@ T}",
             false,
         ),
     ] {
-        let source = format!(
-            ".TH FIXTURE 1
+        assert_measured_blank_run(layout, first, peer, reading, wrapped);
+    }
+}
+
+fn assert_measured_blank_run(layout: &str, first: &str, peer: &str, reading: &str, wrapped: bool) {
+    let source = format!(
+        ".TH FIXTURE 1
 .SH NAME
 fixture \\- fixture
 .SH DESCRIPTION
@@ -718,30 +723,29 @@ fixture \\- fixture
 {first}	COL2
 {peer}.TE
 "
-        );
-        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
-        let query = super::json_roundtrip::json_string_roundtrip(&original);
-        let [Block::Table { rows, .. }] = description(&query).blocks.as_slice() else {
-            panic!("expected one native table: {source}");
-        };
-        assert_eq!(payload(&rows[0].cells[0].blocks), reading, "{source}");
-        let text = mant_render::render_query_text(&query);
-        let row_one = text.lines().find(|row| row.contains("COL2")).unwrap();
-        assert!(row_one.contains("line1"), "{source}: {text}");
-        assert_eq!(row_one.contains("line2"), !wrapped, "{source}: {text}");
-        if wrapped {
-            let continuation = text
-                .lines()
-                .skip_while(|row| *row != row_one)
-                .nth(1)
-                .unwrap();
-            let (left, right) = continuation.split_once('|').unwrap();
-            assert_eq!(left.trim(), "line2", "{source}: {text}");
-            assert!(right.trim().is_empty(), "{source}: {text}");
-        }
-        assert_eq!(text.matches("line1").count(), 1);
-        assert_eq!(text.matches("line2").count(), 1);
+    );
+    let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let query = super::json_roundtrip::json_string_roundtrip(&original);
+    let [Block::Table { rows, .. }] = description(&query).blocks.as_slice() else {
+        panic!("expected one native table: {source}");
+    };
+    assert_eq!(payload(&rows[0].cells[0].blocks), reading, "{source}");
+    let text = mant_render::render_query_text(&query);
+    let row_one = text.lines().find(|row| row.contains("COL2")).unwrap();
+    assert!(row_one.contains("line1"), "{source}: {text}");
+    assert_eq!(row_one.contains("line2"), !wrapped, "{source}: {text}");
+    if wrapped {
+        let continuation = text
+            .lines()
+            .skip_while(|row| *row != row_one)
+            .nth(1)
+            .unwrap();
+        let (left, right) = continuation.split_once('|').unwrap();
+        assert_eq!(left.trim(), "line2", "{source}: {text}");
+        assert!(right.trim().is_empty(), "{source}: {text}");
     }
+    assert_eq!(text.matches("line1").count(), 1);
+    assert_eq!(text.matches("line2").count(), 1);
 }
 
 #[test]
