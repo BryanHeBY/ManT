@@ -1714,3 +1714,46 @@ fn decorated_links_leave_the_preceding_filled_word_editable() {
         }
     }
 }
+
+#[test]
+fn authored_combining_ink_survives_terminal_overlays_without_copying_device_bytes() {
+    // The UTF-8 device writes X/BS/mark/underline/BS/A for the leading
+    // overlay, A/BS/A/mark/X/mark for the bold trailing overlay, and
+    // A/mark/BS/B for the zero-advance overlay. Those streams describe
+    // device writes, not the serialization of our readable IR.
+    for (body, bases, mark_count) in [
+        (
+            r#".Em "\[u0301]A"
+.No "\h'|0n'X""#,
+            None,
+            Some(1),
+        ),
+        (
+            r#".Sy "A\[u0301]"
+.No "\h'|4n'X""#,
+            Some("AX"),
+            Some(1),
+        ),
+        (r#".No "A\z\[u0301]B""#, Some("AB"), None),
+    ] {
+        let source = format!("{REPLAY_HEADER}{body}\n");
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let restored = json_string_roundtrip(&original);
+        for content in [&original, &restored] {
+            let rendered = mant_render::render_query_man(content);
+            let rows = description_rows(&rendered, &source);
+            assert_eq!(rows.len(), 1, "{body}");
+            let row = rows[0];
+            assert!(!row.contains('\u{8}'), "{body}: {row:?}");
+            if let Some(expected) = mark_count {
+                assert_eq!(row.matches('\u{301}').count(), expected, "{body}: {row:?}");
+            }
+            let ink: String = row.chars().filter(char::is_ascii_uppercase).collect();
+            if let Some(expected) = bases {
+                assert_eq!(ink, expected, "{body}: {row:?}");
+            } else {
+                assert!(ink == "AX" || ink == "XA", "{body}: {row:?}");
+            }
+        }
+    }
+}
