@@ -1571,6 +1571,8 @@ fn execute_seed<'a>(
         return Err(PriorSlotEdit::Unresolved);
     }
     let pre_column_retreat = seed.placement.pre_column_retreat_units;
+    let preserves_fresh_midword_retreat =
+        pre_column_retreat != 0 && proved_fresh_midword_retreat(events, context, &seed);
     let edited_source_start = seed.placement.retreated.then_some(seed.earlier);
     let placed = PlacedWord::prepare(
         seed,
@@ -1586,11 +1588,41 @@ fn execute_seed<'a>(
     *context.font = font;
     context.zero_advance.take_armed();
     word.source_continuation = continuation;
-    if plan.tracks_origin_retreat {
+    if plan.tracks_origin_retreat || preserves_fresh_midword_retreat {
         word.native_origin_retreat_units = pre_column_retreat;
     }
     placed.project(context, word, edited_source_start);
     Ok(())
+}
+
+fn proved_fresh_midword_retreat(
+    events: &[RoffInlineEvent],
+    context: &TextExecutionContext<'_>,
+    seed: &GeometrySeed<'_>,
+) -> bool {
+    let entry = &context.slot_entry;
+    // Keep scope narrower than ordinary replay: a fresh, complete word
+    // with visible ASCII on either side supplies the full device buffer.
+    // No annotation, pending control owner, or earlier prefix is imported.
+    context.policy.field_authoritative
+        && context.policy.record_native_cells
+        && (entry.domain == ReplayDomain::Filled
+            || entry.domain == ReplayDomain::Scoped && entry.fill_mode == FillMode::NoFill)
+        && !entry.cursor.has_input()
+        && entry.automatic_blanks == 0
+        && entry.prefix.is_none()
+        && entry.device_tail.is_none()
+        && !context.zero_advance.has_buffered_glyph()
+        && !context.zero_advance.is_armed()
+        && !context.zero_advance.has_annotation_output_owner()
+        && covers_field_start(seed, entry.cursor)
+        && matches!(events, [
+            RoffInlineEvent::Text(before),
+            RoffInlineEvent::HorizontalMotion { argument: Some(motion), .. },
+            RoffInlineEvent::Text(after),
+        ] if !before.is_empty() && !after.is_empty()
+            && before.bytes().chain(after.bytes()).all(|byte| byte.is_ascii_graphic())
+            && motion_columns(motion).is_some_and(|(absolute, units)| !absolute && units < 0))
 }
 
 fn seed_retention_flags(

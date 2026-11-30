@@ -88,3 +88,28 @@ fn resetting_the_raw_cursor_does_not_reverse_the_origin_retreat() {
         }
     }
 }
+
+#[test]
+fn fresh_midword_retreat_preserves_native_current_row_origin() {
+    const MAN: &str = ".TH PROBE 1\n.SH DESCRIPTION\n";
+    for (opening, separator, closing) in [("", ".br\n", ""), (".nf\n", "", ".fi\n")] {
+        for (motion, delta) in [("-3", 2), ("-1", 0)] {
+            let source =
+                format!("{MAN}.RS 4\n{opening}B\\h'{motion}n'C\n{separator}Y\n{closing}.RE\n");
+            let doc = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+            let man = mant_render::render_query_man(&doc);
+            let column = |tag: &str| {
+                man.lines()
+                    .find_map(|line| {
+                        let text = line.trim_start_matches(' ');
+                        (text == tag).then_some(
+                            isize::try_from(line.len() - text.len())
+                                .expect("bounded fixture indent"),
+                        )
+                    })
+                    .unwrap_or_else(|| panic!("missing {tag}: {source}\n{man}"))
+            };
+            assert_eq!(column("Y") - column("C"), delta, "{source}\n{man}");
+        }
+    }
+}
