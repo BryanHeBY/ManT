@@ -532,6 +532,31 @@ fn rewinding_into_font_decoration_does_not_duplicate_a_covered_glyph() {
 }
 
 #[test]
+fn bold_wide_rewind_needs_full_raw_slot_coverage_before_retiring_ink() {
+    // UTF-8 mandoc puts bold wide ink in three raw slots. Three later
+    // glyphs replace it; one does not. This tests readable projection,
+    // not the reference terminal's bold backspaces or partial overstrike.
+    let header = ".Dd November 29, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd field probe\n.Sh DESCRIPTION\n.Sy 中\n";
+    for (tail, expected_row) in [
+        (r#".No "\h'|0n'ABC""#, Some("ABC")),
+        (r#".No "\h'|0n'A""#, None),
+        (".No ABC", Some("中 ABC")),
+    ] {
+        let source = format!("{header}{tail}\n");
+        let query = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let native = json_string_roundtrip(&query);
+        let text = mant_render::render_query_man(&native);
+        let rows = description_rows(&text, &source);
+        if let Some(expected) = expected_row {
+            assert_eq!(rows, [expected], "{source}");
+        } else {
+            assert_eq!(rows.len(), 1, "{source}");
+            assert_eq!(rows[0].matches('中').count(), 1, "{source}");
+        }
+    }
+}
+
+#[test]
 fn a_marker_in_the_rewound_word_preserves_the_cursor_for_the_next_word() {
     // The exact CVS ASCII/UTF-8 runs write Y into the remaining live
     // slots after T. ESCAPE_HORIZ changes col, while term_fill() reads
