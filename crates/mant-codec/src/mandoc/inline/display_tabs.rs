@@ -62,7 +62,7 @@ pub(in crate::mandoc) fn enter_pre(execution: &mut InlineExecutionState, node: &
             match node.display_kind {
                 Some(DisplayKind::Literal) => execution.set_literal_tabs(),
                 Some(DisplayKind::Centered) => {
-                    execution.text_alignment = mant_ir::TextAlignment::Center
+                    execution.text_alignment = mant_ir::TextAlignment::Center;
                 }
                 _ => {}
             }

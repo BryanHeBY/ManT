@@ -272,18 +272,18 @@ fn nested_mdoc_display_clears_center_only_when_its_own_mode_is_centered() {
         .unwrap();
         let alignment_of = |needle: &str| {
             document.sections[0].blocks.iter().find_map(|block| {
-                let (children, inline_layout) = match block {
-                    Block::Paragraph {
-                        children,
-                        inline_layout,
-                        ..
-                    }
-                    | Block::Preformatted {
-                        children,
-                        inline_layout,
-                        ..
-                    } => (children, inline_layout),
-                    _ => return None,
+                let (Block::Paragraph {
+                    children,
+                    inline_layout,
+                    ..
+                }
+                | Block::Preformatted {
+                    children,
+                    inline_layout,
+                    ..
+                }) = block
+                else {
+                    return None;
                 };
                 let text = mant_ir::inline_plain_text(children);
                 let row = text.lines().position(|line| line.contains(needle))?;

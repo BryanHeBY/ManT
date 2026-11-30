@@ -270,13 +270,7 @@ impl BlockLowerer<'_, '_> {
                 formatter: &mut self.state.formatter,
             }
             .push(node, next, table_embedding);
-            if node.kind == libmandoc_rs::NodeKind::Equation {
-                // The reading IR owns a separate display block even though
-                // term_eqn() does not end a device row. Do not copy the
-                // preceding paragraph's separator into this new IR owner.
-                self.state
-                    .with_active_output_builder(|builder| builder.detach_equation_projection());
-            }
+            self.detach_equation_projection(node);
             if restores_macro_indent(node) {
                 self.state
                     .set_source_indent(self.indent_columns.macro_origin());
@@ -288,6 +282,17 @@ impl BlockLowerer<'_, '_> {
             self.state
                 .finish_structural_output(output_start, accepted_before);
             self.state.attach_pending_to_structural_output(output_start);
+        }
+    }
+
+    fn detach_equation_projection(&mut self, node: &Node) {
+        if node.kind == libmandoc_rs::NodeKind::Equation {
+            // The reading IR owns a separate display block even though
+            // term_eqn() does not end a device row. Keep the native
+            // separator out of the new IR owner only.
+            self.state.with_active_output_builder(
+                crate::mandoc::inline::InlineBuilder::detach_equation_projection,
+            );
         }
     }
 

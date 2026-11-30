@@ -16,56 +16,7 @@ pub(super) fn lower_mdoc_definition_list(
     paragraph_distance: &mut u16,
     formatter: &mut crate::mandoc::formatter::FormatterState,
 ) -> Block {
-    use crate::mandoc::layout::{DefinitionGeometry, Distance, TermPlacement};
-    let width = node.width.as_deref().map_or(Distance::cells(8), |width| {
-        context
-            .measured_mdoc_distance(node, width, Distance::cells(6))
-            .add(Distance::cells(2))
-            .0
-    });
-    let head_field_columns = u16::try_from(width.position_columns().max(0)).unwrap_or(u16::MAX);
-    let geometry = match node.definition_list_style {
-        Some(DefinitionListStyle::Hang) => DefinitionGeometry {
-            body: width,
-            placement: TermPlacement::RunIn,
-            gap: 1,
-            native_head_field_units: Some(width.nonnegative_basic_units()),
-            head_field_columns,
-            relation_override: None,
-        },
-        Some(DefinitionListStyle::Inset) => DefinitionGeometry {
-            body: Distance::default(),
-            placement: TermPlacement::RunIn,
-            gap: 1,
-            native_head_field_units: None,
-            head_field_columns: 0,
-            relation_override: None,
-        },
-        Some(DefinitionListStyle::Diagnostic) => DefinitionGeometry {
-            body: Distance::default(),
-            placement: TermPlacement::RunIn,
-            gap: 2,
-            native_head_field_units: None,
-            head_field_columns: 0,
-            relation_override: None,
-        },
-        Some(DefinitionListStyle::Overhang) => DefinitionGeometry {
-            body: Distance::default(),
-            placement: TermPlacement::Stacked,
-            gap: 0,
-            native_head_field_units: None,
-            head_field_columns: 0,
-            relation_override: None,
-        },
-        _ => DefinitionGeometry {
-            body: width,
-            placement: TermPlacement::Fit,
-            gap: 2,
-            native_head_field_units: Some(width.nonnegative_basic_units()),
-            head_field_columns,
-            relation_override: None,
-        },
-    };
+    let geometry = mdoc_definition_geometry(node, context);
     let mut all_ordinal_labels_replaceable = true;
     let mut previous_item_has_empty_body = false;
     let lowered_items = items
@@ -126,6 +77,62 @@ pub(super) fn lower_mdoc_definition_list(
         compact: node.compact,
         layout: layout(indent_columns),
         source: source_span(node),
+    }
+}
+
+fn mdoc_definition_geometry(
+    node: &Node,
+    context: &LoweringContext<'_>,
+) -> crate::mandoc::layout::DefinitionGeometry {
+    use crate::mandoc::layout::{DefinitionGeometry, Distance, TermPlacement};
+    let width = node.width.as_deref().map_or(Distance::cells(8), |width| {
+        context
+            .measured_mdoc_distance(node, width, Distance::cells(6))
+            .add(Distance::cells(2))
+            .0
+    });
+    let head_field_columns = u16::try_from(width.position_columns().max(0)).unwrap_or(u16::MAX);
+    match node.definition_list_style {
+        Some(DefinitionListStyle::Hang) => DefinitionGeometry {
+            body: width,
+            placement: TermPlacement::RunIn,
+            gap: 1,
+            native_head_field_units: Some(width.nonnegative_basic_units()),
+            head_field_columns,
+            relation_override: None,
+        },
+        Some(DefinitionListStyle::Inset) => DefinitionGeometry {
+            body: Distance::default(),
+            placement: TermPlacement::RunIn,
+            gap: 1,
+            native_head_field_units: None,
+            head_field_columns: 0,
+            relation_override: None,
+        },
+        Some(DefinitionListStyle::Diagnostic) => DefinitionGeometry {
+            body: Distance::default(),
+            placement: TermPlacement::RunIn,
+            gap: 2,
+            native_head_field_units: None,
+            head_field_columns: 0,
+            relation_override: None,
+        },
+        Some(DefinitionListStyle::Overhang) => DefinitionGeometry {
+            body: Distance::default(),
+            placement: TermPlacement::Stacked,
+            gap: 0,
+            native_head_field_units: None,
+            head_field_columns: 0,
+            relation_override: None,
+        },
+        _ => DefinitionGeometry {
+            body: width,
+            placement: TermPlacement::Fit,
+            gap: 2,
+            native_head_field_units: Some(width.nonnegative_basic_units()),
+            head_field_columns,
+            relation_override: None,
+        },
     }
 }
 
