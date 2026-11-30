@@ -62,6 +62,52 @@ fn same_reading_rows(source: &str, actual: &[String], expected: &[String]) -> bo
 }
 
 #[test]
+fn tab_stops_outlive_the_physical_row_that_consumes_them() {
+    const MDOC: &str = ".Dd November 30, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd regression\n.Sh CASESTART\n";
+    const MAN: &str =
+        ".TH PROBE 1 \"November 30, 2026\"\n.SH NAME\nprobe \\- probing\n.SH CASESTART\n";
+    // CVS mdoc_term.c:1458–1462 installs 8n for literal displays; roff_term.c:
+    // 219–221 changes the active table, while term.c:475–480 resets only the
+    // offset. Exact native ASCII and UTF-8 agree for all four inputs.
+    for (header, body, tail, wanted_words) in [
+        (
+            MDOC,
+            ".Bd -literal -compact\none\nttyp0\tnone\tnetwork\nttyp1\tnext\tconsole\n.Ed\n",
+            ".Sh CASEEND\nDone.\n",
+            &["one", "ttyp0   none    network", "ttyp1   next    console"][..],
+        ),
+        (
+            MDOC,
+            ".Bd -literal\none\n.ta T 8n\nttyp0\tnone\tnetwork\n.Ed\n",
+            ".Sh CASEEND\nDone.\n",
+            &["one", "ttyp0   none    network"],
+        ),
+        (
+            MAN,
+            ".nf\n.ta 3n 8n\none\nAX\tBY\tCZ\n.fi\n",
+            ".SH CASEEND\nDone.\n",
+            &["one", "AX BY   CZ"],
+        ),
+        (
+            MAN,
+            ".nf\n.ta 4n 9n\nfront\n.br\nAX\t\tBY\tCZ\n.fi\n",
+            ".SH CASEEND\nDone.\n",
+            &["front", "AX       BYCZ"],
+        ),
+    ] {
+        let source = format!("{header}{body}{tail}");
+        let document = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let rendered = mant_render::render_query_man(&document);
+        let actual = section_rows(&rendered, "CASESTART", "CASEEND");
+        // Section framing may contribute blank edges, but a lost tab must
+        // not split, merge or insert a physical row between authored words.
+        let start = actual.iter().position(|row| !row.is_empty()).unwrap();
+        let end = actual.iter().rposition(|row| !row.is_empty()).unwrap();
+        assert_eq!(&actual[start..=end], wanted_words, "{source}\n{rendered}");
+    }
+}
+
+#[test]
 fn generated_words_consume_every_pending_and_held_cell_state() {
     // Exact sources ran registered pristine ASCII/UTF-8/HTML/tree/lint
     // before recording these expectations. term.c::encode1()/term_word()

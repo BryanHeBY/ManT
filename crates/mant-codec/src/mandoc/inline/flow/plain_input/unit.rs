@@ -15,7 +15,9 @@
 
 //! Ordinary native input and the provisional semantic output it owns.
 
-use super::super::{NativeWordAnchor, field_buffer::FieldBuffer};
+use std::sync::Arc;
+
+use super::super::{NativeWordAnchor, TabStops, field_buffer::FieldBuffer};
 
 /// The same ordered cell ledger used by definition fields, without field
 /// geometry. A real `term_flushln()` consumes it; an IR owner drain does not.
@@ -43,10 +45,11 @@ impl PlainInputUnit {
     /// Authorless fields still retire against this ordinary output interval.
     pub(in crate::mandoc::inline::flow) fn take_input(
         &mut self,
+        tabs: &Arc<TabStops>,
     ) -> (FieldBuffer, Vec<NativeWordAnchor>) {
         self.owner_replay_dirty_from = None;
         (
-            std::mem::take(&mut self.buffer),
+            self.buffer.take_row(tabs),
             std::mem::take(&mut self.anchors),
         )
     }

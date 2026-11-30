@@ -202,6 +202,14 @@ impl FieldBuffer {
         self.cells.is_empty()
     }
 
+    /// Move a row's input and its stops together. Only the replacement starts
+    /// with a fresh cursor/offset; the formatter's active stops survive.
+    pub(in crate::mandoc::inline::flow) fn take_row(&mut self, tabs: &Arc<TabStops>) -> Self {
+        let mut next = Self::default();
+        next.configure_tabs(tabs);
+        std::mem::replace(self, next)
+    }
+
     pub(in crate::mandoc::inline::flow) fn configure_tabs(&mut self, tabs: &Arc<TabStops>) -> bool {
         if !Arc::ptr_eq(&self.tabs, tabs) {
             self.tabs = tabs.clone();

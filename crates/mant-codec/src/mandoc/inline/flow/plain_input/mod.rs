@@ -531,7 +531,7 @@ impl InlineBuilder {
         }
         let (buffer, anchors) = if authorless_definition {
             let definition = execution.definition.as_mut().expect("session");
-            let buffer = std::mem::take(&mut definition.field_buffer);
+            let buffer = definition.field_buffer.take_row(&execution.tab_stops);
             let anchors = std::mem::take(&mut definition.field_word_anchors);
             definition.owner_replay_dirty_from = None;
             if buffer.is_empty() {
@@ -543,7 +543,7 @@ impl InlineBuilder {
             if execution.plain_input.buffer.is_empty() {
                 return None;
             }
-            execution.plain_input.take_input()
+            execution.plain_input.take_input(&execution.tab_stops)
         };
         Some((
             authorless_definition,

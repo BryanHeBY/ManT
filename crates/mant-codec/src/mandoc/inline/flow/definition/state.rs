@@ -393,7 +393,7 @@ impl InlineExecutionState {
         // execution state until that real flush consumes it.
         if self.definition.is_none() {
             let owner_replay_dirty_from = self.plain_input.owner_replay_dirty_from;
-            let (field_buffer, field_word_anchors) = self.plain_input.take_input();
+            let (field_buffer, field_word_anchors) = self.plain_input.take_input(&tabs);
             self.definition = Some(DefinitionFieldState {
                 field_buffer,
                 field_word_anchors,
