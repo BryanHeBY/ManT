@@ -1,0 +1,75 @@
+name: ManT request schema diagnostic validation
+on:
+  push:
+    branches: [ci/mant-request-schema-diagnostic]
+permissions:
+  contents: read
+jobs:
+  exact-cli-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - name: Compare exact usage errors from both ManT executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=e3e080ba16e1f9016cb02e3c963858339fd3119a
+          product="$(git rev-parse HEAD^)"
+          test "$(git rev-parse HEAD^^)" = "$base"
+          test "$(git diff --name-only "$base" "$product")" = crates/mant/src/request_input.rs
+          test "$(git diff --name-only "$product" HEAD)" = .github/workflows/ci-mant-request-schema-diagnostic.yml
+          cargo +stable fmt --all -- --check
+          git checkout --detach "$base"
+          cargo +stable build --locked --no-default-features -j2 -p mant --bin mant
+          cp target/debug/mant "$RUNNER_TEMP/mant-before"
+          git checkout --detach "$product"
+          cargo +stable build --locked --no-default-features -j2 -p mant --bin mant
+          python3 - "$RUNNER_TEMP/mant-before" target/debug/mant <<'PY_CODE'
+          # Usage: python3 validate.py /absolute/path/to/mant-before /absolute/path/to/mant-after
+          import json, os, subprocess, sys
+          before, after = sys.argv[1:]
+          env = dict(os.environ, NO_COLOR="1", TERM="dumb")
+          cmd = ["--request-json", "--format", "json"]
+          unknown = "mant.query/v0.14"
+          known = "mant.request/v0.14"
+          unsupported = (
+              b"mant: unsupported request schema 'mant.query/v0.14'; expected "
+              b"'mant.request/v0.14' or 'mant.scope-request/v0.14'\n"
+              b"Try 'mant --help' for more information.\n"
+          )
+          missing = (
+              b"mant: request JSON requires a schema discriminator\n"
+              b"Try 'mant --help' for more information.\n"
+          )
+          def run(exe, data):
+              p = subprocess.run([exe, *cmd], input=data, capture_output=True, env=env, timeout=10)
+              return p.returncode, p.stdout, p.stderr
+          def document(v):
+              return json.dumps(v, separators=(",", ":")).encode()
+          deep = lambda schema: b'{"schema":' + document(schema) + b',"result":' + b'['*140 + b'0' + b']'*140 + b'}'
+          for name, data, expected, prefix in [
+              ("unknown shallow", document({"schema": unknown, "result": 0}), unsupported, None),
+              ("unknown recursion-limit", deep(unknown), unsupported, None),
+              ("known invalid shape", document({"schema": known}), None, b"mant: invalid query request JSON: "),
+              ("known malformed JSON", b'{"schema":"mant.request/v0.14","input":', None, b"mant: invalid request JSON: "),
+              ("known recursion-limit", deep(known), None, b"mant: invalid request JSON: recursion limit exceeded"),
+              ("missing discriminator", b"{}", missing, None),
+          ]:
+              base, candidate = run(before, data), run(after, data)
+              assert candidate == base, (name, base, candidate)
+              assert candidate[:2] == (2, b""), (name, candidate)
+              stderr = candidate[2]
+              if expected is not None:
+                  assert stderr == expected, (name, stderr)
+              else:
+                  assert stderr.startswith(prefix), (name, stderr)
+                  assert stderr.endswith(b"Try 'mant --help' for more information.\n"), (name, stderr)
+              print("PASS", name)
+          PY_CODE
