@@ -44,9 +44,7 @@ impl DocumentBuilder<'_> {
                 if has_marker {
                     self.push(LogicalLine::plain(
                         padding(indent),
-                        // list_marker includes a generated separator;
-                        // a standalone marker has no adjacent BODY to separate.
-                        marker.strip_suffix(' ').unwrap_or(&marker).to_owned(),
+                        marker.into_owned(),
                         theme::style(theme::StyleRole::ListMarker),
                     ));
                 }
@@ -110,8 +108,7 @@ impl DocumentBuilder<'_> {
             .first_mut()
             .map_or_else(StyledInlineLine::default, std::mem::take);
         // Reference marks can inhabit the marker row without adding body
-        // cells, including when a genuine later row contains the BODY.
-        let marker_only = first.spans.iter().all(|span| span.content.is_empty());
+        // cells. Authored whitespace and hard rows still own their gap.
         let gap = if first.spans.is_empty() && mant_ir::logical_row_count(children) == 1 {
             0
         } else {
@@ -139,14 +136,7 @@ impl DocumentBuilder<'_> {
             .saturating_sub(padding(continuation_indent));
         logical.alignment = first.alignment;
         logical.alignment_prefix_scalars = prefix_scalars;
-        if marker_only {
-            // The separator and any run-in gap are visual padding on an
-            // unoccupied marker row. Keep geometry and zero-width targets
-            // unchanged without exporting these cells as copied text.
-            logical
-                .layout_scalars
-                .push(marker_width.saturating_sub(1)..prefix_scalars);
-        } else if gap > base_gap {
+        if gap > base_gap {
             logical
                 .layout_scalars
                 .push(marker_width.saturating_add(base_gap)..marker_width.saturating_add(gap));
