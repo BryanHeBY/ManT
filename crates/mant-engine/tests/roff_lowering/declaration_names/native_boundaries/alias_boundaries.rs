@@ -536,3 +536,45 @@ fn color_and_size_metadata_do_not_protect_clipped_typed_aliases() {
         );
     }
 }
+
+#[test]
+fn man_signed_and_optional_flags_use_only_literal_option_boundaries() {
+    // CVS man_term.c::pre_B and pre_alternate preserve each operand's
+    // authored ink/style. The terminal bytes and HTML agree on the text;
+    // selectable spelling is a separate ManT policy and range contract.
+    for (head, expected) in [
+        (".B -e, +e", &["-e", "+e"][..]),
+        (".B +e, -e", &["+e", "-e"]),
+        (".B [-+]e, --end", &["-e", "+e", "--end"]),
+        (".B +o=val", &["+o"]),
+        (r#".B "\fB+\fIoption\fR""#, &[]),
+        (".I +e", &[]),
+        (r#".I "[-+]e""#, &[]),
+        (".B ---foo", &[]),
+        (".B --[no-]foo", &["--foo", "--no-foo"]),
+    ] {
+        let source = format!(".TH FIXTURE 1\n.SH OPTIONS\n.TP\n{head}\nDescription.\n");
+        let query = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let query = json_string_roundtrip(&query);
+        let entries = owners(query.document.as_ref().unwrap());
+        let [owner] = entries.as_slice() else {
+            panic!("expected one authored TP owner: {source}");
+        };
+        let facts = owner.facts().unwrap();
+        assert_eq!(facts.names, expected, "{source}");
+        assert_eq!(facts.name_bindings.len(), expected.len(), "{source}");
+        for name in expected {
+            assert_name_positions(&query, *owner, name);
+            let explained = mant_query::explain_query(
+                &query,
+                &ExplanationQuery {
+                    entry: (*name).into(),
+                    options: ExplanationOptions::default(),
+                },
+            )
+            .unwrap();
+            assert_eq!(explained.counts.direct_entry.total, 1, "{source}: {name}");
+            assert!(mant_render::render_explanation_text(&explained).contains("Description."));
+        }
+    }
+}

@@ -171,7 +171,7 @@ pub(super) fn name_occurrences_with_operands(
 ) -> Vec<Vec<RecognizedName>> {
     if let EntryKind::Parameter { parameter_kind } = kind {
         if parameter_kind == ParameterKind::Option {
-            return options::parameter_occurrences(terms, operands);
+            return options::option_occurrences_with_operands(terms, operands);
         }
         // Marker/operand inference requires an exact complete first term,
         // not a prefix of a longer invocation. Repeated matching terms may

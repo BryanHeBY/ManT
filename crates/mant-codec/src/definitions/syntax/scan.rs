@@ -19,6 +19,7 @@ use lexical::LexicalState;
 mod arguments;
 use arguments::valid_arguments;
 mod parameter_token;
+mod special_options;
 use parameter_token::ParameterToken;
 
 #[derive(Clone, Copy)]
@@ -260,6 +261,11 @@ impl<'a> Scanner<'a> {
                 self.begin_argument();
                 continue;
             }
+            if let Some(option) = special_options::at(self.view, self.cursor) {
+                self.cursor = option.end;
+                option.record(&mut self.names);
+                continue;
+            }
             if character == '-' && self.consume_name() {
                 continue;
             }
@@ -336,6 +342,9 @@ impl<'a> Scanner<'a> {
 
     fn open_wrappers(&mut self) {
         let start = self.cursor;
+        if special_options::at(self.view, start).is_some() {
+            return;
+        }
         let mut inherited_parameter_font = false;
         while let Some(character) = self.current() {
             let wrapper = quote_closer(character)
@@ -401,6 +410,7 @@ impl<'a> Scanner<'a> {
             return;
         }
         if self.current().is_some_and(|c| c != '-')
+            && special_options::at(self.view, self.cursor).is_none()
             && self
                 .current()
                 .is_none_or(|c| self.wrappers.last().is_none_or(|w| w.closer() != c))
@@ -536,7 +546,7 @@ impl<'a> Scanner<'a> {
             end = offset + next.len_utf8();
         }
         (
-            super::options::option_prefix(&self.view.text[start..end]),
+            super::options::option_prefix_with_native(&self.view.text[start..end], native),
             end,
         )
     }

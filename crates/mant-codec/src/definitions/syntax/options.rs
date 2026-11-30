@@ -27,7 +27,7 @@ pub(crate) fn option_occurrences_from_terms(
     option_occurrences_with_operands(terms, HeadOperands::Absent)
 }
 
-fn option_occurrences_with_operands(
+pub(super) fn option_occurrences_with_operands(
     terms: &[impl AsRef<[Inline]>],
     operands: HeadOperands<'_>,
 ) -> Vec<Vec<RecognizedName>> {
@@ -136,36 +136,6 @@ pub(super) fn retain_continued_option_names(
     found
 }
 
-pub(in crate::definitions) fn parameter_occurrences(
-    terms: &[impl AsRef<[Inline]>],
-    operands: HeadOperands<'_>,
-) -> Vec<Vec<RecognizedName>> {
-    let mut found = option_occurrences_with_operands(terms, operands);
-    for (term, names) in terms.iter().zip(&mut found) {
-        let text = plain_text(term.as_ref());
-        let Some(token) = text.split_whitespace().next() else {
-            continue;
-        };
-        let start = token.as_ptr() as usize - text.as_ptr() as usize;
-        if let Some(body) = token.strip_prefix("[-+]")
-            && is_option_name_body(body)
-        {
-            for (sign, offset) in [('-', 1), ('+', 2)] {
-                names.push(RecognizedName {
-                    name: format!("{sign}{body}"),
-                    parts: vec![
-                        start + offset..start + offset + 1,
-                        start + 4..start + token.len(),
-                    ],
-                });
-            }
-        } else if token.strip_prefix('+').is_some_and(is_option_name_body) {
-            names.push(RecognizedName::contiguous(token, start));
-        }
-    }
-    found
-}
-
 /// Recognize legacy slash-separated dash options, not general alias syntax.
 /// Every non-final segment must be a complete option name: a slash inside an
 /// argument path or assignment RHS must never start a new invocation. Only
@@ -188,7 +158,11 @@ pub(crate) fn slash_option_forms(value: &str) -> Option<Vec<&str>> {
 }
 
 pub(crate) fn option_prefix(token: &str) -> Option<&str> {
-    if !token.starts_with('-') || token == "-" {
+    option_prefix_with_native(token, false)
+}
+
+pub(super) fn option_prefix_with_native(token: &str, native: bool) -> Option<&str> {
+    if !token.starts_with('-') || token == "-" || !native && token.starts_with("---") {
         return None;
     }
     let end = token
