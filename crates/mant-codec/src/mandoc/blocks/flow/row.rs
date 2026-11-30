@@ -82,6 +82,15 @@ impl BlockState {
             }
             return Some(result);
         }
+        if subsection
+            && owner == RowOwner::Literal
+            && InlineBuilder::has_live_motion_only_section_input(&self.formatter.execution, nodes)
+        {
+            // HEAD already inherits this live terminal advance through the
+            // formatter. Only release its extra literal joining delimiter.
+            self.literal.finish_section_handoff();
+            return None;
+        }
         if !subsection || !nodes.is_empty() || !self.formatter.execution.has_detached_printed_row()
         {
             return None;

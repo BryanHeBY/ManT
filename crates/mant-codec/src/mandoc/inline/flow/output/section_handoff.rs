@@ -186,6 +186,30 @@ impl InlineBuilder {
             ) || execution.zero_advance.has_buffered_glyph())
     }
 
+    /// A live literal row can contain only successful horizontal advances.
+    /// They affect the next subsection's geometry but have no separate ink.
+    pub(in crate::mandoc) fn has_live_motion_only_section_input(
+        execution: &super::super::InlineExecutionState,
+        nodes: &[Inline],
+    ) -> bool {
+        let input = &execution.plain_input;
+        let cells = &input.buffer.cells()[input.buffer.resume_offset()..];
+        execution.definition.is_none()
+            && !execution.zero_advance.has_buffered_glyph()
+            && !projection::has_rendered_formatter_glyph(
+                &nodes[input.output_start.min(nodes.len())..],
+            )
+            && cells
+                .iter()
+                .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..)))
+            && cells.iter().all(|cell| {
+                matches!(
+                    cell,
+                    FieldCell::FixedDrawingAdvance(_) | FieldCell::TabReference
+                )
+            })
+    }
+
     pub(in crate::mandoc) fn mark_section_handoff(
         &mut self,
         previous_output: bool,
