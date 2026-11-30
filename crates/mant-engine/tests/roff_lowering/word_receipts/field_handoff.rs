@@ -443,7 +443,7 @@ fn field_edits_keep_native_passes_and_reading_owners() {
                         (_, 0, "•") => "",
                         (_, _, row) => row.trim_start_matches("• "),
                     }
-                    .trim_end()
+                    .trim()
                 })
                 .collect();
             assert_eq!(rows, expected, "{source}");

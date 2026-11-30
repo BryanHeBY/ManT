@@ -418,10 +418,9 @@ pub(super) fn edge_reading(
             Context::Root | Context::Section => None,
         };
         if let Some(marker) = marker {
-            // The portable framing paragraph has a generated marker gap.
-            // Model that one exact cell, keeping authored spaces untouched.
+            // The generated framing marker is a closed row; its
+            // separator belongs only to a run-in row with content.
             assert!(expected.starts_with(&format!("{marker}\n")));
-            expected.insert(marker.len(), ' ');
         }
     }
     expected

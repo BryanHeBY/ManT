@@ -130,10 +130,9 @@ pub(super) fn adjacent_cases() -> Vec<(String, ResolvedContent, String, Leaf)> {
         cases.push((
             format!("list/leading-distance/literal-layout={inline_gap}"),
             value,
-            // The imported hard-only marker paragraph owns its intrinsic
-            // marker separator; source first-gap List uses a bare marker.
-            // This is a generated framing cell, never author whitespace.
-            format!("Probe\n\n• \n\n  {BODY}"),
+            // The imported hard-only framing row, like the source
+            // first-gap List, does not print an unused marker separator.
+            format!("Probe\n\n•\n\n  {BODY}"),
             Leaf::Fence,
         ));
     }
@@ -152,7 +151,7 @@ pub(super) fn adjacent_cases() -> Vec<(String, ResolvedContent, String, Leaf)> {
         cases.push((
             format!("definition/joined-hard-only/{leaf_kind:?}"),
             value,
-            format!("Probe\n\n• \n\n  {BODY}"),
+            format!("Probe\n\n•\n\n  {BODY}"),
             leaf_kind,
         ));
     }
