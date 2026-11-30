@@ -182,7 +182,7 @@ fn physical_list_markers_preserve_ordinals_and_item_spacing() {
                 let expected = format!(
                     "{LABEL}\n\n{first} BEFORE\n{}{second}{}",
                     if compact { "" } else { "\n" },
-                    if body == Body::HardRow { " \n" } else { "" }
+                    if body == Body::HardRow { "\n" } else { "" }
                 );
                 assert_eq!(
                     render_query_text(&value),
