@@ -171,6 +171,20 @@ fn author_spaces_and_hard_rows_keep_content_without_a_phantom_gap() {
 }
 
 #[test]
+fn same_line_list_body_retains_the_marker_separator() {
+    // The marker includes one separator cell in addition to the explicit
+    // paragraph indent; dropping that cell shifts the live text left.
+    for (kind, marker) in [
+        (ListKind::Bullet, "•"),
+        (ListKind::Ordered { start: Some(2) }, "2."),
+    ] {
+        let same_line = paragraph("RUNIN", 3);
+        let output = render(&list(kind, vec![same_line], None));
+        assert_eq!(output, format!("BEFORE\n{marker}    RUNIN\nAFTER"));
+    }
+}
+
+#[test]
 fn aligned_body_on_a_later_row_keeps_the_first_list_marker_bare() {
     // Pinned CVS mdoc_term.c::termp_it_pre prints the HEAD marker.
     // roff_term.c::roff_term_pre_ce closes that row before .ce/.rj text.

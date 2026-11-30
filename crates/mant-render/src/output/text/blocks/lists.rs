@@ -64,7 +64,7 @@ impl BlockRenderer<'_> {
                 ));
                 // A roff .br/.ce/.rj closes the marker row before the
                 // following text; do not materialize an unused run-in gap.
-                output.extend(body.prefix_first_row(&indent, prefix.trim_end(), gap));
+                output.extend(body.prefix_first_row(&indent, &prefix, gap));
                 output.extend(self.block_flow(&item.blocks[1..], body_origin));
             } else {
                 output.push_text(prefix.trim_end().into());
