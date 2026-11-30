@@ -613,3 +613,122 @@ fn explicit_json_owner_hints_compose_with_parent_without_becoming_native_ti_geom
     assert_eq!(payload(&table(&decoded).1[0].cells[0].blocks), "A\nC\nD");
     assert_query(&decoded, &case);
 }
+
+#[test]
+fn text_block_blank_runs_use_measured_column_width_without_a_hard_break() {
+    // Fixed CVS out.c::tblcalc_literal collapses blank runs for *measurement*,
+    // but tbl_term.c::tbl_word feeds the original bytes. A second word only
+    // wraps if it exceeds the resolved column, not merely because T{} had
+    // a source blank line or an empty .PP operand.
+    for (layout, first, peer, reading, wrapped) in [
+        (
+            "l l.",
+            "T{
+line1
+
+line2
+T}",
+            "",
+            "line1  line2",
+            true,
+        ),
+        (
+            "l l.",
+            "T{
+line1
+.PP
+line2
+T}",
+            "",
+            "line1  line2",
+            true,
+        ),
+        (
+            "l l.",
+            "T{
+line1
+line2
+T}",
+            "",
+            "line1 line2",
+            false,
+        ),
+        ("l l.", "line1  line2", "", "line1  line2", false),
+        (
+            "lw(30n) l.",
+            "T{
+line1
+
+line2
+T}",
+            "",
+            "line1  line2",
+            false,
+        ),
+        (
+            "l l.",
+            "T{
+line1
+
+line2
+T}",
+            "WIDECONTROLWORD	PEER
+",
+            "line1  line2",
+            false,
+        ),
+    ] {
+        let source = format!(
+            ".TH FIXTURE 1
+.SH NAME
+fixture \\- fixture
+.SH DESCRIPTION
+.TS
+{layout}
+{first}	COL2
+{peer}.TE
+"
+        );
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let query = super::json_roundtrip::json_string_roundtrip(&original);
+        let [Block::Table { rows, .. }] = description(&query).blocks.as_slice() else {
+            panic!("expected one native table: {source}");
+        };
+        assert_eq!(payload(&rows[0].cells[0].blocks), reading, "{source}");
+        let text = mant_render::render_query_text(&query);
+        let row_one = text.lines().find(|row| row.contains("COL2")).unwrap();
+        assert!(row_one.contains("line1"), "{source}: {text}");
+        assert_eq!(row_one.contains("line2"), !wrapped, "{source}: {text}");
+        if wrapped {
+            let continuation = text
+                .lines()
+                .skip_while(|row| *row != row_one)
+                .nth(1)
+                .unwrap();
+            let (left, right) = continuation.split_once('|').unwrap();
+            assert_eq!(left.trim(), "line2", "{source}: {text}");
+            assert!(right.trim().is_empty(), "{source}: {text}");
+        }
+        assert_eq!(text.matches("line1").count(), 1);
+        assert_eq!(text.matches("line2").count(), 1);
+    }
+}
+
+#[test]
+fn authored_text_block_indentation_keeps_responsive_rows() {
+    // Like the two frozen M5/table projection overrides, these cells have
+    // the same flattened blanks as a native graphless row but an authored
+    // space on the second source line. Keep their responsive same-row view.
+    for first in ["FIRSTMARK", ".I FIRSTMARK"] {
+        let source = format!(
+            ".TH FIXTURE 1\n.SH DESCRIPTION\n.TS\nl.\nT{{\n{first}\n MIDDLEMARK\nT}}\n.TE\n"
+        );
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let query = super::json_roundtrip::json_string_roundtrip(&original);
+        let text = mant_render::render_query_text(&query);
+        let row = text.lines().find(|row| row.contains("FIRSTMARK")).unwrap();
+        assert!(row.contains("MIDDLEMARK"), "{source}: {text}");
+        assert_eq!(text.matches("FIRSTMARK").count(), 1);
+        assert_eq!(text.matches("MIDDLEMARK").count(), 1);
+    }
+}

@@ -82,6 +82,7 @@ pub(super) fn lower_cells(
     let source_blocks =
         embedding.map_or_else(Vec::new, |_| recovery::recover_text_blocks(node, context));
     let text_blocks = text_blocks(node, &source_blocks);
+    let measured_blank_rows = measured_blank_rows(node, &text_blocks, prefix.is_none());
     let mut cells = cell_owners(node);
     let slot_inputs = slot_input_plan(
         node,
@@ -89,6 +90,7 @@ pub(super) fn lower_cells(
         execution.filter(|_| proved_columns),
         context,
         prefix,
+        &measured_blank_rows,
         formatter,
     );
     let mut buffered = false;
@@ -99,21 +101,15 @@ pub(super) fn lower_cells(
             formatter.clear_zero_advance();
             formatter.execution.table_cell = Some(TableCellExecution::default());
             if let Some((index, cell)) = raw_word_for_column(node, column) {
-                let text = cell.decoder_text();
-                let needs_slots = text.is_some_and(|text| needs_slot_input(column, text));
-                if prefix.is_some() && needs_slots {
-                    // term_tbl feeds each word before any tcol prints.
-                    // Later column font changes cannot remeasure this word.
-                    cells[index].entry_font = Some(formatter.font.clone());
-                }
-                if needs_slots && let Some(input) = slot_inputs.get(column_index) {
-                    formatter.execution.table_cell = Some(TableCellExecution {
-                        line_width_units: Some(input.line_width),
-                        field_width_units: input.fill_target,
-                        leading_blanks: input.leading_blanks,
-                        ..TableCellExecution::default()
-                    });
-                }
+                prepare_cell_input(
+                    cell,
+                    column,
+                    &mut cells[index],
+                    slot_inputs.get(column_index),
+                    prefix.is_some(),
+                    measured_blank_rows[index],
+                    formatter,
+                );
                 let blocks =
                     project_text_cell(cell, index, node, context, text_blocks[index], formatter);
                 if !cell.vertical_continuation {
@@ -179,13 +175,17 @@ fn slot_input_plan(
     execution: Option<&execution::TableExecution<'_>>,
     context: &LoweringContext<'_>,
     prefix: Option<InlineTablePrefix>,
+    measured_blank_rows: &[bool],
     formatter: &crate::mandoc::formatter::FormatterState,
 ) -> Vec<execution::ColumnInput> {
     let Some(execution) = execution.filter(|_| {
         columns.iter().any(|column| {
-            raw_word_for_column(node, column)
-                .and_then(|(_, cell)| cell.decoder_text())
-                .is_some_and(|text| needs_slot_input(column, text))
+            raw_word_for_column(node, column).is_some_and(|(index, cell)| {
+                cell.decoder_text().is_some_and(|text| {
+                    needs_slot_input(column, text)
+                        || measured_blank_rows[index] && accepts_measured_width(cell, column)
+                })
+            })
         })
     }) else {
         return Vec::new();
@@ -202,6 +202,117 @@ fn slot_input_plan(
             Vec::new()
         }
     }
+}
+
+fn prepare_cell_input(
+    cell: &libmandoc_rs::TableCell,
+    column: &execution::Column,
+    owner: &mut ExecutedCell,
+    input: Option<&execution::ColumnInput>,
+    follows_prefix: bool,
+    has_blank_row_proof: bool,
+    formatter: &mut crate::mandoc::formatter::FormatterState,
+) {
+    let Some(text) = cell.decoder_text() else {
+        return;
+    };
+    let needs_slots = needs_slot_input(column, text);
+    if follows_prefix && needs_slots {
+        // term_tbl feeds each word before any tcol prints. Later column
+        // font changes cannot remeasure this word.
+        owner.entry_font = Some(formatter.font.clone());
+    }
+    let Some(input) = input else { return };
+    if needs_slots {
+        formatter.execution.table_cell = Some(TableCellExecution {
+            line_width_units: Some(input.line_width),
+            field_width_units: input.fill_target,
+            leading_blanks: input.leading_blanks,
+            ..TableCellExecution::default()
+        });
+    } else if has_blank_row_proof && accepts_measured_width(cell, column) {
+        // tbl_cdata() joins admitted T{} lines with blanks. out.c's
+        // tblcalc_literal() measures each blank run as one separator, then
+        // tbl_term fills the *uncollapsed* word at that actual column width.
+        // Carry only its soft width, not a manufactured paragraph or break:
+        // both an explicit width and a wider peer cell can preserve one row.
+        let width = input.line_width.div_ceil(24);
+        if width > 0
+            && width < text.len()
+            && let Ok(width) = u16::try_from(width)
+        {
+            owner.cell.preferred_width_columns.get_or_insert(width);
+        }
+    }
+}
+
+fn accepts_measured_width(cell: &libmandoc_rs::TableCell, column: &execution::Column) -> bool {
+    use libmandoc_rs::TableLayoutKind;
+    cell.column_span == 1
+        && matches!(
+            column.kind,
+            TableLayoutKind::Left | TableLayoutKind::Right | TableLayoutKind::Center
+        )
+}
+
+fn measured_blank_rows(
+    node: &Node,
+    text_blocks: &[Option<&crate::mandoc::TableTextBlock>],
+    unprefixed: bool,
+) -> Vec<bool> {
+    node.table_cells
+        .iter()
+        .zip(text_blocks)
+        .map(|(cell, text_block)| {
+            unprefixed
+                && text_block.is_some_and(|block| {
+                    cell.decoder_text()
+                        .is_some_and(|text| matches_blank_row_payload(block, text))
+                })
+        })
+        .collect()
+}
+
+/// A duplicated device blank can also come from an authored indentation.
+/// Only source-proved graphless separators get this width preference. Match
+/// the original bounded text block against the complete owned tbl payload
+/// without a second source scan or accepting reinterpreted request text.
+fn matches_blank_row_payload(block: &crate::mandoc::TableTextBlock, text: &str) -> bool {
+    let mut lines = block.source.lines().peekable();
+    let mut remainder = text;
+    let mut seen_text = false;
+    let mut seen_separator = false;
+    while let Some(line) = lines.next() {
+        if matches!(line, "" | ".PP") {
+            if !seen_text || lines.peek().is_none() {
+                return false;
+            }
+            seen_separator = true;
+        } else {
+            if line.trim_matches(' ') != line
+                || line.starts_with(['.', '\''])
+                || !line.bytes().all(|byte| {
+                    Some(byte) != block.escape
+                        && byte != b'\\'
+                        && (byte == b' ' || byte.is_ascii_graphic())
+                })
+            {
+                return false;
+            }
+            let Some(rest) = remainder.strip_prefix(line) else {
+                return false;
+            };
+            remainder = rest;
+            seen_text = true;
+        }
+        if lines.peek().is_some() {
+            let Some(rest) = remainder.strip_prefix(' ') else {
+                return false;
+            };
+            remainder = rest;
+        }
+    }
+    seen_separator && remainder.is_empty()
 }
 
 fn needs_slot_input(column: &execution::Column, text: &str) -> bool {
