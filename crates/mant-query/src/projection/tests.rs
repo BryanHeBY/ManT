@@ -525,7 +525,7 @@ fn kind_filtered_root_retains_the_selected_section_and_only_matching_paths() {
         panic!("retain the selected empty root");
     };
     assert_eq!(explicit.path(), "2.1");
-    assert!(explicit.children().is_empty());
+    assert_eq!(explicit.children(), []);
 }
 
 #[test]
