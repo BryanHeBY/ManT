@@ -928,7 +928,12 @@ fn resolve_backlines(
             FieldCell::Graph { .. } | FieldCell::Hyphen => {
                 if let Some((target, backline)) = retreat.take()
                     && slots[index].underline != Underline::Overstrike
-                    && !has_own_underline_after_mark(slots, target, backline, index)
+                    && !has_own_underline_after_marks(
+                        &slots[..spans.peek().map_or(slots.len(), |span| span.start)],
+                        target,
+                        backline,
+                        index,
+                    )
                 {
                     if editable
                         || matches!(slots[index].cell, FieldCell::Graph { width: 0, .. })
@@ -954,30 +959,47 @@ fn resolve_backlines(
     covers
 }
 
-/// Recognize only the adjacent raw underline pair emitted by `encode1()`.
-/// The stroke is typed decoration here, not an authored underscore or
-/// a later unrelated advancing glyph. The nonadvancing mark cannot
-/// retire the target merely because this separate pair later advances.
-fn has_own_underline_after_mark(
+/// Recognize an uninterrupted run of raw underline triples emitted by
+/// `term.c::encode1()`. A decorated zero-width glyph does not advance; only
+/// the final separately underlined base does. Neither authored underscores
+/// nor a later settled paint span can supply that base's decoration proof.
+fn has_own_underline_after_marks(
     slots: &[FillSlot],
     target: usize,
     backline: usize,
     mark: usize,
 ) -> bool {
-    target + 1 == backline
+    if !(target + 1 == backline
         && backline + 1 == mark
         && slots[target].owner.is_some()
         && slots[target].underline == Underline::None
         && matches!(slots[target].cell, FieldCell::Graph { width: 1, .. })
         && slots[mark].owner.is_some()
-        && matches!(slots[mark].cell, FieldCell::Graph { width: 0, .. })
-        && slots.get(mark + 1..mark + 4).is_some_and(|pair| {
-            pair[0].underline == Underline::Stroke
-                && pair[0].owner.is_none()
-                && pair[1].cell == FieldCell::Backline
-                && pair[2].owner.is_some()
-                && matches!(pair[2].cell, FieldCell::Graph { width: 1, .. })
-        })
+        && matches!(slots[mark].cell, FieldCell::Graph { width: 0, .. }))
+    {
+        return false;
+    }
+
+    let mut tail = &slots[mark + 1..];
+    while let [stroke, erase, glyph, rest @ ..] = tail {
+        if stroke.underline != Underline::Stroke
+            || stroke.owner.is_some()
+            || stroke.count != 1
+            || erase.cell != FieldCell::Backline
+            || erase.count != 1
+            || glyph.owner.is_none()
+            || glyph.count != 1
+            || glyph.underline != Underline::None
+        {
+            break;
+        }
+        match glyph.cell {
+            FieldCell::Graph { width: 0, .. } => tail = rest,
+            FieldCell::Graph { width: 1, .. } => return true,
+            _ => break,
+        }
+    }
+    false
 }
 
 fn slot_write(slot: &FillSlot, reading: &[ReadingCell<'_>]) -> FieldWrite {

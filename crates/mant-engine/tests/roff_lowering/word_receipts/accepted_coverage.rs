@@ -1757,3 +1757,28 @@ fn authored_combining_ink_survives_terminal_overlays_without_copying_device_byte
         }
     }
 }
+
+#[test]
+fn leading_underlined_mark_runs_keep_the_rewound_authored_glyph() {
+    // The fixed CVS UTF-8 oracle emits X/BS, then one, two, or three
+    // mark/underline/BS sequences, and finally A (term.c::encode1).
+    // Only the painted glyphs belong in the reading, in this order.
+    for (escapes, marks) in [
+        (r"\[u0301]", "\u{301}"),
+        (r"\[u0301]\[u0302]", "\u{301}\u{302}"),
+        (r"\[u0301]\[u0302]\[u0303]", "\u{301}\u{302}\u{303}"),
+    ] {
+        let source = format!("{REPLAY_HEADER}.Em \"{escapes}A\"\n.No \"\\h'|0n'X\"\n");
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let restored = json_string_roundtrip(&original);
+        let expected = format!("X{marks}A");
+        for content in [&original, &restored] {
+            let rendered = mant_render::render_query_man(content);
+            assert_eq!(
+                description_rows(&rendered, &source),
+                [expected.as_str()],
+                "{source}"
+            );
+        }
+    }
+}
