@@ -4,8 +4,8 @@ use super::{
     EntryCursor, FieldCell, GeometrySeed, GlyphInput, LocalOverwrite, MarkerReplay,
     PresentationKind, PriorPendingSlot, ReplayDomain, ReplayPass, RoffFont, RoffInlineEvent,
     SeedPlan, TextExecutionContext, absolute_motion, can_place_pending, fits_bounded_filled_prefix,
-    fresh_no_fill_motion, is_filled_line_domain, is_fresh_word_entry, local_overwrite,
-    motion_columns,
+    fresh_no_fill_advance, fresh_no_fill_motion, is_filled_line_domain, is_fresh_word_entry,
+    local_overwrite, motion_columns,
 };
 use crate::mandoc::inline::flow::native_slots::DeferredTail;
 
@@ -55,7 +55,8 @@ pub(super) fn can_place_relative_advance(
     // Annotation owners can still receive delayed recovery from an older
     // word. Until their source boundary is settled, a fresh native cursor
     // alone does not prove that its positioning belongs to reading text.
-    fresh_no_fill_motion(events, context) && !context.zero_advance.has_annotation_output_owner()
+    (fresh_no_fill_motion(events, context) || fresh_no_fill_advance(events, context))
+        && !context.zero_advance.has_annotation_output_owner()
         || can_publish_inner_advances(events, context)
         || appends_held_nbsp_before_authored_blank(events, context)
         || places_settled_nbsp_before_a_source_blank(events, context)
