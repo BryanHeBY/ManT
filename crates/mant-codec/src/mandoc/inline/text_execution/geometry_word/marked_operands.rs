@@ -76,14 +76,14 @@ fn bounded_append_with_leading_columns(events: &[RoffInlineEvent], initial: usiz
             | RoffInlineEvent::Link(_) => 0,
             RoffInlineEvent::ZeroWidthGlyph if has_link => 1,
             RoffInlineEvent::Glyph(text, _) if text == "\u{a0}" => 5,
-            RoffInlineEvent::Glyph(text, GlyphInput::Codepoint)
+            RoffInlineEvent::Glyph(text, GlyphInput::Codepoint | GlyphInput::NativeSpecial)
                 if text
                     .chars()
                     .all(|ch| !ch.is_whitespace() && !ch.is_control()) =>
             {
-                // preconv.c encodes literal UTF-8 as Unicode escapes.
-                // term.c::encode1 counts each scalar and its decoration
-                // in raw slots, independent of its displayed width.
+                // Named specials and Unicode escapes both reach encode1
+                // in term_word(). Count each resolved scalar and its
+                // decoration in raw slots, independent of visible width.
                 ink_after_marker |= marker && !text.is_empty();
                 text.chars().count().saturating_mul(5)
             }
@@ -557,5 +557,36 @@ fn control_slots(event: &RoffInlineEvent) -> Option<usize> {
             }
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_special_ink_counts_like_unicode_in_a_marked_operand() {
+        for (glyph, source) in [
+            ("—", GlyphInput::NativeSpecial),
+            ("—", GlyphInput::Codepoint),
+            ("中", GlyphInput::NativeSpecial),
+        ] {
+            assert!(bounded_append(&[
+                RoffInlineEvent::Text("A ".into()),
+                RoffInlineEvent::LineBreak,
+                RoffInlineEvent::Glyph(glyph.into(), source),
+            ]));
+        }
+        for glyph in ["", " ", "\t"] {
+            assert!(!bounded_append(&[
+                RoffInlineEvent::Text("A ".into()),
+                RoffInlineEvent::LineBreak,
+                RoffInlineEvent::Glyph(glyph.into(), GlyphInput::NativeSpecial),
+            ]));
+        }
+        assert!(!bounded_append(&[
+            RoffInlineEvent::LineBreak,
+            RoffInlineEvent::Glyph("—".into(), GlyphInput::NativeSpecial),
+        ]));
     }
 }
