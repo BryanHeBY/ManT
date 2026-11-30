@@ -186,6 +186,32 @@ impl InlineBuilder {
             ) || execution.zero_advance.has_buffered_glyph())
     }
 
+    /// The separator immediately before the unprinted motion word belongs
+    /// to its provisional literal row, not the completed rows before it.
+    pub(in crate::mandoc) fn live_motion_only_section_delimiter(
+        execution: &super::super::InlineExecutionState,
+        nodes: &[Inline],
+    ) -> Option<usize> {
+        let input = &execution.plain_input;
+        let cells = input.buffer.cells().get(input.buffer.resume_offset()..)?;
+        let delimiter = input.output_start.checked_sub(1)?;
+        (matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. }))
+            && matches!(nodes.get(input.output_start..), Some([Inline::Anchor { id, .. }])
+                if id.as_str().starts_with("\0mant:field-word:"))
+            && execution.definition.is_none()
+            && !execution.zero_advance.has_buffered_glyph()
+            && cells
+                .iter()
+                .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..)))
+            && cells.iter().all(|cell| {
+                matches!(
+                    cell,
+                    FieldCell::FixedDrawingAdvance(_) | FieldCell::TabReference
+                )
+            }))
+        .then_some(delimiter)
+    }
+
     pub(in crate::mandoc) fn mark_section_handoff(
         &mut self,
         previous_output: bool,

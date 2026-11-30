@@ -11,6 +11,7 @@ pub(super) struct LiteralFlow {
     ordinary_continuation: bool,
     row_occupied: bool,
     trailing_vertical_row: TrailingRow,
+    section_motion_delimiter: Option<usize>,
     formatter_column: FormatterColumn,
     adopted_layout: Option<mant_ir::LayoutHint>,
 }
@@ -35,6 +36,10 @@ impl LiteralFlow {
     pub(super) fn finish_section_handoff(&mut self) {
         self.row_occupied = false;
         self.formatter_column = FormatterColumn::Origin;
+    }
+
+    pub(super) fn lend_motion_only_section_delimiter(&mut self, delimiter: usize) {
+        self.section_motion_delimiter = Some(delimiter);
     }
 
     pub(super) fn note_source(&mut self, source: Option<SourceSpan>) {
@@ -228,6 +233,7 @@ impl LiteralFlow {
             ordinary_continuation: false,
             row_occupied: false,
             trailing_vertical_row: TrailingRow::Ordinary,
+            section_motion_delimiter: None,
             formatter_column: FormatterColumn::Origin,
             adopted_layout: None,
         }
@@ -387,6 +393,18 @@ impl LiteralFlow {
         capture: Option<&RefCell<HeadOperandCapture>>,
     ) -> (Vec<Block>, bool) {
         let mut previous = std::mem::replace(self, Self::new());
+        // HEAD keeps the live formatter advance. Only the literal owner's
+        // projected separator immediately before that live word disappears.
+        let lends_motion_row = previous.section_motion_delimiter.is_some_and(|index| {
+            if matches!(previous.nodes.get(index..), Some([Inline::LineBreak { .. }, Inline::Anchor { id, .. }])
+                if id.as_str().starts_with("\0mant:field-word:"))
+            {
+                previous.nodes.remove(index);
+                true
+            } else {
+                false
+            }
+        });
         let origins = crate::mandoc::inline::trailing_completed_row_origins(&previous.nodes);
         // The typed receipts retain their original order across this owner.
         // Empty TEXT content must not enter the bounded spacing-request plan.
@@ -404,7 +422,8 @@ impl LiteralFlow {
         // public literal LineBreak remains content for every consumer.
         // Empty TEXT is an occupied-row witness and prevents consuming a
         // distinct completed literal row (term.c:475-497).
-        if !previous.row_occupied
+        if !lends_motion_row
+            && !previous.row_occupied
             && crate::mandoc::inline::consume_one_row_ending(&mut previous.nodes)
             && origins.is_empty()
             && previous.trailing_vertical_row == TrailingRow::AssertedVertical
