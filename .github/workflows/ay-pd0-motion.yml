@@ -1,0 +1,23 @@
+name: ManT AY PD0 motion validation
+on:
+  push:
+    branches: [ci/mant-ay-pd0-motion]
+permissions:
+  contents: read
+jobs:
+  native-linux-trace:
+    if: github.repository == 'BryanHeBY/ManT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: bash scripts/ci/install-ci-native-dependencies.sh
+      - run: bash crates/libmandoc-rs/scripts/sync-vendor --verify --offline-cvs
+      - run: rustup toolchain install stable --profile minimal
+      - name: Verify production delta and run native section entries
+        run: |
+          test "$(git rev-parse HEAD^)" = 016ed535ddcdce9c805ca69189942afac525821a
+          cargo +stable test --locked -j2 -p mant-engine --test section_entry
