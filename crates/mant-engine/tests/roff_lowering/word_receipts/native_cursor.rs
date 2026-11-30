@@ -51,7 +51,14 @@ fn control_only_rewinds_leave_the_existing_extent_editable() {
             &[("BY", 1), ("C", 0)],
         ),
         (
+            // Fixed CVS carries the three-column origin excess to Y after
+            // the two paragraph marks, without changing the surviving ink.
             r#".Em "\h'-3n'B\pC\p" No "Y""#,
+            &["BC", "   Y"],
+            &[("BC", 1), ("Y", 1), ("BCY", 0)],
+        ),
+        (
+            r#".Em "B\pC\p" No "Y""#,
             &["BC", "Y"],
             &[("BC", 1), ("Y", 1), ("BCY", 0)],
         ),
