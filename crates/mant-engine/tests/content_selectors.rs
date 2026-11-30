@@ -297,7 +297,7 @@ fn rooted_references_use_original_owner_coordinates_independent_of_entry_visibil
 }
 
 #[test]
-fn rooted_outline_keeps_original_subtree_paths_and_filters_only_entry_rows() {
+fn rooted_outline_preserves_paths_and_prunes_only_kind_filtered_descendants() {
     let query = load_markdown_text(
         "# Tool\n\nOverview.\n\n## Unrelated\n\nOther.\n\n## Commands\n\n<!-- mant:entries role=command case=sensitive -->\n- `run`: Main.\n\n  <!-- mant:entries role=option case=sensitive -->\n  - `--help`: Help.\n\n### Empty subsection\n\nNothing to index.\n",
         None,
@@ -339,12 +339,23 @@ fn rooted_outline_keeps_original_subtree_paths_and_filters_only_entry_rows() {
             .iter()
             .map(mant_protocol::OutlineNode::path)
             .collect::<Vec<_>>(),
-        ["2/e1", "2.1"]
+        ["2/e1"]
     );
     assert_eq!(children[0].children()[0].path(), "2/e1/e1");
-    let selected =
-        build_outline_projection(&query, projection, Some(ContentSelector::path("2/e1"))).unwrap();
+    let selected = build_outline_projection(
+        &query,
+        projection.clone(),
+        Some(ContentSelector::path("2/e1")),
+    )
+    .unwrap();
     assert_eq!(selected.nodes.as_slice(), &children[..1]);
+    let selected_empty =
+        build_outline_projection(&query, projection, Some(ContentSelector::path("2.1"))).unwrap();
+    let [empty] = selected_empty.nodes.as_slice() else {
+        panic!("retain the explicitly selected empty section");
+    };
+    assert_eq!(empty.path(), "2.1");
+    assert_eq!(empty.children(), []);
 }
 
 #[test]
