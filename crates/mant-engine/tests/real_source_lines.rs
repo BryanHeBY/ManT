@@ -125,9 +125,19 @@ fn filled_tabs_preserve_real_description_and_argument_body_rows() {
             !text.contains('\n'),
             "line {line} inserted a hard row: {text:?}"
         );
+        // The parser retains the authored TAB above. Native layout projects
+        // its six-cell advance in all three rows of the pinned UTF-8 oracle.
         assert!(
-            text.contains('\t'),
-            "raw TAB content was discarded: {text:?}"
+            !text.contains('\t'),
+            "an unprojected TAB escaped layout: {text:?}"
+        );
+        let prefix = text
+            .strip_suffix(after)
+            .expect("same physical continuation");
+        assert_eq!(
+            prefix.len() - prefix.trim_end_matches(' ').len(),
+            6,
+            "line {line} did not preserve the TAB advance: {text:?}"
         );
         assert_eq!(
             text.split_ascii_whitespace().collect::<Vec<_>>().join(" "),
