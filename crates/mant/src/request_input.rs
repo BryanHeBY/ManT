@@ -37,11 +37,7 @@ pub(super) fn read_native_request(input: &mut dyn Read) -> Result<NativeRequest,
             if let Some(schema) = json_boundary::top_level_string(request.as_bytes(), "schema")
                 && !matches!(schema.as_str(), RequestSchema::ID | ScopeRequestSchema::ID)
             {
-                return Err(Failure::usage(format!(
-                    "unsupported request schema '{schema}'; expected '{}' or '{}'",
-                    RequestSchema::ID,
-                    ScopeRequestSchema::ID
-                )));
+                return Err(unsupported_request_schema(&schema));
             }
             return Err(Failure::usage(format!("invalid request JSON: {error}")));
         }
@@ -54,15 +50,19 @@ pub(super) fn read_native_request(input: &mut dyn Read) -> Result<NativeRequest,
         Some(ScopeRequestSchema::ID) => serde_json::from_value(value)
             .map(NativeRequest::Scope)
             .map_err(|error| Failure::usage(format!("invalid scope request JSON: {error}"))),
-        Some(schema) => Err(Failure::usage(format!(
-            "unsupported request schema '{schema}'; expected '{}' or '{}'",
-            RequestSchema::ID,
-            ScopeRequestSchema::ID
-        ))),
+        Some(schema) => Err(unsupported_request_schema(schema)),
         None => Err(Failure::usage(
             "request JSON requires a schema discriminator",
         )),
     }
+}
+
+fn unsupported_request_schema(schema: &str) -> Failure {
+    Failure::usage(format!(
+        "unsupported request schema '{schema}'; expected '{}' or '{}'",
+        RequestSchema::ID,
+        ScopeRequestSchema::ID
+    ))
 }
 
 pub(super) fn read_utf8_input(
