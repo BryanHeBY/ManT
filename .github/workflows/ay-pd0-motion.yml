@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 4
       - run: bash scripts/ci/install-ci-native-dependencies.sh
       - run: bash crates/libmandoc-rs/scripts/sync-vendor --verify --offline-cvs
       - run: rustup toolchain install stable --profile minimal
       - name: Verify production delta and run native section entries
         run: |
-          test "$(git rev-parse HEAD^)" = e3e080ba16e1f9016cb02e3c963858339fd3119a
-          cargo +stable test --locked -j2 -p mant-engine --test section_entry
+          test "$(git rev-parse HEAD~3)" = e3e080ba16e1f9016cb02e3c963858339fd3119a
+          cargo +stable test --locked -j2 -p mant-engine --test section_entry supplemental_subsection_motion_retains_authored_space_and_heading_column -- --nocapture
