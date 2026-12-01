@@ -147,9 +147,11 @@ pub const fn default_scope_document_limit() -> u32 {
 pub struct DocumentScope {
     /// Ordered initial documents. The first one is the initial TUI page.
     #[schemars(length(min = 1, max = 16))]
+    #[serde(deserialize_with = "crate::request_wire::objects")]
     pub documents: Vec<DocumentSelector>,
     /// Deterministic outbound-link traversal policy.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::request_wire::object")]
     pub traversal: DocumentTraversal,
 }
 
@@ -182,6 +184,7 @@ pub enum ScopeQueryView {
         entry: String,
         /// Global result pagination and copied-content budget.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::object")]
         options: crate::ExplanationOptions,
     },
     /// Search visible or generated-Markdown text over the complete scope.
@@ -191,12 +194,15 @@ pub enum ScopeQueryView {
         pattern: String,
         /// Pattern language.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         syntax: SearchSyntax,
         /// Case-matching policy.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         case: SearchCase,
         /// Semantic representation searched.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         scope: SearchScope,
         /// Require Unicode-aware word boundaries.
         #[serde(default)]
@@ -216,7 +222,7 @@ pub enum ScopeQueryView {
 }
 
 /// Native request for a bounded multi-document query.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(extend("$id" = "urn:mant:scope-request:v0.14"))]
 pub struct ScopeQueryRequest {
@@ -227,6 +233,8 @@ pub struct ScopeQueryRequest {
     /// Projection applied independently to resolved documents.
     pub view: ScopeQueryView,
 }
+
+crate::request_wire::request_object!(ScopeQueryRequest, ScopeRequestSchema, scope: DocumentScope, ScopeQueryView);
 
 /// Exact schema marker for a resolved scope query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

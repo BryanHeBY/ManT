@@ -13,6 +13,7 @@ mod navigation;
 mod outline;
 mod query;
 mod references;
+mod request_wire;
 mod schema;
 mod scope;
 mod search;

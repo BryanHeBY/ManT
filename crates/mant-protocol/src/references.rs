@@ -27,9 +27,11 @@ pub enum ReferenceProjectionMode {
 pub struct ReferenceProjection {
     /// Projection mode.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::request_wire::string")]
     pub mode: ReferenceProjectionMode,
     /// Original typed target kinds, defaulting to document/manual.
     #[serde(default = "default_target_types")]
+    #[serde(deserialize_with = "crate::request_wire::strings")]
     pub target_types: Vec<ReferenceTargetType>,
     /// Zero-based selected occurrence offset, not distinct-target offset.
     #[serde(default)]

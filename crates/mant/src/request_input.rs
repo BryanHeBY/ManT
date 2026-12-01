@@ -91,3 +91,28 @@ pub(super) fn read_input_bytes(
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{NativeRequest, read_native_request};
+
+    #[test]
+    fn native_json_dispatch_applies_the_protocol_wire_shapes() {
+        for request in [
+            r#"{"schema":"mant.request/v0.14","input":{"kind":"file","path":"local.md","format":{"markdown":null}},"view":{"kind":"full"}}"#,
+            r#"{"schema":"mant.scope-request/v0.14","scope":{"documents":[["local",null,null]]},"view":{"kind":"search","pattern":"word"}}"#,
+        ] {
+            assert!(read_native_request(&mut request.as_bytes()).is_err());
+        }
+        let query = r#"{"schema":"mant.request/v0.14","input":{"kind":"file","path":"local.md","format":"markdown"},"view":{"kind":"outline","root":null}}"#;
+        assert!(matches!(
+            read_native_request(&mut query.as_bytes()),
+            Ok(NativeRequest::Query(_))
+        ));
+        let scope = r#"{"schema":"mant.scope-request/v0.14","scope":{"documents":[{"selector":"local"}]},"view":{"kind":"search","pattern":"word"}}"#;
+        assert!(matches!(
+            read_native_request(&mut scope.as_bytes()),
+            Ok(NativeRequest::Scope(_))
+        ));
+    }
+}

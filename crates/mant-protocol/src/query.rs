@@ -70,6 +70,7 @@ pub enum QueryInput {
         /// Physical path supplied by the caller.
         path: String,
         /// Parser-selection policy for the file.
+        #[serde(deserialize_with = "crate::request_wire::string")]
         format: InputFormat,
     },
 }
@@ -102,18 +103,22 @@ pub enum QueryView {
     Outline {
         /// Semantic entry material included beneath structural nodes.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::object")]
         entries: EntryProjection,
         /// Optional section or entry used as the outline root.
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, deserialize_with = "crate::request_wire::optional_object")]
         root: Option<ContentSelector>,
         /// Independent bounded inventory of real inline link occurrences.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::object")]
         references: crate::ReferenceProjection,
     },
     /// Return content selected by one or more explicit local node paths or IDs.
     Excerpt {
         /// Ordered selectors resolved by the engine.
         #[schemars(length(min = 1, max = MAX_NODE_SELECTORS))]
+        #[serde(deserialize_with = "crate::request_wire::objects")]
         selectors: Vec<ContentSelector>,
     },
     /// Collect independent semantic and bounded literal evidence.
@@ -123,6 +128,7 @@ pub enum QueryView {
         entry: String,
         /// Semantic result and original-content budgets.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::object")]
         options: crate::ExplanationOptions,
     },
     /// Search visible document content with bounded pagination.
@@ -132,12 +138,15 @@ pub enum QueryView {
         pattern: String,
         /// Pattern language.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         syntax: SearchSyntax,
         /// Case-matching policy.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         case: SearchCase,
         /// Semantic content included in the search.
         #[serde(default)]
+        #[serde(deserialize_with = "crate::request_wire::string")]
         scope: SearchScope,
         /// Require matches to be bounded by word boundaries.
         #[serde(default)]
@@ -157,7 +166,7 @@ pub enum QueryView {
 }
 
 /// Native use-case input. The engine validates semantic constraints before I/O.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(extend("$id" = "urn:mant:request:v0.14"))]
 pub struct QueryRequest {
@@ -168,6 +177,8 @@ pub struct QueryRequest {
     /// Projection applied after the document is loaded.
     pub view: QueryView,
 }
+
+crate::request_wire::request_object!(QueryRequest, RequestSchema, input: QueryInput, QueryView);
 
 /// Versioned full-query result emitted at CLI and request JSON boundaries.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

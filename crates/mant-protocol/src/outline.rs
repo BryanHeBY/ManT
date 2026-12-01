@@ -59,7 +59,10 @@ enum ClosedEntryProjection {
     None {},
     Summary {},
     All {},
-    Kinds { kinds: Vec<EntryKind> },
+    Kinds {
+        #[serde(deserialize_with = "crate::request_wire::strings")]
+        kinds: Vec<EntryKind>,
+    },
 }
 
 impl<'de> Deserialize<'de> for EntryProjection {
