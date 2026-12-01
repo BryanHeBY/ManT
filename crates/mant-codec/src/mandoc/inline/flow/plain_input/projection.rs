@@ -410,11 +410,31 @@ fn retain_unit_owner_ranges(
     tabs: &mut PlainTabs,
 ) {
     let accepted_owners = tabs.retain(buffer, anchors, passes, preserve_literal_whitespace);
+    // A word-time pass can emit its delimiter immediately before this
+    // interval without ending the word's native ownership. Seed the suffix
+    // from that exact marker, but keep the committed prefix immutable.
+    let carry = match &nodes[..output_start] {
+        [
+            ..,
+            anchor @ Inline::Anchor { id, .. },
+            Inline::LineBreak { .. },
+        ] if id.as_str().starts_with(super::super::INTERNAL_FIELD_WORD)
+            && accepted_owners.contains_key(id.as_str()) =>
+        {
+            Some(anchor.clone())
+        }
+        _ => None,
+    };
     let mut pending_output = nodes.split_off(output_start);
+    let carried = carry.is_some();
+    pending_output.splice(..0, carry);
     let owned = crate::mandoc::inline::flow::output::split::retain_native_field_owners(
         &mut pending_output,
         &accepted_owners,
     );
+    if carried {
+        pending_output.remove(0);
+    }
     if !owned {
         retain_unprinted_field_targets(&mut pending_output);
     }

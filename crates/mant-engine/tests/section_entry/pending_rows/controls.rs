@@ -310,3 +310,59 @@ fn supplemental_subsection_motion_retains_authored_space_and_heading_column() {
         .collect();
     assert_eq!(observed, expected);
 }
+
+#[test]
+fn accepted_heading_word_keeps_its_owner_across_the_literal_seam() {
+    for (head, rows, title) in [
+        ("\\&\\p NEXT", &["LEFT", "", "NEXT", BODY][..], "NEXT"),
+        ("\\p NEXT", &["LEFT", "", "", BODY][..], ""),
+    ] {
+        let source = format!("{HEADER}.nf\nLEFT\n\\h'|1n'\n.SS {head}\n{BODY}\n{FOOTER}");
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        assert_eq!(
+            interval(&mant_render::render_query_man(&content)),
+            rows,
+            "{source}"
+        );
+        let next = &content.document.as_ref().unwrap().sections[1].children[0];
+        assert_eq!(next.heading.plain_text().trim(), title, "{source}");
+        assert_eq!(next.id.as_str(), "p-next", "{source}");
+        let verify_owner = |loaded: &mant_loader::ResolvedContent, expected_id: &str| {
+            let outline = mant_query::build_outline(loaded).unwrap();
+            let heading = outline
+                .nodes
+                .iter()
+                .flat_map(|node| node.children())
+                .find(|node| node.path() == "2.1")
+                .unwrap();
+            assert_eq!(heading.id(), expected_id, "{source}");
+            assert_eq!(heading.title().trim(), title, "{source}");
+            let excerpt =
+                mant_query::select_excerpt(loaded, &[ContentSelector::path("2.1")]).unwrap();
+            let [ExcerptSelection::DocumentSection { section, .. }] = &excerpt.selections[..]
+            else {
+                panic!("section owner at 2.1: {source}");
+            };
+            assert_eq!(section.id.as_str(), expected_id, "{source}");
+            assert_eq!(body_text(section), [BODY], "{source}");
+        };
+        verify_owner(&content, "p-next");
+        if !title.is_empty() {
+            let mut loaded = content;
+            for _ in 0..2 {
+                let markdown = mant_codec::encode::render_addressable_markdown_with_options(
+                    &loaded,
+                    mant_codec::encode::MarkdownOptions {
+                        preserve_anchors: false,
+                        ..Default::default()
+                    },
+                )
+                .into_text();
+                loaded = mant_loader::load_markdown_text(&markdown, None).unwrap();
+                // Markdown's native ID comes from its visible heading, whereas
+                // the roff document retains the original authored native ID.
+                verify_owner(&loaded, "next");
+            }
+        }
+    }
+}
