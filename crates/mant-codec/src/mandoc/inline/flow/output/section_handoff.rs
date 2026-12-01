@@ -26,6 +26,7 @@ enum SharedRow {
     UnprintedTail,
     HeadingPrefix,
     PreviousPadding,
+    PreviousMotion,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,15 +84,19 @@ impl SectionHandoff {
         let continues_detached = std::mem::take(&mut self.preceding_row_already_printed);
         let continues_previous = continues_detached
             || pass.start < old_end && buffer.printed_content_end(pass.start, old_end) > pass.start;
+        let previous_is_motion = self.previous_literal
+            && pass.start < old_end
+            && motion_padding_only(&buffer.cells()[pass.start..old_end]);
         let shared_padding = if self.heading == HeadingKind::ManSubsection
-            && continues_previous
+            && (continues_previous || previous_is_motion)
             && pass.end > self.previous_cell_end
         {
             // man_term.c::pre_SS can leave the previous field live at
             // PD=0. If only its fixed padding shares a later heading's
             // accepted pass, the heading supplies the reading row.
             has_accepted_ink(buffer, self.previous_cell_end..pass.end, covered)
-                && (continues_detached
+                && (previous_is_motion
+                    || continues_detached
                     || pass.start < old_end && {
                         let previous = &buffer.cells()[pass.start..old_end];
                         !has_accepted_ink(buffer, pass.start..old_end, covered)
@@ -101,7 +106,11 @@ impl SectionHandoff {
             false
         };
         if shared_padding {
-            self.shared_row = Some(SharedRow::PreviousPadding);
+            self.shared_row = Some(if previous_is_motion {
+                SharedRow::PreviousMotion
+            } else {
+                SharedRow::PreviousPadding
+            });
         } else if !closes_previous
             && continues_previous
             && pass.end > self.previous_cell_end
@@ -118,7 +127,11 @@ impl SectionHandoff {
         } else if !ends_line
             && !matches!(
                 self.shared_row,
-                Some(SharedRow::HeadingPrefix | SharedRow::PreviousPadding)
+                Some(
+                    SharedRow::HeadingPrefix
+                        | SharedRow::PreviousPadding
+                        | SharedRow::PreviousMotion
+                )
             )
         {
             self.shared_row = if pass.start >= old_end {
@@ -186,30 +199,24 @@ impl InlineBuilder {
             ) || execution.zero_advance.has_buffered_glyph())
     }
 
-    /// The separator immediately before the unprinted motion word belongs
-    /// to its provisional literal row, not the completed rows before it.
-    pub(in crate::mandoc) fn live_motion_only_section_delimiter(
+    /// A provisional literal row consisting of real motion and inert
+    /// controls can lend its buffer to SS. HEAD's accepted passes, not
+    /// the old output's shape, decide which row ends at the boundary.
+    pub(in crate::mandoc) fn has_live_motion_only_section_row(
         execution: &super::super::InlineExecutionState,
         nodes: &[Inline],
-    ) -> Option<usize> {
+    ) -> bool {
         let input = &execution.plain_input;
-        let cells = input.buffer.cells().get(input.buffer.resume_offset()..)?;
-        let delimiter = input.output_start.checked_sub(1)?;
-        (matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. }))
-            && matches!(nodes.get(input.output_start..), Some([Inline::Anchor { id, .. }])
-                if id.as_str().starts_with("\0mant:field-word:"))
+        let Some(cells) = input.buffer.cells().get(input.buffer.resume_offset()..) else {
+            return false;
+        };
+        input
+            .output_start
+            .checked_sub(1)
+            .is_some_and(|delimiter| matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. })))
             && execution.definition.is_none()
             && !execution.zero_advance.has_buffered_glyph()
-            && cells
-                .iter()
-                .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..)))
-            && cells.iter().all(|cell| {
-                matches!(
-                    cell,
-                    FieldCell::FixedDrawingAdvance(_) | FieldCell::TabReference
-                )
-            }))
-        .then_some(delimiter)
+            && motion_padding_only(cells)
     }
 
     pub(in crate::mandoc) fn mark_section_handoff(
@@ -310,7 +317,10 @@ impl InlineBuilder {
             projection::split_output_scope_prefix(std::mem::take(&mut self.nodes), BOUNDARY);
         assert!(found, "section owner boundary survives native acceptance");
         let mut rows = handoff.previous_empty_passes;
-        if handoff.shared_row == Some(SharedRow::PreviousPadding) {
+        if matches!(
+            handoff.shared_row,
+            Some(SharedRow::PreviousPadding | SharedRow::PreviousMotion)
+        ) {
             // A detached row was already projected before the new buffer's
             // output_start. The caller lends exactly that row's payload.
             let start = if handoff.previous_cell_end == 0 {
@@ -318,7 +328,12 @@ impl InlineBuilder {
             } else {
                 handoff.projection_start
             };
-            move_previous_padding(&mut previous, &mut head, start);
+            move_previous_padding(
+                &mut previous,
+                &mut head,
+                start,
+                handoff.shared_row == Some(SharedRow::PreviousMotion),
+            );
         }
         if handoff.shared_row == Some(SharedRow::HeadingPrefix)
             || handoff.shared_row == Some(SharedRow::PrintedTail) && heading_has_only_padding(&head)
@@ -486,12 +501,32 @@ fn has_accepted_ink(buffer: &FieldBuffer, cells: Range<usize>, covered: &[usize]
     })
 }
 
+fn motion_padding_only(cells: &[FieldCell]) -> bool {
+    cells
+        .iter()
+        .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..)))
+        && cells.iter().all(|cell| {
+            matches!(
+                cell,
+                FieldCell::FixedDrawingAdvance(_)
+                    | FieldCell::TabReference
+                    | FieldCell::BreakableBlank
+                    | FieldCell::ZeroWidthGraph
+            )
+        })
+}
+
 fn fixed_padding(cell: &FieldCell) -> bool {
     matches!(cell, FieldCell::Graph { text, .. } if text.is_whitespace())
         || matches!(cell, FieldCell::NonBreakingBlank)
 }
 
-fn move_previous_padding(previous: &mut Vec<Inline>, heading: &mut Vec<Inline>, start: usize) {
+fn move_previous_padding(
+    previous: &mut Vec<Inline>,
+    heading: &mut Vec<Inline>,
+    start: usize,
+    shared_motion: bool,
+) {
     let start = start.min(previous.len());
     // A previous authored hard row, even an empty one, is not part of
     // this live tail. Never transfer its boundary or anything before it.
@@ -500,7 +535,18 @@ fn move_previous_padding(previous: &mut Vec<Inline>, heading: &mut Vec<Inline>, 
         .rposition(|node| matches!(node, Inline::LineBreak {}))
         .map_or(start, |index| start + index + 1);
     let tail = &previous[row..];
-    if heading_has_only_padding(tail) && projection::has_rendered_formatter_glyph(tail) {
+    // Inter-operand SP on a shared native motion row can be consumed only
+    // after the heading accepted the same pass. Leave unrelated structural
+    // metadata and all completed rows in the previous owner.
+    let simple_motion_tail = shared_motion
+        && tail.iter().all(|node| match node {
+            Inline::Anchor { id, .. } => id.as_str().starts_with(super::INTERNAL_FIELD_WORD),
+            Inline::Text { value } => value.chars().all(|character| character == ' '),
+            _ => false,
+        });
+    if (heading_has_only_padding(tail) && projection::has_rendered_formatter_glyph(tail))
+        || simple_motion_tail
+    {
         heading.splice(0..0, previous.drain(row..));
     }
 }

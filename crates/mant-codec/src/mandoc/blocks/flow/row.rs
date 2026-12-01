@@ -75,20 +75,16 @@ impl BlockState {
             RowOwner::Paragraph => self.paragraph.output_nodes_mut(),
             RowOwner::Literal => self.literal.output_nodes_mut(),
         };
-        if InlineBuilder::has_live_section_input(&self.formatter.execution, nodes) {
+        let pending_motion = subsection
+            && owner == RowOwner::Literal
+            && InlineBuilder::has_live_motion_only_section_row(&self.formatter.execution, nodes);
+        if pending_motion || InlineBuilder::has_live_section_input(&self.formatter.execution, nodes)
+        {
             let result = run(&mut self.formatter, nodes, owner == RowOwner::Literal);
             if owner == RowOwner::Literal {
                 self.literal.finish_section_handoff();
             }
             return Some(result);
-        }
-        if subsection
-            && owner == RowOwner::Literal
-            && let Some(delimiter) =
-                InlineBuilder::live_motion_only_section_delimiter(&self.formatter.execution, nodes)
-        {
-            self.literal.lend_motion_only_section_delimiter(delimiter);
-            return None;
         }
         if !subsection || !nodes.is_empty() || !self.formatter.execution.has_detached_printed_row()
         {

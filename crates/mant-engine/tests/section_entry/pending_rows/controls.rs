@@ -366,3 +366,27 @@ fn accepted_heading_word_keeps_its_owner_across_the_literal_seam() {
         }
     }
 }
+
+#[test]
+fn physical_subsection_break_is_decided_after_native_head_passes() {
+    for (motion, head, expected) in [
+        (
+            "\\h'|1n'",
+            "\\h'|2n'\\p NEXT",
+            &["LEFT", "", "NEXT", BODY][..],
+        ),
+        ("\\h'|1n'", "\\h'|2n' NEXT", &["LEFT", "NEXT", BODY][..]),
+        ("\\h'|1n' \\h'1n'", "NEXT", &["LEFT", "NEXT", BODY][..]),
+        ("\\h'|1n'\\&", "NEXT", &["LEFT", "NEXT", BODY][..]),
+    ] {
+        let source = format!("{HEADER}.nf\nLEFT\n{motion}\n.SS {head}\n{BODY}\n{FOOTER}");
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        for width in [20, 78, 200] {
+            assert_eq!(
+                interval(&mant_render::render_query_man_at_width(&content, width)),
+                expected,
+                "width={width}: {source}"
+            );
+        }
+    }
+}
