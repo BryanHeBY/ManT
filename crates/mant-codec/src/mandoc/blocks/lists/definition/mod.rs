@@ -144,12 +144,12 @@ use layout::{
 fn apply_executed_head_geometry(
     geometry: &mut crate::mandoc::layout::DefinitionGeometry,
     finished: &crate::mandoc::formatter::FinishedInlineLine,
-    man_node: bool,
+    keep_native_head_close: bool,
 ) {
-    if finished.definition_field_exited && !man_node {
-        // man tag width fitting remains responsive IR geometry. The actual
-        // HEAD post's device close controls formatter registers below, but
-        // a width-only overrun does not author a hard layout boundary.
+    if finished.definition_field_exited && keep_native_head_close {
+        // Ordinary man tag width fitting remains responsive. But a .po
+        // in a HEAD changes its left edge while pre_TP's right edge stays
+        // fixed. That executed overrun is not recoverable from label width.
         geometry.placement = crate::mandoc::layout::TermPlacement::Stacked;
     }
     if finished.definition_body_gap_consumed {
@@ -173,6 +173,7 @@ pub(super) fn definition_item(
     let body = first_part_children(node, NodeKind::Body);
     let man_node = context.macro_set == libmandoc_rs::MacroSet::Man;
     let session = enter_definition_item(node, formatter, man_node, indent_columns);
+    let page_offset_before_head = formatter.page_offset_origin_changes();
     let (finished, run_in_execution) = lower_definition_head(
         head_nodes,
         context,
@@ -189,7 +190,11 @@ pub(super) fn definition_item(
     if man_node {
         handoff_man_definition_head(formatter);
     }
-    apply_executed_head_geometry(&mut geometry, &finished, man_node);
+    apply_executed_head_geometry(
+        &mut geometry,
+        &finished,
+        !man_node || formatter.page_offset_origin_changes() != page_offset_before_head,
+    );
     let (mut terms, closed_head_row) = normalize_executed_definition_head(
         finished.output,
         &finished.definition_term_breaks,

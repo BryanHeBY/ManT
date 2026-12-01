@@ -1319,7 +1319,8 @@ Requests with direct lowering behavior are:
 | `ne` | Page-layout reservation omitted |
 | `nr` | Register request omitted after upstream evaluation |
 | `ta` | Updates shared tab stops used by native field acceptance and line joins; exact device columns remain a view concern |
-| `ll`, `po` | Device line length and page origin omitted; reader width/origin policy remains in charge |
+| `ll` | Device line length omitted; the reader controls its width |
+| `po` | Updates the native page offset without ending a row; accepted row geometry preserves the offset relative to the reader's base origin |
 | `mc` | Margin-character decoration omitted; its no-break formatter flush is retained |
 | `ce` | Counted rows with viewport-relative center alignment |
 | `rj` | Counted rows with viewport-relative right alignment |
@@ -1338,6 +1339,17 @@ node offset restoration therefore follow execution order rather than a
 and projects accepted row origins into `inlineLayout`, including the
 first-visual-only correction needed when responsive soft wrapping differs from
 the native page. Consumers do not execute the source request again.
+
+`po` accepts a native horizontal length or an explicitly signed change to the
+last requested offset. A missing or invalid operand exchanges the two request
+registers. The native character device subtracts the last applied offset from
+the live origin before clamping the new one between the page floor and 60
+cells. A macro may replace the live origin without clearing those registers.
+The formatting request emits no text: the producer projects the resulting
+position on accepted rows, and the reader still supplies the viewport.
+Width-dependent alignment from `ce` or `rj` applies only when the renderer has
+a viewport width; redirected CLI output retains the row offset without guessing
+a width.
 
 The native field calculation keeps the common manual-page origin separate
 from the public relative column. On a fresh row that origin already covers

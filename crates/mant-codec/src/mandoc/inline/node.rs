@@ -306,6 +306,9 @@ fn execute_inline_macro_handler(
             let setting = plain_text(&lower_inline_nodes(&node.children, default_name));
             builder.set_spacing(setting.trim());
         }
+        Some(Roff(RoffMacro::Po)) => {
+            builder.page_offset(node.children.first().and_then(Node::decoder_text));
+        }
         Some(Roff(RoffMacro::Ti)) => {
             builder.temporary_indent(
                 node.children

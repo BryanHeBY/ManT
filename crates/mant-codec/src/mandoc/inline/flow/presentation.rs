@@ -19,7 +19,7 @@ mod field;
 mod operand;
 
 pub(in crate::mandoc) use field::FieldPlacement;
-use operand::temporary_length_units;
+use operand::horizontal_length_units;
 
 /// The source offset and independent temporary register have distinct
 /// lifetimes. mdoc restores offset at node return, whereas `ascii_endline()`
@@ -67,7 +67,7 @@ impl RowPresentation {
         } else {
             (0, argument)
         };
-        let Some(length) = temporary_length_units(operand) else {
+        let Some(length) = horizontal_length_units(operand) else {
             return;
         };
         self.requested = true;
@@ -272,7 +272,73 @@ impl RowPresentation {
     }
 }
 
+/// Document-wide page-offset request history. Restoring a native source
+/// scope restores its live offset, not these three roff registers.
+#[derive(Clone, Copy, Default)]
+pub(super) struct PageOffset {
+    requested: i32,
+    previous: i32,
+    applied: i32,
+    origin_changes: u64,
+}
+
+impl PageOffset {
+    fn execute(&mut self, argument: Option<&str>, live: i32) -> i32 {
+        // roff_term_pre_po(): undo the last applied amount even if a
+        // macro assigned the live offset since that request.
+        let unshifted = live.saturating_sub(self.applied);
+        let requested = argument
+            .and_then(|value| {
+                let units = operand::horizontal_length_units(value)?;
+                Some(if value.starts_with(['+', '-']) {
+                    self.requested.saturating_add(units)
+                } else {
+                    units
+                })
+            })
+            .unwrap_or(self.previous);
+        self.previous = self.requested;
+        self.requested = requested;
+        self.applied = if requested > 60 * 24 {
+            60 * 24
+        } else {
+            requested.max(unshifted.saturating_neg())
+        };
+        let offset = unshifted.saturating_add(self.applied);
+        if offset != live {
+            self.origin_changes = self.origin_changes.saturating_add(1);
+        }
+        offset
+    }
+}
+
+impl super::InlineBuilder {
+    pub(in crate::mandoc) fn page_offset(&mut self, argument: Option<&str>) {
+        self.execution.apply_page_offset(argument);
+    }
+}
+
 impl super::InlineExecutionState {
+    pub(in crate::mandoc) fn page_offset_origin_changes(&self) -> u64 {
+        self.page_offset.origin_changes
+    }
+
+    pub(in crate::mandoc) fn apply_page_offset(&mut self, argument: Option<&str>) {
+        let field_offset = self
+            .definition
+            .as_ref()
+            .map_or(0, |state| state.field_offset_units);
+        let base = self
+            .row_presentation
+            .parent
+            .saturating_add(i32::try_from(field_offset).unwrap_or(i32::MAX));
+        let live = base.saturating_add(self.row_presentation.offset_shift);
+        self.row_presentation.offset_shift = self
+            .page_offset
+            .execute(argument, live)
+            .saturating_sub(base);
+    }
+
     pub(in crate::mandoc) fn apply_native_origin_retreat(&mut self, units: usize) {
         if units == 0 {
             return;

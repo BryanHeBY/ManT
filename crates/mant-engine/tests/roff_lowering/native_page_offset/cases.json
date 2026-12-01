@@ -1,0 +1,147 @@
+[
+  {
+    "id": "base",
+    "source": ".TH P 1\n.SH TEST\nbase\n.br\n.po +4n\nshifted\n.br\n.po\nback\n",
+    "native_rows": [
+      "     base",
+      "         shifted",
+      "     back"
+    ]
+  },
+  {
+    "id": "operators",
+    "source": ".TH P 1\n.SH TEST\nbase\n.br\n.po +4n\nplus\n.br\n.po 2\nabsolute\n.br\n.po -4n\nminus\n.br\n.po invalid\ninvalid-swap\n.br\n.po\nnegative-swap\n.br\n.po\npositive-swap\n",
+    "native_rows": [
+      "     base",
+      "         plus",
+      "       absolute",
+      "   minus",
+      "       invalid-swap",
+      "   negative-swap",
+      "       positive-swap"
+    ]
+  },
+  {
+    "id": "negative-swap-above-gutter",
+    "source": ".TH P 1\n.SH TEST\n.in 10n\nbase\n.br\n.po -2n\nminus\n.br\n.po +4n\nplus\n.br\n.po\nnegative-swap\n.br\n.po invalid\npositive-swap\n",
+    "native_rows": [
+      "          base",
+      "        minus",
+      "            plus",
+      "        negative-swap",
+      "            positive-swap"
+    ]
+  },
+  {
+    "id": "clamps",
+    "source": ".TH P 1\n.SH TEST\nbase\n.br\n.po 66n\nupper\n.br\n.po -8n\nlowered\n.br\n.po -70n\nfloor\n.br\n.po +8n\nraised\n.br\n.po\nfloor-swap\n",
+    "native_rows": [
+      "     base",
+      "                                                                 upper",
+      "                                                               lowered",
+      "floor",
+      " raised",
+      "floor-swap"
+    ]
+  },
+  {
+    "id": "paragraph-boundary",
+    "source": ".TH P 1\n.SH TEST\nbase\n.br\n.po +4n\nshifted\n.PP\nreset\n.br\n.po\nback\n.br\n.po\nreswapped\n",
+    "native_rows": [
+      "     base",
+      "         shifted",
+      "",
+      "     reset",
+      " back",
+      "     reswapped"
+    ]
+  },
+  {
+    "id": "indent-boundary",
+    "source": ".TH P 1\n.SH TEST\n.po 12n\nshifted\n.in 2n\nreset\n.br\n.po\nback\n.br\n.po\nreswapped\n",
+    "native_rows": [
+      "                 shifted",
+      "  reset",
+      "back",
+      "  reswapped"
+    ]
+  },
+  {
+    "id": "pending-row",
+    "source": ".TH P 1\n.SH TEST\nbase\n.po +4n\nshifted\n.br\n.po\nback\n",
+    "native_rows": [
+      "         base shifted",
+      "     back"
+    ]
+  },
+  {
+    "id": "basic-units-and-prefixes",
+    "source": ".TH P 1\n.SH TEST\n.po 12u\nhalf\n.br\n.po +1u\nover-half\n.br\n.po 1.5n\none-half\n.br\n.po +1u\nover-one-half\n.br\n.po 3x\nunknown-unit\n.br\n.po 1n+8n\nsuffix\n.br\n.po invalid\nswap\n",
+    "native_rows": [
+      "     half",
+      "      over-half",
+      "      one-half",
+      "       over-one-half",
+      "        unknown-unit",
+      "      suffix",
+      "        swap"
+    ]
+  },
+  {
+    "id": "mdoc-display-return",
+    "source": ".Dd January 1, 2026\n.Dt P 1\n.Os Test\n.Sh TEST\nbase\n.br\n.Bd -literal -compact\n.po +4n\nshifted\n.Ed\nreset\n.br\n.po\nback\n.br\n.po\nreswapped\n",
+    "native_rows": [
+      "     base",
+      "         shifted",
+      "     reset",
+      " back",
+      "     reswapped"
+    ]
+  },
+  {
+    "id": "grouped-inline",
+    "source": ".TH P 1\n.SH TEST\n.ce 1\n.po +4n\ncentered\nbase\n.br\n.po\nback\n",
+    "native_rows": [
+      "",
+      "                                       centered",
+      "         base",
+      "     back"
+    ]
+  },
+  {
+    "id": "transparent-head",
+    "source": ".TH P 1\n.SH TEST\n.TP\n.po +4n\nlabel\nbody\n.br\n.po\nback\n",
+    "native_rows": [
+      "         label",
+      "            body",
+      "        back"
+    ]
+  },
+  {
+    "id": "relative-increase",
+    "source": ".TH P 1\n.SH TEST\n.po +4n\nshifted\n.in +2n\nchanged\n.br\n.po\nback\n",
+    "native_rows": [
+      "         shifted",
+      "           changed",
+      "       back"
+    ]
+  },
+  {
+    "id": "relative-decrease",
+    "source": ".TH P 1\n.SH TEST\n.po +4n\nshifted\n.in -2n\nchanged\n.br\n.po\nback\n",
+    "native_rows": [
+      "         shifted",
+      "       changed",
+      "   back"
+    ]
+  },
+  {
+    "id": "rejected-in-operand",
+    "source": ".TH P 1\n.SH TEST\n.po +4n\nshifted\n.in invalid\nchanged\n.br\n.po\nback\n",
+    "native_rows": [
+      "         shifted",
+      "         changed",
+      "     back"
+    ]
+  }
+]

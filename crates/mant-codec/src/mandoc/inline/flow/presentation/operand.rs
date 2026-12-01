@@ -4,7 +4,7 @@
 /// including decimal exponents, and ignores a trailing unconsumed suffix.
 /// Its own 72-EN cap applies after conversion; the unrelated bounded source
 /// distance parser would incorrectly reject perfectly valid `5000n` here.
-pub(super) fn temporary_length_units(argument: &str) -> Option<i32> {
+pub(super) fn horizontal_length_units(argument: &str) -> Option<i32> {
     let argument = argument.trim_start();
     let (scale, end) = numeric_prefix(argument)?;
     let ratio = match argument.as_bytes().get(end) {

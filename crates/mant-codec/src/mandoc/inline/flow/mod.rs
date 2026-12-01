@@ -188,6 +188,7 @@ enum CellProduction {
 pub(in crate::mandoc) struct InlineExecutionState {
     pub(in crate::mandoc) pending_output_scope_prefixes: Vec<String>,
     pub(in crate::mandoc) row_presentation: presentation::RowPresentation,
+    page_offset: presentation::PageOffset,
     pub(in crate::mandoc) text_alignment: mant_ir::TextAlignment,
     /// An accepted aligned field followed earlier printing on the same row.
     /// Owner-level alignment cannot reposition only that suffix.
