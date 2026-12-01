@@ -46,7 +46,7 @@ fn no_fill_source_line_precedes_state_only_requests_inside_man_links() {
         ("UR", "UE", "https://example.org"),
         ("MT", "ME", "user@example.org"),
     ] {
-        for request in ["ft B", "PD 0", "ta 8n", "ll 40n", "po 1n"] {
+        for request in ["ft B", "PD 0", "ta 8n", "ll 40n", "po 0"] {
             for continued in [false, true] {
                 let join = if continued { "\\c" } else { "" };
                 let input = format!(
@@ -65,6 +65,57 @@ fn no_fill_source_line_precedes_state_only_requests_inside_man_links() {
                     "{input}\n{text:?}"
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn man_link_page_offset_follows_the_no_fill_source_line_gate() {
+    use libmandoc_rs::{RenderFormat, Renderer};
+
+    let heading: String = "DESCRIPTION"
+        .chars()
+        .flat_map(|ch| [ch, '\x08', ch])
+        .chain(['\n'])
+        .collect();
+    for (open, close, target) in [
+        ("UR", "UE", "https://example.org"),
+        ("MT", "ME", "user@example.org"),
+    ] {
+        for continued in [false, true] {
+            let join = if continued { "\\c" } else { "" };
+            let input = format!(
+                ".TH TEST 1 \"2026-09-28\"\n.SH DESCRIPTION\n.nf\n.{open} {target}\nlabel{join}\n.po 1n\n.{close}\nafter\n"
+            );
+            // Without \\c, NODE_LINE accepts the buffered label at the old
+            // origin before executing .po. With \\c, the entire still-live
+            // row (including the generated <target>) takes the new origin.
+            let expected = if continued {
+                format!(" label<{target}>\n after")
+            } else {
+                format!("label\n <{target}>\n after")
+            };
+            for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+                let native = Renderer::new(format)
+                    .with_width(78)
+                    .render_bytes("page-offset-link.1", input.as_bytes())
+                    .unwrap();
+                let (_, tail) = native.output.split_once(&heading).unwrap();
+                let rows: Vec<_> = tail.lines().collect();
+                let [body @ .., "", _footer] = rows.as_slice() else {
+                    panic!("missing native footer boundary: {:?}", native.output);
+                };
+                let expected_native: Vec<_> =
+                    expected.lines().map(|row| format!("     {row}")).collect();
+                assert_eq!(*body, expected_native, "{format:?}: {input}");
+            }
+            let query = load_roff_bytes(input.as_bytes()).unwrap();
+            let text = render_query_text(&query);
+            assert_eq!(
+                text.split_once("DESCRIPTION\n").unwrap().1,
+                expected,
+                "{input}"
+            );
         }
     }
 }
