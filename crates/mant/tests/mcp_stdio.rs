@@ -710,7 +710,7 @@ fn assert_page_header(text: &str) {
 }
 
 fn successful_text(reply: &Value) -> &str {
-    assert_ne!(reply["result"]["isError"], true);
+    assert_ne!(reply["result"]["isError"], true, "{reply}");
     result_text(reply)
 }
 

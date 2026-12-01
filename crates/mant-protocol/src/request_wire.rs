@@ -193,6 +193,14 @@ mod tests {
                 json!({"kind": "search", "pattern": "word", "scope": {"visible": null}}),
             ),
             ("/view", json!({"kind": "full", "unknown": false})),
+            (
+                "/view",
+                json!({"kind": "outline", "entries": {"kind": "kinds", "kinds": ["command"]}}),
+            ),
+            (
+                "/view",
+                json!({"kind": "outline", "entries": {"kind": "kinds", "kinds": [{"kind":"parameter","parameterKind":{"option":null}}]}}),
+            ),
         ] {
             let mut request = valid.clone();
             *request.pointer_mut(pointer).unwrap() = invalid;
@@ -201,6 +209,10 @@ mod tests {
 
         for view in [
             json!({"kind": "outline", "root": null, "references": {"targetTypes": []}}),
+            json!({"kind": "outline", "entries": {"kind": "kinds", "kinds": [
+                {"kind": "environment-variable"},
+                {"kind": "parameter", "parameterKind": "option"}
+            ]}}),
             json!({"kind": "outline", "root": {"kind": "path", "path": "root"}, "references": {"mode": "summary", "targetTypes": ["document", "manual"]}}),
             json!({"kind": "excerpt", "selectors": [{"kind": "path", "path": "root"}]}),
             json!({"kind": "explain", "entry": "word", "options": {}}),

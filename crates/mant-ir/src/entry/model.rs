@@ -42,12 +42,25 @@ pub enum EntryKind {
 )]
 enum ClosedEntryKind {
     Command {},
-    Parameter { parameter_kind: ParameterKind },
+    Parameter {
+        #[serde(deserialize_with = "deserialize_parameter_kind")]
+        parameter_kind: ParameterKind,
+    },
     ConfigurationKey {},
     EnvironmentVariable {},
     Variable {},
     Value {},
     Term {},
+}
+
+fn deserialize_parameter_kind<'de, D>(deserializer: D) -> Result<ParameterKind, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    use serde::de::IntoDeserializer as _;
+
+    let tag = String::deserialize(deserializer)?;
+    ParameterKind::deserialize(tag.into_deserializer())
 }
 
 impl<'de> Deserialize<'de> for EntryKind {
