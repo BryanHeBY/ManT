@@ -332,7 +332,7 @@ fn accepted_heading_word_keeps_its_owner_across_the_literal_seam() {
             let heading = outline
                 .nodes
                 .iter()
-                .flat_map(|node| node.children())
+                .flat_map(mant_protocol::OutlineNode::children)
                 .find(|node| node.path() == "2.1")
                 .unwrap();
             assert_eq!(heading.id(), expected_id, "{source}");
