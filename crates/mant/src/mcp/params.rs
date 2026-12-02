@@ -41,10 +41,13 @@ pub(super) struct FindParams {
     #[schemars(length(min = 1, max = 1024))]
     pub(super) query: Option<String>,
     /// Interpret `query` literally (the default) or as a regular expression.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) syntax: Option<SearchSyntax>,
     /// Case-folding policy. The default is `insensitive`.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) case: Option<SearchCase>,
     /// Restrict results to registered Markdown or native manuals.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) kind: Option<CatalogDocumentKind>,
     /// Restrict Markdown results to one configured source.
     #[schemars(length(min = 1, max = 128))]
@@ -77,11 +80,13 @@ pub(super) struct OutlineParams {
     pub(super) document: String,
     /// Include no entries, compact summaries (the default), all entries, or selected kinds.
     /// Start compact, then expand a relevant returned root with all or selected kinds.
+    #[serde(default, deserialize_with = "deserialize_optional_object")]
     pub(super) entries: Option<EntryProjection>,
     /// Exact local path or ID object returned by the outline; never a semantic name or link.
+    #[serde(default, deserialize_with = "deserialize_optional_object")]
     pub(super) root: Option<ContentSelector>,
     /// Independent bounded reference discovery; summary of document/manual links by default.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_object")]
     pub(super) references: mant_protocol::ReferenceProjection,
     /// Zero-based Unicode scalar offset into the canonical result text.
     #[serde(default, deserialize_with = "deserialize_compat_scalar")]
@@ -183,10 +188,13 @@ pub(super) struct SearchParams {
     #[schemars(length(min = 1, max = 4096))]
     pub(super) pattern: String,
     /// Interpret `pattern` literally (the default) or as a regular expression.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) syntax: Option<SearchSyntax>,
     /// Case-folding policy. The default is `insensitive`.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) case: Option<SearchCase>,
     /// Search visible text (the default) or generated `CommonMark` markup.
+    #[serde(default, deserialize_with = "deserialize_optional_enum_string")]
     pub(super) scope: Option<mant_protocol::SearchScope>,
     /// Restrict matches to Unicode-aware word boundaries.
     #[serde(default, deserialize_with = "deserialize_compat_scalar")]
@@ -269,7 +277,7 @@ fn deserialize_documents<'de, D>(deserializer: D) -> Result<Vec<String>, D::Erro
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_compat_list(deserializer, "documents")
+    deserialize_compat_list(deserializer, "documents", |_| true)
 }
 
 /// Preserve the canonical array schema while accepting one selector or a
@@ -278,10 +286,14 @@ fn deserialize_selectors<'de, D>(deserializer: D) -> Result<Vec<ContentSelector>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_compat_list(deserializer, "selectors")
+    deserialize_compat_list(deserializer, "selectors", serde_json::Value::is_object)
 }
 
-fn deserialize_compat_list<'de, D, T>(deserializer: D, field: &str) -> Result<Vec<T>, D::Error>
+fn deserialize_compat_list<'de, D, T>(
+    deserializer: D,
+    field: &str,
+    valid_item: fn(&serde_json::Value) -> bool,
+) -> Result<Vec<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: DeserializeOwned,
@@ -289,15 +301,20 @@ where
     use serde::de::Error as _;
 
     let value = serde_json::Value::deserialize(deserializer)?;
-    let value = match value {
+    let items = match value {
         serde_json::Value::String(text) => match serde_json::from_str(&text) {
-            Ok(parsed @ serde_json::Value::Array(_)) => parsed,
-            _ => serde_json::Value::Array(vec![serde_json::Value::String(text)]),
+            Ok(serde_json::Value::Array(parsed)) => parsed,
+            _ => vec![serde_json::Value::String(text)],
         },
-        array @ serde_json::Value::Array(_) => array,
-        item => serde_json::Value::Array(vec![item]),
+        serde_json::Value::Array(items) => items,
+        item => vec![item],
     };
-    serde_json::from_value(value).map_err(|error| {
+    if !items.iter().all(valid_item) {
+        return Err(D::Error::custom(format!(
+            "invalid {field}: use a JSON array of closed path/id selector objects"
+        )));
+    }
+    serde_json::from_value(serde_json::Value::Array(items)).map_err(|error| {
         D::Error::custom(format!(
             "invalid {field}: {error}; use a JSON array of {}",
             if field == "selectors" {
@@ -307,6 +324,46 @@ where
             }
         ))
     })
+}
+
+// MCP may normalize collection spellings, but the normalized elements must
+// match the advertised wire shape rather than Serde's positional alternatives.
+fn deserialize_object<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    use serde::de::Error as _;
+
+    let value = serde_json::Value::deserialize(deserializer)?;
+    if !value.is_object() {
+        return Err(D::Error::custom("expected a JSON object"));
+    }
+    serde_json::from_value(value).map_err(D::Error::custom)
+}
+
+fn deserialize_optional_object<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    use serde::de::Error as _;
+
+    Option::<serde_json::Value>::deserialize(deserializer)?
+        .map(|value| deserialize_object(value).map_err(D::Error::custom))
+        .transpose()
+}
+
+fn deserialize_optional_enum_string<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    use serde::de::Error as _;
+
+    Option::<String>::deserialize(deserializer)?
+        .map(|tag| serde_json::from_value(serde_json::Value::String(tag)).map_err(D::Error::custom))
+        .transpose()
 }
 
 /// Accept a native MCP scalar or the string spelling emitted by clients that
@@ -621,4 +678,69 @@ fn bounded_exact(value: &str, field: &str, max: usize) -> Result<String, String>
         return Err(format!("{field} must not contain control characters"));
     }
     Ok(value.to_owned())
+}
+
+#[cfg(test)]
+mod wire_shape_tests {
+    use super::{FindParams, OutlineParams, ReadParams, SearchParams};
+    use serde_json::{Value, json};
+
+    #[test]
+    fn mcp_read_normalizes_collection_spellings_but_requires_selector_objects() {
+        for selectors in [
+            json!([{"kind":"path","path":"root"}]),
+            json!({"kind":"path","path":"root"}),
+            json!(r#"[{"kind":"path","path":"root"}]"#),
+        ] {
+            let args = json!({"document":"probe","selectors":selectors,"startChar":"1"});
+            let read = serde_json::from_value::<ReadParams>(args).unwrap();
+            assert_eq!(read.selectors.len(), 1);
+            assert_eq!(read.start_char, 1);
+        }
+        for selectors in [
+            json!([["path", "root"]]),
+            json!(r#"[["path","root"]]"#),
+            json!([{"kind":"path","path":"root","extra":true}]),
+        ] {
+            assert!(
+                serde_json::from_value::<ReadParams>(
+                    json!({"document":"probe","selectors":selectors})
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn mcp_outline_and_search_reject_noncanonical_shapes() {
+        for (field, value) in [
+            ("root", json!(["path", "root"])),
+            ("entries", json!(["all"])),
+            ("references", json!(["summary", [], 0, 100])),
+        ] {
+            let mut args = json!({"document":"probe"});
+            args[field] = value;
+            assert!(
+                serde_json::from_value::<OutlineParams>(args).is_err(),
+                "{field}"
+            );
+        }
+        let canonical = json!({"document":"probe","entries":{"kind":"all"},"root":Value::Null,
+                              "references":{"mode":"summary"}});
+        assert!(serde_json::from_value::<OutlineParams>(canonical).is_ok());
+        assert!(serde_json::from_value::<FindParams>(json!({"syntax":"literal"})).is_ok());
+        assert!(serde_json::from_value::<FindParams>(json!({"syntax":{"literal":null}})).is_err());
+        assert!(
+            serde_json::from_value::<SearchParams>(
+                json!({"documents":"probe","pattern":"word","word":"true","scope":"visible"})
+            )
+            .is_ok()
+        );
+        assert!(
+            serde_json::from_value::<SearchParams>(
+                json!({"documents":"probe","pattern":"word","scope":{"visible":null}})
+            )
+            .is_err()
+        );
+    }
 }

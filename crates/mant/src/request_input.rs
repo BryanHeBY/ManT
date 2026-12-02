@@ -43,11 +43,13 @@ pub(super) fn read_native_request(input: &mut dyn Read) -> Result<NativeRequest,
         }
         Err(error) => return Err(Failure::usage(format!("invalid request JSON: {error}"))),
     };
+    // Inspect the discriminator without passing the buffered object to the
+    // typed decoder: Value has already collapsed any duplicate member names.
     match value.get("schema").and_then(serde_json::Value::as_str) {
-        Some(RequestSchema::ID) => serde_json::from_value(value)
+        Some(RequestSchema::ID) => serde_json::from_str(&request)
             .map(NativeRequest::Query)
             .map_err(|error| Failure::usage(format!("invalid query request JSON: {error}"))),
-        Some(ScopeRequestSchema::ID) => serde_json::from_value(value)
+        Some(ScopeRequestSchema::ID) => serde_json::from_str(&request)
             .map(NativeRequest::Scope)
             .map_err(|error| Failure::usage(format!("invalid scope request JSON: {error}"))),
         Some(schema) => Err(unsupported_request_schema(schema)),
@@ -95,6 +97,21 @@ pub(super) fn read_input_bytes(
 #[cfg(test)]
 mod tests {
     use super::{NativeRequest, read_native_request};
+
+    #[test]
+    fn native_json_dispatch_rejects_duplicate_members_before_queries_run() {
+        for request in [
+            r#"{"schema":"mant.request/v0.14","input":{"kind":"file","path":false,"path":"local.md","format":"markdown"},"view":{"kind":"full"}}"#,
+            r#"{"schema":"mant.request/v0.14","input":{"kind":"file","path":"local.md","pa\u0074h":"local.md","format":"markdown"},"view":{"kind":"full"}}"#,
+            r#"{"schema":"mant.request/v0.14","schema":"mant.request/v0.14","input":{"kind":"file","path":"local.md","format":"markdown"},"view":{"kind":"full"}}"#,
+            r#"{"schema":"mant.scope-request/v0.14","scope":{"documents":[{"selector":"local","selector":"local"}]},"view":{"kind":"search","pattern":"word"}}"#,
+        ] {
+            assert!(
+                read_native_request(&mut request.as_bytes()).is_err(),
+                "duplicate members accepted: {request}"
+            );
+        }
+    }
 
     #[test]
     fn native_json_dispatch_applies_the_protocol_wire_shapes() {

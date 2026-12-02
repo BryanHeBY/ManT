@@ -68,7 +68,26 @@ impl<'de> Deserialize<'de> for EntryKind {
     where
         D: Deserializer<'de>,
     {
-        Ok(match ClosedEntryKind::deserialize(deserializer)? {
+        struct EntryKindObject;
+
+        impl<'de> serde::de::Visitor<'de> for EntryKindObject {
+            type Value = ClosedEntryKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a tagged entry kind object")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ClosedEntryKind::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+
+        // An internally tagged enum can also accept positional sequences.
+        // Require a map before delegating variant and field validation.
+        Ok(match deserializer.deserialize_map(EntryKindObject)? {
             ClosedEntryKind::Command {} => Self::Command,
             ClosedEntryKind::Parameter { parameter_kind } => Self::Parameter { parameter_kind },
             ClosedEntryKind::ConfigurationKey {} => Self::ConfigurationKey,
@@ -357,5 +376,39 @@ fn summarize_entry(entry: &SemanticEntry, summary: &mut EntrySummary, direct: bo
     }
     for child in &entry.children {
         summarize_entry(child, summary, false);
+    }
+}
+
+#[cfg(test)]
+mod entry_kind_wire_tests {
+    use super::{EntryKind, ParameterKind};
+
+    #[test]
+    fn entry_kind_requires_a_tagged_object_on_both_json_paths() {
+        let valid = r#"{"kind":"parameter","parameterKind":"option"}"#;
+        let option = EntryKind::Parameter {
+            parameter_kind: ParameterKind::Option,
+        };
+        assert_eq!(serde_json::from_str::<EntryKind>(valid).unwrap(), option);
+        assert_eq!(
+            serde_json::from_value::<EntryKind>(serde_json::from_str(valid).unwrap()).unwrap(),
+            option
+        );
+        for invalid in [
+            r#"["parameter","option"]"#,
+            r#"["command"]"#,
+            r#"{"kind":"command","parameterKind":"option"}"#,
+            r#"{"kind":"parameter","parameterKind":{"option":null}}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<EntryKind>(invalid).is_err(),
+                "{invalid}"
+            );
+            assert!(
+                serde_json::from_value::<EntryKind>(serde_json::from_str(invalid).unwrap())
+                    .is_err(),
+                "{invalid}"
+            );
+        }
     }
 }

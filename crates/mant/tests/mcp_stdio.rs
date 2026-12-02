@@ -133,6 +133,38 @@ fn stdio_mode_exposes_compact_text_first_document_tools() {
     assert_explanation_paging(&replies);
     assert_classified_page_concatenation(&mut input, &mut lines);
 
+    // A registered document makes a mistaken positional decode observable as
+    // a successful read, not as an unrelated document lookup error.
+    for (id, selectors) in [
+        (90, json!([["path", "root"]])),
+        (91, json!(r#"[["path","root"]]"#)),
+    ] {
+        call_tool(
+            &mut input,
+            id,
+            "mant_read",
+            &json!({"document":"documents/mcp-registered","selectors":selectors}),
+        );
+        input.flush().expect("flush invalid tool call");
+        let rejected = parse_reply(lines.next().expect("invalid selector reply"));
+        assert_eq!(rejected["id"], id);
+        assert!(
+            rejected["result"]["isError"] == true || rejected["error"].is_object(),
+            "{rejected}"
+        );
+        assert!(rejected.to_string().contains("selectors"), "{rejected}");
+    }
+    call_tool(
+        &mut input,
+        92,
+        "mant_read",
+        &json!({"document":"documents/mcp-registered","selectors":{"kind":"path","path":"root"}}),
+    );
+    input.flush().expect("flush canonical selector");
+    let accepted = parse_reply(lines.next().expect("canonical selector reply"));
+    assert_eq!(accepted["id"], 92);
+    assert!(successful_text(&accepted).contains("Read the MCP needle."));
+
     assert_silent_shutdown(child, input, diagnostics, fixture_root);
 }
 
