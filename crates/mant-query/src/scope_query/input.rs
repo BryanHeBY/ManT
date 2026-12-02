@@ -139,7 +139,7 @@ impl<'a> QueryScopeView<'a> {
     }
 
     /// Paired records cannot silently truncate or refer to another content order.
-    #[must_use]
+    #[must_use = "consume the iterator to obtain scoped documents"]
     pub fn iter(self) -> impl ExactSizeIterator<Item = (&'a ScopedDocument, &'a ResolvedContent)> {
         self.graph.documents.iter().zip(self.documents)
     }
