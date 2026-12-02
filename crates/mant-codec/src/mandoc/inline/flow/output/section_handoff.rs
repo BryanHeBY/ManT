@@ -219,6 +219,14 @@ impl InlineBuilder {
             && motion_padding_only(cells)
     }
 
+    /// An empty section output cannot own indices from a detached literal
+    /// row. Keep the native cell ledger; only rebase its semantic projection.
+    pub(in crate::mandoc) fn rebase_empty_section_output(&mut self) {
+        if self.nodes.is_empty() && self.execution.plain_input.output_start != 0 {
+            self.execution.plain_input.detach_output_owner();
+        }
+    }
+
     pub(in crate::mandoc) fn mark_section_handoff(
         &mut self,
         previous_output: bool,

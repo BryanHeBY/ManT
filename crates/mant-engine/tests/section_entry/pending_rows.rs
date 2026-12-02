@@ -255,3 +255,57 @@ fn section_handoff_keeps_accepted_prefix_and_runs_heading_controls_in_place() {
         });
     }
 }
+
+#[test]
+fn no_fill_motion_before_subsection_keeps_native_heading_acceptance() {
+    // The pinned CVS ASCII and UTF-8 devices agree on these two cases.
+    // A pending literal motion cannot lend a previous owner's output indexes
+    // to the first word in the heading, in either acceptance direction.
+    for (input, next_count) in [
+        (
+            ".PD 1\n.ll 78n\n.nf\nLEFT\n\\h'0n'\n.SS Z\\p NEXT\nAFTERMARK\n",
+            1,
+        ),
+        (
+            ".nf\nLEFT\n\\h'|1n'\\:\n.SS \\h'|2n'\\p NEXT\nAFTERMARK\n",
+            0,
+        ),
+    ] {
+        let source = format!("{HEADER}{input}{FOOTER}");
+        let resolved = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let document = resolved.document.as_ref().unwrap();
+        assert_eq!(mant_ir::validate_document(document), []);
+        let [heading] = document.sections[1].children.as_slice() else {
+            panic!("one authored subsection expected: {source}");
+        };
+        assert_eq!(body_text(heading), [BODY], "{source}");
+        assert_eq!(
+            heading.heading.plain_text().matches("NEXT").count(),
+            next_count,
+            "{source}"
+        );
+        let rendered = mant_render::render_query_man(&resolved);
+        assert_eq!(rendered.matches("NEXT").count(), next_count, "{source}");
+    }
+}
+
+#[test]
+fn no_fill_motion_and_explicit_subsection_break_keep_the_physical_blank_row() {
+    let source =
+        format!("{HEADER}.ll 78n\n.nf\nLEFT\n\\h'0n'\n.SS \\&\\p NEXT\nAFTERMARK\n{FOOTER}");
+    let resolved = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let rendered = mant_render::render_query_man(&resolved);
+    let rows = interval(&rendered);
+    // Check glyph survival separately; missing NEXT must not turn into a
+    // skipped row-spacing assertion.
+    let [next] = rows
+        .iter()
+        .enumerate()
+        .filter_map(|(i, row)| (*row == "NEXT").then_some(i))
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("expected one visible NEXT: {rendered}");
+    };
+    let left = rows.iter().position(|row| *row == "LEFT").unwrap();
+    assert_eq!(&rows[left + 1..next], &[""], "{rendered}");
+}

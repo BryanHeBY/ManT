@@ -334,6 +334,7 @@ impl<'a> LoweringContext<'a> {
             authors_section,
             inline::AuthorBreakEffect::Line,
         );
+        builder.rebase_empty_section_output();
         if self.macro_set == MacroSet::Man {
             // print_man_node() visits the filled SH/SS BLOCK before its
             // HEAD: NODE_LINE writes TABREF into a live buffer
