@@ -1286,6 +1286,73 @@ mod tests {
     }
 
     #[test]
+    fn width_does_not_independently_prove_raw_graph_replacement() {
+        fn bold_wide(prior: bool) -> NativeSlots {
+            let mut slots = NativeSlots::after_entry(prior);
+            slots.native_write(
+                FieldWrite::Cell(FieldCell::Graph {
+                    text: '中',
+                    width: 2,
+                }),
+                RoffFont::Strong,
+                Some(0),
+            );
+            slots
+        }
+        // The fixed UTF-8 oracle for .Sy 中 / No "\h'|0n'ABC"
+        // addresses three raw slots, not two reading display columns.
+        for (incoming, old_owner_survives) in [("ABC", false), ("A", true)] {
+            let mut slots = bold_wide(false);
+            assert_eq!(slots.extent_and_retreat(), (3, 0));
+            assert_eq!(
+                slots.motion(Some("|0n"), None).reposition,
+                Some(CursorReposition::Absolute)
+            );
+            for write in FieldWrite::literal(incoming) {
+                slots.native_write(write, RoffFont::Regular, Some(1));
+            }
+            assert_eq!(
+                slots
+                    .into_fill_slots()
+                    .iter()
+                    .any(|slot| slot.owner == Some(0)),
+                old_owner_survives,
+            );
+        }
+        let mut unproved = bold_wide(true);
+        assert_eq!(unproved.motion(Some("|0n"), None).reposition, None);
+        assert_eq!(unproved.prior_edit(), Some(PriorSlotEdit::Unresolved));
+    }
+
+    #[test]
+    fn a_zero_width_mark_uses_a_raw_slot_without_owning_a_cell_width() {
+        let mut slots = NativeSlots::after_entry(false);
+        for write in FieldWrite::literal("A") {
+            slots.native_write(write, RoffFont::Regular, Some(0));
+        }
+        slots.arm_backafter();
+        slots.native_write(
+            FieldWrite::Cell(FieldCell::Graph {
+                text: '\u{301}',
+                width: 0,
+            }),
+            RoffFont::Regular,
+            Some(1),
+        );
+        for write in FieldWrite::literal("B") {
+            slots.native_write(write, RoffFont::Regular, Some(2));
+        }
+        let slots = slots.into_fill_slots();
+        // Raw CVS UTF-8 stream is A, COMBINING ACUTE, BS, B. Resolving
+        // those owners into a reading string is a separate later step.
+        assert!(matches!(slots.as_slice(), [base, mark, backspace, next]
+            if base.owner == Some(0) && next.owner == Some(2)
+                && mark.owner == Some(1)
+                && matches!(mark.cell, FieldCell::Graph { width: 0, .. })
+                && backspace.cell == FieldCell::Backline));
+    }
+
+    #[test]
     fn repeated_motion_keeps_a_fixed_blank_interval_compact() {
         // The exact 32/256-movement c/r table cells were first checked in
         // pristine CVS. term_word rewinds its write cursor each time
