@@ -324,6 +324,27 @@ impl InlineBuilder {
             // term_field() only emits its advance once there is accepted
             // ink on the inherited physical row (term.c:389–434).
             sweep.inherited_row_advance = printed;
+            if self.execution.text_alignment == mant_ir::TextAlignment::Left
+                && state.hang_row.structural_marker_body_depth
+                    == Some((self.execution.native_field_scope_depth, true))
+                && matches!(
+                    state.field_buffer.cells().get(print.start),
+                    Some(super::super::super::field_buffer::FieldCell::Graph { .. })
+                )
+            {
+                // Only a first accepted BODY graph on the still occupied
+                // marker row proves a shared row. The printer's padding
+                // measures the actual inter-ink gap, before reader clipping.
+                // term_ascii.c::ascii_advance caps one advance at 256
+                // spaces and prints only once it exceeds half a cell.
+                // Ordered HEAD leaves minbl=1 (mdoc_term.c::termp_it_pre).
+                let cell = crate::mandoc::layout::Distance::cells(1).nonnegative_basic_units();
+                let units = print.padding_units.min(256 * cell);
+                let columns = (units + (cell - 1) / 2) / cell;
+                sweep.structural_marker_body_gap = u16::try_from(columns)
+                    .ok()
+                    .and_then(std::num::NonZeroU16::new);
+            }
         }
         if print.first {
             sweep.separator_retention = if sweep.printed_row.is_none() {

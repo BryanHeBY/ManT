@@ -123,7 +123,7 @@ fn outline() -> QueryOutline {
 
 fn excerpt() -> QueryExcerpt {
     QueryExcerpt {
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         label: "specimen".into(),
         display_title: Some("Render specimen".into()),
         address: None,

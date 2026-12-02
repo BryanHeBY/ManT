@@ -124,7 +124,14 @@ impl InlineBuilder {
         }
         if let Some(state) = &mut self.execution.definition {
             if let Some(device) = device {
-                if device.ends_row || !device.loop_rows.is_empty() {
+                let row_ended = device.ends_row || !device.loop_rows.is_empty();
+                if row_ended || device.emission == NativeFieldEmission::Printed {
+                    state.hang_row.structural_marker_body_depth = None;
+                }
+                if let Some(gap) = device.structural_marker_body_gap {
+                    self.execution.structural_marker_body_gap = Some(gap);
+                }
+                if row_ended {
                     state.hang_row.expire_open_head_ink();
                 }
                 if (device.emission == NativeFieldEmission::Printed || device.ends_row)

@@ -140,7 +140,7 @@ fn direct_queries_render_outlines_and_selected_nodes_in_requested_formats() {
     );
     assert_eq!(status, 0);
     let value: serde_json::Value = serde_json::from_str(&output).expect("excerpt JSON");
-    assert_eq!(value["schema"], "mant.excerpt/v0.14");
+    assert_eq!(value["schema"], "mant.excerpt/v0.15");
     assert_eq!(value["selections"][0]["outline"]["node"]["path"], "2.1");
     assert_eq!(
         value["selections"][0]["section"]["heading"]["content"][0]["value"],
@@ -196,7 +196,7 @@ fn explains_semantic_evidence_without_turning_sections_into_entries() {
     );
     assert_eq!(status, 0);
     let value: serde_json::Value = serde_json::from_str(&output).expect("excerpt JSON");
-    assert_eq!(value["schema"], "mant.explanation/v0.14");
+    assert_eq!(value["schema"], "mant.explanation/v0.15");
     assert_eq!(value["outcome"], "evidence");
     assert_eq!(value["evidence"][0]["outline"]["node"]["id"], "exclude");
     assert_eq!(diagnostics.len(), 0);

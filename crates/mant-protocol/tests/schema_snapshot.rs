@@ -10,6 +10,8 @@ const V0_13_SNAPSHOT: &str = include_str!("../../../tests/contracts/protocol-sch
 const V0_14_SNAPSHOT: &str = include_str!("../../../tests/contracts/protocol-schemas-v0.14.json");
 const V0_12_SNAPSHOT: &str = include_str!("../../../tests/contracts/protocol-schemas-v0.12.json");
 
+const V0_15_SNAPSHOT: &str = include_str!("../../../tests/contracts/protocol-schemas-v0.15.json");
+
 fn remove_non_structural_metadata(value: &mut Value) {
     match value {
         Value::Object(object) => {
@@ -30,9 +32,9 @@ fn remove_non_structural_metadata(value: &mut Value) {
 
 #[test]
 fn current_structural_schemas_match_the_registered_contract() {
-    assert_eq!(NATIVE_API_VERSION, "0.14");
+    assert_eq!(NATIVE_API_VERSION, "0.15");
 
-    let mut expected: Value = serde_json::from_str(V0_14_SNAPSHOT).expect("v0.14 schema snapshot");
+    let mut expected: Value = serde_json::from_str(V0_15_SNAPSHOT).expect("v0.15 schema snapshot");
     let mut actual = serde_json::to_value(query_json_schema_catalog()).expect("generated schemas");
     remove_non_structural_metadata(&mut expected);
     remove_non_structural_metadata(&mut actual);
@@ -217,4 +219,35 @@ fn tldr_update_v1_has_an_independent_discriminator_and_stable_result_fields() {
         "mant.tldr-update/v1"
     );
     assert_eq!(schema["required"], serde_json::json!(["schema", "action"]));
+}
+
+#[test]
+fn v0_15_changes_only_the_responses_that_carry_blocks() {
+    let old: Value = serde_json::from_str(V0_14_SNAPSHOT).unwrap();
+    let new: Value = serde_json::from_str(V0_15_SNAPSHOT).unwrap();
+    for family in old.as_object().unwrap().keys() {
+        if matches!(
+            family.as_str(),
+            "query" | "excerpt" | "explanation" | "scope-query"
+        ) {
+            assert_eq!(new[family]["$id"], format!("urn:mant:{family}:v0.15"));
+            let previous = &old[family]["$defs"]["ListItemLayout"];
+            let current = &new[family]["$defs"]["ListItemLayout"];
+            assert!(previous["properties"].get("markerBodyGapColumns").is_none());
+            let gap = &current["properties"]["markerBodyGapColumns"];
+            let minimum = gap["minimum"].as_u64().or_else(|| {
+                gap["anyOf"]
+                    .as_array()?
+                    .iter()
+                    .find_map(|variant| variant["minimum"].as_u64())
+            });
+            assert_eq!(minimum, Some(1), "{family}");
+            assert_eq!(current["additionalProperties"], false);
+        } else {
+            let (mut before, mut after) = (old[family].clone(), new[family].clone());
+            remove_non_structural_metadata(&mut before);
+            remove_non_structural_metadata(&mut after);
+            assert_eq!(before, after, "{family}");
+        }
+    }
 }

@@ -56,16 +56,9 @@ pub(super) fn lower_mdoc_plain_list(
             .into_iter()
             .enumerate()
             .map(|(index, item)| {
-                let marker_width = match kind {
-                    ListKind::Plain => 0,
-                    ListKind::Bullet | ListKind::Dash => 2,
-                    ListKind::Ordered { .. } => {
-                        mant_ir::geometry::coordinate(mant_ir::geometry::text_width(&format!(
-                            "{}. ",
-                            kind.ordinal(index).unwrap_or(u64::MAX)
-                        )))
-                    }
-                };
+                let marker_width = mant_ir::geometry::coordinate(
+                    mant_ir::geometry::list_marker_width(kind, index),
+                );
                 let body_origin = context.offset_indent(item.node, list_indent, width);
                 let measured_columns = body_origin.offset_from(list_indent);
                 let body_columns = measured_columns.max(marker_width);
@@ -83,7 +76,7 @@ pub(super) fn lower_mdoc_plain_list(
                     formatter.spacing_enabled(),
                     formatter,
                 );
-                let mut blocks = lower_plain_item_body(
+                let (mut blocks, marker_body_gap_columns) = lower_plain_item_body(
                     item.node,
                     context,
                     paragraph_distance,
@@ -112,7 +105,10 @@ pub(super) fn lower_mdoc_plain_list(
                 attach_item_targets(&mut blocks, &item, layout(body_origin));
                 mant_ir::geometry::rebase_roots(&mut blocks, body_columns, marker_width);
                 ListItem {
-                    layout: mant_ir::ListItemLayout::default(),
+                    layout: mant_ir::ListItemLayout {
+                        marker_body_gap_columns,
+                        ..mant_ir::ListItemLayout::default()
+                    },
                     source: source_span(item.node),
                     entry: None,
                     blocks,
@@ -150,7 +146,8 @@ fn lower_plain_item_body(
     flow: &ScopeFlow<'_>,
     geometry: PlainItemGeometry,
     saved: crate::mandoc::inline::NestedListScope,
-) -> Vec<Block> {
+) -> (Vec<Block>, Option<std::num::NonZeroU16>) {
+    let enclosing_gap = formatter.execution.structural_marker_body_gap.take();
     let mut lowerer = BlockLowerer::new(
         context,
         flow.indent_columns,
@@ -171,11 +168,19 @@ fn lower_plain_item_body(
     // field before BODY changes offset. Only geometry is restored; its
     // word, device-row and flag effects survive the change of IR owner.
     lowerer.state.with_active_output_builder(|builder| {
+        builder.remember_structural_list_marker(false);
+        let ordered = matches!(geometry.kind, ListKind::Ordered { .. });
+        let mut marker_printed = false;
         if let Some(head) = node
             .children
             .iter()
             .find(|part| part.kind == NodeKind::Head)
         {
+            if ordered {
+                // Each It HEAD starts at the Bl origin, not the previous
+                // sibling BODY offset (mdoc_term.c::termp_it_pre).
+                builder.restore_nested_list_geometry(saved);
+            }
             builder.begin_executed_node(head);
             let native_kind = match geometry.kind {
                 ListKind::Plain => NormalizedListKind::Plain,
@@ -197,11 +202,12 @@ fn lower_plain_item_body(
                 builder.finish_nested_list_head(false);
             } else {
                 builder.declare_structural_list_marker_origin();
-                builder.execute_structural_marker(|builder| {
+                marker_printed = builder.execute_structural_marker(|builder| {
                     builder.append_native_list_marker(native_kind, geometry.ordinal);
                     builder.finish_nested_list_head(true);
                 });
             }
+            builder.remember_structural_list_marker(marker_printed && ordered);
             builder.execution.finish_executed_node(head);
             builder.restore_nested_list_geometry(saved);
         }
@@ -212,7 +218,12 @@ fn lower_plain_item_body(
         {
             builder.begin_executed_node(body);
         }
-        builder.begin_structural_list_body(saved, geometry.width_units, geometry.offset_units);
+        builder.begin_structural_list_body(
+            saved,
+            geometry.width_units,
+            geometry.offset_units,
+            marker_printed && ordered,
+        );
         builder
             .execution
             .set_output_owner_origin(flow.indent_columns.physical_basic_units());
@@ -221,7 +232,13 @@ fn lower_plain_item_body(
     // This return is the actual original It BODY post, not a generic
     // output-owner settle. It must consume the same live input even when
     // an outer definition keeps the formatter session alive afterwards.
-    lowerer.finish_into(formatter, FormatterRowBoundary::MdocItemBody)
+    let blocks = lowerer.finish_into(formatter, FormatterRowBoundary::MdocItemBody);
+    let gap = std::mem::replace(
+        &mut formatter.execution.structural_marker_body_gap,
+        enclosing_gap,
+    );
+    let gap = gap.filter(|_| matches!(blocks.first(), Some(Block::Paragraph { .. })));
+    (blocks, gap)
 }
 
 /// mandoc `print_bvspace` climbs first-child wrappers, except that a non-plain

@@ -168,7 +168,7 @@ fn select_from_source(
             .as_ref()
             .and_then(mant_ir::Document::display_title)
             .map(std::borrow::Cow::into_owned),
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         label: query.label.clone(),
         address: query.address.clone(),
         semantics_complete: semantics_complete(&diagnostics),

@@ -113,7 +113,7 @@ impl crate::DocumentResolver {
             )?,
         };
         Ok(ScopeQueryResponse {
-            schema: ScopeQuerySchema::V0Dot14,
+            schema: ScopeQuerySchema::V0Dot15,
             scope: loaded.into_parts().0,
             result,
         })

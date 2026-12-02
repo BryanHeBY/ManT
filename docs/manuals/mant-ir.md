@@ -315,7 +315,15 @@ validation checks structure, not roff syntax or the applicability of each
 sentence to each member.
 
 `ListKind` is `Bullet`, `Plain`, or `Ordered { start: Option<u64> }`. Only ordered
-lists carry a start. Its JSON is a tagged object, for example
+lists carry a start. An ordinary list item can carry `layout.markerBodyGapColumns`: the
+native producer proved that its marker and first paragraph ink share a
+device row and measured this many cells between their ink (a positive
+count). This is not an
+indentation hint and does not change structural continuation origins. Reading
+renderers use it when the marker is clipped at the left edge, so the
+shared row and its measured gap survive there, including after excerpt relocation. Without evidence ordinary overlap
+still separates the marker from the body. Markdown remains structural.
+Its JSON is a tagged object, for example
 `"kind":{"kind":"ordered","start":0}`, not a string plus a block-level
 start. Missing/null ordered start is unknown and canonical output omits it;
 display uses one without rewriting the source. `ListKind::ordinal` and

@@ -265,6 +265,7 @@ impl Owner {
                     entry: None,
                     layout: ListItemLayout {
                         spacing_before_lines: Some(0),
+                        ..mant_ir::ListItemLayout::default()
                     },
                 }],
                 layout: LayoutHint::default(),

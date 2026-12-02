@@ -19,6 +19,7 @@ fn ordered_labels_and_item_spacing_keep_hard_row_origins() {
                 .map(|(text, spacing_before_lines)| ListItem {
                     layout: mant_ir::ListItemLayout {
                         spacing_before_lines,
+                        ..mant_ir::ListItemLayout::default()
                     },
                     source: None,
                     entry: None,
@@ -792,4 +793,87 @@ fn ordered_list_markers_saturate_instead_of_overflowing() {
 
     let output = DocumentView::new(&bundle).render(80).text.to_string();
     assert_eq!(output.matches("18446744073709551615. ").count(), 2);
+}
+
+#[test]
+fn a_clipped_ordered_marker_needs_native_evidence_to_keep_its_body_row() {
+    for (parent, evidence, ordinal) in [(0, None, 1), (0, Some(3), 1), (6, Some(3), 10)] {
+        let mut builder = DocumentBuilder::new("ordered-marker-evidence".into(), None);
+        builder.blocks(
+            &[Block::List {
+                kind: ListKind::Ordered {
+                    start: Some(ordinal),
+                },
+                compact: true,
+                items: vec![ListItem {
+                    layout: mant_ir::ListItemLayout {
+                        marker_body_gap_columns: evidence.and_then(std::num::NonZeroU16::new),
+                        ..mant_ir::ListItemLayout::default()
+                    },
+                    source: None,
+                    entry: None,
+                    blocks: vec![Block::Paragraph {
+                        inline_layout: mant_ir::InlineLayout::default(),
+                        children: vec![
+                            Inline::Text {
+                                value: "BODY".into(),
+                            },
+                            Inline::LineBreak {},
+                            Inline::Text {
+                                value: "TAIL".into(),
+                            },
+                        ],
+                        layout: LayoutHint {
+                            indent_columns: 2,
+                            ..LayoutHint::default()
+                        },
+                        source: None,
+                    }],
+                }],
+                layout: LayoutHint {
+                    indent_columns: -3,
+                    ..LayoutHint::default()
+                },
+                source: None,
+            }],
+            parent,
+        );
+        if parent == 0 && evidence.is_some() {
+            let narrow = wrap_line(&builder.lines[0], 6);
+            assert!(narrow.len() > 1);
+            assert!(narrow.iter().all(|line| line.width() <= 6));
+            let ink: String = narrow
+                .iter()
+                .flat_map(|line| line.spans.iter())
+                .flat_map(|span| span.content.chars())
+                .filter(|ch| !ch.is_whitespace())
+                .collect();
+            assert_eq!(ink, "1.BODY");
+        }
+        let actual: Vec<_> = builder
+            .lines
+            .iter()
+            .map(|line| {
+                let body = line
+                    .spans
+                    .iter()
+                    .map(|span| span.content.as_ref())
+                    .collect::<String>();
+                (line.indent, body)
+            })
+            .collect();
+        let expected: &[(usize, &str)] = match (parent, evidence) {
+            (_, None) => &[(0, "1. "), (2, "BODY"), (2, "TAIL")],
+            (0, Some(_)) => &[(0, "1.   BODY"), (2, "TAIL")],
+            (_, Some(_)) => &[(3, "10.   BODY"), (9, "TAIL")],
+        };
+        assert_eq!(
+            actual
+                .iter()
+                .map(|(n, s)| (*n, s.as_str()))
+                .collect::<Vec<_>>(),
+            expected,
+            "{parent}/{evidence:?}"
+        );
+    }
 }

@@ -393,7 +393,7 @@ page-local jumps, prose that resembles a manual name, and physical paths from
 silently changing the documents searched by an agent or frontend.
 
 At a structured integration boundary, `mant-protocol::DocumentResponse` adds
-the exact `mant.document/v0.14` discriminator and producer metadata. `mant.query/v0.14`
+the exact `mant.document/v0.15` discriminator and producer metadata. `mant.query/v0.15`
 combines an optional document response with an optional tldr quick reference
 while preserving their different origins and licences.
 

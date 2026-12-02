@@ -10,13 +10,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum DocumentSchema {
     /// Version 0.14 of the pre-stable structured-document protocol.
-    #[serde(rename = "mant.document/v0.14")]
-    V0Dot14,
+    #[serde(rename = "mant.document/v0.15")]
+    V0Dot15,
 }
 
 impl DocumentSchema {
     /// Serialized identifier of the current document contract.
-    pub const ID: &'static str = "mant.document/v0.14";
+    pub const ID: &'static str = "mant.document/v0.15";
 }
 
 /// Publishing implementation and parser identities recorded in a response.
@@ -181,7 +181,7 @@ impl Producer {
 impl From<&IrDocument> for DocumentResponse {
     fn from(document: &IrDocument) -> Self {
         Self {
-            schema: DocumentSchema::V0Dot14,
+            schema: DocumentSchema::V0Dot15,
             producer: Producer::for_document(document),
             source: document.source.clone(),
             meta: document.meta.clone(),

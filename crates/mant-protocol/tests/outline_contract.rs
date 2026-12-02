@@ -133,7 +133,7 @@ fn excerpt_contract_keeps_breadcrumbs_separate_from_complete_sections() {
     };
     let excerpt = QueryExcerpt {
         display_title: None,
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         address: None,
         semantics_complete: true,
         content_complete: true,
@@ -164,7 +164,7 @@ fn excerpt_contract_keeps_breadcrumbs_separate_from_complete_sections() {
     };
 
     let value = serde_json::to_value(excerpt).expect("excerpt JSON");
-    assert_eq!(value["schema"], "mant.excerpt/v0.14");
+    assert_eq!(value["schema"], "mant.excerpt/v0.15");
     assert_eq!(value["selections"][0]["kind"], "document-section");
     assert_eq!(
         value["selections"][0]["outline"]["ancestors"][0]["path"],
@@ -203,7 +203,7 @@ fn excerpt_contract_can_return_one_semantic_definition() {
     };
     let excerpt = QueryExcerpt {
         display_title: None,
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         label: "demo(1)".to_owned(),
         address: None,
         semantics_complete: true,
@@ -280,7 +280,7 @@ fn document_root_contract_addresses_content_before_the_first_heading() {
     };
     let excerpt = QueryExcerpt {
         display_title: None,
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         label: "guide.md".to_owned(),
         address: None,
         semantics_complete: true,
@@ -347,7 +347,7 @@ fn tldr_uses_the_reserved_zero_path_in_outline_and_excerpt_contracts() {
     };
     let excerpt = QueryExcerpt {
         display_title: None,
-        schema: ExcerptSchema::V0Dot14,
+        schema: ExcerptSchema::V0Dot15,
         label: "demo".to_owned(),
         address: None,
         semantics_complete: true,

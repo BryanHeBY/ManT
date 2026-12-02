@@ -240,13 +240,13 @@ crate::request_wire::request_object!(ScopeQueryRequest, ScopeRequestSchema, scop
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum ScopeQuerySchema {
     /// Version 0.14 of the pre-stable scope-query result.
-    #[serde(rename = "mant.scope-query/v0.14")]
-    V0Dot14,
+    #[serde(rename = "mant.scope-query/v0.15")]
+    V0Dot15,
 }
 
 impl ScopeQuerySchema {
     /// Serialized identifier of the current result contract.
-    pub const ID: &'static str = "mant.scope-query/v0.14";
+    pub const ID: &'static str = "mant.scope-query/v0.15";
 }
 
 /// Typed cross-document edge retained in a resolved scope.
@@ -615,7 +615,7 @@ pub struct ScopeExplanation {
 /// Complete bounded multi-document response.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:scope-query:v0.14"))]
+#[schemars(extend("$id" = "urn:mant:scope-query:v0.15"))]
 pub struct ScopeQueryResponse {
     /// Exact response schema discriminator.
     pub schema: ScopeQuerySchema,

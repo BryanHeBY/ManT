@@ -4,8 +4,8 @@ use super::{
     TextRole, compose_origin, coordinate, padding,
 };
 use mant_ir::geometry::{
-    aligned_definition_term, definition_term_end_padding, list_item_spacing, list_marker,
-    list_marker_width, marker_paragraph_gap,
+    aligned_definition_term, definition_term_end_padding, evidenced_marker_paragraph_gap,
+    list_item_spacing, list_marker, list_marker_width,
 };
 
 impl BlockRenderer<'_> {
@@ -38,11 +38,12 @@ impl BlockRenderer<'_> {
                     ..
                 },
             ) = item.blocks.first()
-                && let Some(gap) = marker_paragraph_gap(
+                && let Some(gap) = evidenced_marker_paragraph_gap(
                     base_indent,
                     marker_width,
                     layout.indent_columns,
                     inline_layout,
+                    item.layout.marker_body_gap_columns,
                 )
             {
                 // The first paragraph's boundary precedes the whole item,

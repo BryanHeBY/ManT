@@ -213,7 +213,15 @@ impl InlineBuilder {
     /// Consume a generated HEAD field whose visible marker belongs to the
     /// `ListKind` owner. Keep delayed glyphs from earlier source, but retire
     /// the marker's own origin/padding and line receipts after its real post.
-    pub(in crate::mandoc) fn execute_structural_marker(&mut self, execute: impl FnOnce(&mut Self)) {
+    pub(in crate::mandoc) fn execute_structural_marker(
+        &mut self,
+        execute: impl FnOnce(&mut Self),
+    ) -> bool {
+        // Admit a marker receipt only if this exact execution paints a
+        // previously empty device row and leaves it open for its BODY.
+        let row_was_empty = self.execution.definition.as_ref().is_some_and(|state| {
+            !state.hang_row.native_row_occupied() && state.field_buffer.is_empty()
+        });
         self.execution.zero_advance.begin_output_owner();
         let marker = format!(
             "{}list-marker:{}",
@@ -229,6 +237,12 @@ impl InlineBuilder {
                 marker
             })
         });
+        row_was_empty
+            && self
+                .execution
+                .definition
+                .as_ref()
+                .is_some_and(|state| state.hang_row.native_row_occupied())
     }
 
     /// Projection-only ownership checkpoint at a semantic wrapper's entry.

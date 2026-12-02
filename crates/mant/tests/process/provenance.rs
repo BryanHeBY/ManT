@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 
 fn assert_process_provenance(source: &str, format: &str, entry: &str, parser: &ParserInfo) {
     for (view, schema, producer) in [
-        (&[][..], "mant.query/v0.14", Some("/document/producer")),
-        (&["--node", "1"], "mant.excerpt/v0.14", Some("/producer")),
+        (&[][..], "mant.query/v0.15", Some("/document/producer")),
+        (&["--node", "1"], "mant.excerpt/v0.15", Some("/producer")),
         (
             &["--explain", entry],
-            "mant.explanation/v0.14",
+            "mant.explanation/v0.15",
             Some("/producer"),
         ),
         (&["--outline"], "mant.outline/v0.14", None),

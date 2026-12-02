@@ -79,12 +79,12 @@ does not execute another query or load content.
 | --- | --- | --- |
 | Process framing | `mant.cli/v0.14` | Advertised by the `mant` executable |
 | Request | `mant.request/v0.14` | Closed input accepted by `--request-json` |
-| Scope request/result | `mant.scope-request/v0.14`, `mant.scope-query/v0.14` | Bounded multi-document search and explanation |
-| Full query | `mant.query/v0.14` | Document plus optional tldr content |
-| Document | `mant.document/v0.14` | Versioned projection of the normalized document |
+| Scope request/result | `mant.scope-request/v0.14`, `mant.scope-query/v0.15` | Bounded multi-document search and explanation |
+| Full query | `mant.query/v0.15` | Document plus optional tldr content |
+| Document | `mant.document/v0.15` | Versioned projection of the normalized document |
 | Catalog | `mant.catalog/v0.14` | Registered Markdown and native-manual discovery |
-| Outline, excerpt, search | `mant.outline/v0.14`, `mant.excerpt/v0.14`, `mant.search/v0.14` | Focused query projections |
-| Explanation | `mant.explanation/v0.14` | Bounded independent name/form/content/relationship evidence |
+| Outline, excerpt, search | `mant.outline/v0.14`, `mant.excerpt/v0.15`, `mant.search/v0.14` | Focused query projections |
+| Explanation | `mant.explanation/v0.15` | Bounded independent name/form/content/relationship evidence |
 | Doctor | `mant.doctor/v1` | Read-only local installation diagnostics |
 | tldr update | `mant.tldr-update/v1` | Explicit native cache-maintenance result |
 
@@ -123,13 +123,13 @@ let request = QueryRequest {
     },
 };
 
-assert_eq!(NATIVE_API_VERSION, "0.14");
+assert_eq!(NATIVE_API_VERSION, "0.15");
 assert_eq!(request.schema, RequestSchema::V0Dot14);
 let _schema = query_request_json_schema();
 ```
 
 The native query family follows `ManT`'s pre-stable minor release line: `ManT`
-0.14.x uses `v0.14`, and patch releases remain backward compatible. Optional
+0.15 makes the five block-carrying response families `v0.15`. Independent schemas retain their discriminator, and patch releases remain backward compatible. Optional
 additions are compatible only at an already open extension point: adding a
 field to a closed object or a variant to a closed enum needs a new family,
 even if the field is optional. Patch releases never change requests, required

@@ -17,7 +17,10 @@ pub use columns::{
 };
 
 mod list;
-pub use list::{list_item_spacing, list_marker, list_marker_width, marker_paragraph_gap};
+pub use list::{
+    evidenced_marker_paragraph_gap, list_item_spacing, list_marker, list_marker_width,
+    marker_paragraph_gap,
+};
 
 mod table;
 mod table_columns;

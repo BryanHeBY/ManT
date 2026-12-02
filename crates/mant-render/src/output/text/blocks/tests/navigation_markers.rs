@@ -76,6 +76,7 @@ fn list(kind: ListKind, blocks: Vec<Block>, item_spacing: Option<u16>) -> Block 
             blocks,
             layout: mant_ir::ListItemLayout {
                 spacing_before_lines: item_spacing,
+                ..mant_ir::ListItemLayout::default()
             },
             source: None,
             entry: None,

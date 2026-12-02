@@ -72,7 +72,7 @@ mod tests {
             origin: mant_ir::MarkdownOrigin::Documents,
         };
         let response = ScopeQueryResponse {
-            schema: ScopeQuerySchema::V0Dot14,
+            schema: ScopeQuerySchema::V0Dot15,
             scope: ResolvedDocumentScope {
                 query: DocumentScope {
                     documents: vec![],

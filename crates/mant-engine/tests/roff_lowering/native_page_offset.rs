@@ -284,3 +284,124 @@ fn mdoc_tag_and_hang_run_in_uses_the_live_body_offset() {
         check(&output, 0);
     }
 }
+
+#[test]
+fn negative_page_offset_keeps_the_native_enum_marker_and_body_on_one_row() {
+    for (offset, list_options, break_before_body, native_rows, reading_rows) in [
+        (
+            "0",
+            "",
+            "",
+            "     1.   BODY\n          TAIL",
+            "1.   BODY\n     TAIL",
+        ),
+        (
+            "-12u",
+            "",
+            "",
+            "    1.   BODY\n         TAIL",
+            "1.   BODY\n    TAIL",
+        ),
+        (
+            "-3n",
+            "",
+            "",
+            "  1.   BODY\n       TAIL",
+            "1.   BODY\n  TAIL",
+        ),
+        (
+            "+3n",
+            "",
+            "",
+            "        1.   BODY\n             TAIL",
+            "   1.   BODY\n        TAIL",
+        ),
+        (
+            "-3n",
+            " -offset 5n",
+            "",
+            "       1.   BODY\n            TAIL",
+            "  1.   BODY\n       TAIL",
+        ),
+        (
+            "-3n",
+            "",
+            ".br\n",
+            "  1.\n       BODY\n       TAIL",
+            // The reading projection already retains a blank for a
+            // leading authored br. Do not reinterpret it as a shared row.
+            "1.\n\n  BODY\n  TAIL",
+        ),
+    ] {
+        let source = format!(
+            ".Dd December 1, 2026\n.Dt P 1\n.Os\n.Sh NAME\n.Nm P\n.Nd pagination review\n.Sh TEST\n.po {offset}\n.Bl -enum -compact{list_options}\n.It\n{break_before_body}BODY\n.br\nTAIL\n.El\n.Sh NEXT\nAFTER\n"
+        );
+        for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+            let native = Renderer::new(format)
+                .with_width(WIDTH)
+                .render_bytes("page-offset.1", source.as_bytes())
+                .unwrap();
+            assert!(
+                native.output.contains(&format!("{native_rows}\n")),
+                "{offset}{list_options} {break_before_body:?} {format:?}: {:?}",
+                native.output
+            );
+        }
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let json = serde_json::to_string(&QueryBundle::from(&content)).unwrap();
+        let restored: ResolvedContent = serde_json::from_str::<QueryBundle>(&json).unwrap().into();
+        assert_eq!(content, restored);
+        let rows = [&content, &restored].map(|content| {
+            let output = mant_render::render_query_man_at_width(content, WIDTH - BODY_GUTTER);
+            let (_, body) = output.split_once("TEST\n").unwrap();
+            let (rows, _) = body.split_once("\nNEXT\n").unwrap();
+            rows.trim_end_matches('\n').to_owned()
+        });
+        assert_eq!(
+            rows, [reading_rows; 2],
+            "{offset}{list_options} {break_before_body:?}"
+        );
+    }
+}
+
+#[test]
+fn empty_and_broken_ordered_siblings_do_not_inherit_native_body_evidence() {
+    let source = b".Dd December 1, 2026\n.Dt P 1\n.Os\n.Sh TEST\n.po -3n\n.Bl -enum -compact\n.It\n.It\nBODY\n.br\nTAIL\n.It\n.br\nSECOND\n.El\n.Sh NEXT\nAFTER\n";
+    for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+        let native = Renderer::new(format)
+            .with_width(WIDTH)
+            .render_bytes("page-offset.1", source)
+            .unwrap();
+        assert!(
+            native
+                .output
+                .contains("  1.\n  2.   BODY\n       TAIL\n  3.\n       SECOND\n"),
+            "{format:?}: {:?}",
+            native.output
+        );
+    }
+    let content = mant_loader::load_roff_bytes(source).unwrap();
+    let doc = content.document.as_ref().unwrap();
+    let items = doc
+        .sections
+        .iter()
+        .flat_map(|section| &section.blocks)
+        .find_map(|block| {
+            if let mant_ir::Block::List { items, .. } = block {
+                Some(items)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| item
+                .layout
+                .marker_body_gap_columns
+                .map(std::num::NonZeroU16::get))
+            .collect::<Vec<_>>(),
+        [None, Some(3), None],
+    );
+}

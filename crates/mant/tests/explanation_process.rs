@@ -124,7 +124,7 @@ fn success(output: &Output) -> Value {
 fn multiple_owners_relations_and_strict_navigation_remain_independent() {
     let root = fixture("owners");
     let result = success(&run(&root, &["first", "--explain=--help"]));
-    assert_eq!(result["schema"], "mant.explanation/v0.14");
+    assert_eq!(result["schema"], "mant.explanation/v0.15");
     assert_eq!(result["total"], 4);
     let evidence = result["evidence"].as_array().unwrap();
     assert!(evidence[3].get("entry").is_none());
@@ -143,7 +143,7 @@ fn multiple_owners_relations_and_strict_navigation_remain_independent() {
     assert_eq!(strict.status.code(), Some(2));
     for id in ["brief", "class-help", "assist"] {
         let read = success(&run(&root, &["first", &format!("--node=id:{id}")]));
-        assert_eq!(read["schema"], "mant.excerpt/v0.14");
+        assert_eq!(read["schema"], "mant.excerpt/v0.15");
         assert_eq!(read["selections"].as_array().unwrap().len(), 1);
     }
     let outline = success(&run(

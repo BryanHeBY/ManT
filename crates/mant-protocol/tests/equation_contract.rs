@@ -59,7 +59,7 @@ fn detached_inline_and_block_equations_reject_inconsistent_projection() {
 fn complete_queries_and_detached_excerpts_use_identical_formula_checks() {
     for value in ["x", "not x"] {
         let mut query: Value = serde_json::from_str(include_str!(
-            "../../../tests/contracts/minimal-query-v0.14.json"
+            "../../../tests/contracts/minimal-query-v0.15.json"
         ))
         .unwrap();
         query["document"]["blocks"] = json!([{"type":"paragraph", "children":[inline(value)]}]);
@@ -67,7 +67,7 @@ fn complete_queries_and_detached_excerpts_use_identical_formula_checks() {
             serde_json::from_value::<QueryBundle>(query).is_ok(),
             value == "x"
         );
-        let excerpt = json!({"schema":"mant.excerpt/v0.14", "label":"formula",
+        let excerpt = json!({"schema":"mant.excerpt/v0.15", "label":"formula",
             "selections":[{"kind":"document-root", "outline":{"node":{
                 "kind":"document-root", "path":"root", "id":"root", "title":"formula"}},
                 "blocks":[{"type":"paragraph", "children":[inline(value)]}]}]});
@@ -82,7 +82,7 @@ fn complete_queries_and_detached_excerpts_use_identical_formula_checks() {
 fn explanation_form_payloads_do_not_bypass_formula_projection_checks() {
     for value in ["x", "not x"] {
         let mut explanation: Value = serde_json::from_str(include_str!(
-            "../../../tests/contracts/explanation-v0.14.json"
+            "../../../tests/contracts/explanation-v0.15.json"
         ))
         .unwrap();
         explanation["evidence"][0]["entry"]["forms"][0]

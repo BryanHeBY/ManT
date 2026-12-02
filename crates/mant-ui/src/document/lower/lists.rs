@@ -9,8 +9,8 @@ use super::super::{
 use super::DocumentBuilder;
 use mant_ir::geometry::{
     aligned_definition_term, compose_origin, coordinate, definition_term_end_padding,
-    list_item_spacing, list_marker, list_marker_width, marker_paragraph_gap, marker_run_in_gap,
-    padding,
+    evidenced_marker_paragraph_gap, list_item_spacing, list_marker, list_marker_width,
+    marker_run_in_gap, padding,
 };
 use mant_ir::{DefinitionItem, ListItem};
 
@@ -32,8 +32,13 @@ impl DocumentBuilder<'_> {
                     layout,
                     ..
                 }) = item.blocks.first()
-                && let Some(gap) =
-                    marker_paragraph_gap(indent, marker_width, layout.indent_columns, inline_layout)
+                && let Some(gap) = evidenced_marker_paragraph_gap(
+                    indent,
+                    marker_width,
+                    layout.indent_columns,
+                    inline_layout,
+                    item.layout.marker_body_gap_columns,
+                )
             {
                 self.run_in_list_paragraph(&item.blocks[0], marker, indent, marker_width, gap);
                 self.blocks(

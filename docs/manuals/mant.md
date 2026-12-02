@@ -1165,7 +1165,7 @@ There is no shorthand, fuzzy search, inferred synonym or command execution.
 Explanation input rejects controls and values over 512 Unicode scalars before
 document resolution; structural selector values are limited to 512 UTF-8 bytes.
 
-Explanation JSON is `mant.explanation/v0.14`, not an excerpt. Check `outcome`
+Explanation JSON is `mant.explanation/v0.15`, not an excerpt. Check `outcome`
 (`evidence` or `no-evidence`), `total`, `returned`, `nextOffset`, independent
 `truncation` flags and diagnostics. The outcome is computed before pagination,
 so an empty later page can still have `outcome: evidence`. The collector keeps
@@ -1449,22 +1449,22 @@ The current protocol descriptor is:
 ```json
 {
   "protocol": "mant.cli/v0.14",
-  "nativeApiVersion": "0.14",
+  "nativeApiVersion": "0.15",
   "requestSchema": "mant.request/v0.14",
-  "querySchema": "mant.query/v0.14",
-  "documentSchema": "mant.document/v0.14",
+  "querySchema": "mant.query/v0.15",
+  "documentSchema": "mant.document/v0.15",
   "outlineSchema": "mant.outline/v0.14",
-  "excerptSchema": "mant.excerpt/v0.14",
-  "explanationSchema": "mant.explanation/v0.14",
+  "excerptSchema": "mant.excerpt/v0.15",
+  "explanationSchema": "mant.explanation/v0.15",
   "searchSchema": "mant.search/v0.14",
   "scopeRequestSchema": "mant.scope-request/v0.14",
-  "scopeQuerySchema": "mant.scope-query/v0.14",
+  "scopeQuerySchema": "mant.scope-query/v0.15",
   "catalogSchema": "mant.catalog/v0.14"
 }
 ```
 
 The native request and response family follows ManT's pre-stable minor release
-line: ManT 0.14.x uses v0.14, and patch releases remain backward compatible.
+line: the native API is v0.15; document-bearing responses use v0.15, while unchanged request, outline, search and catalog schemas keep their own versions. Patch releases remain backward compatible.
 Optional additions require an existing open extension point; new fields in
 closed objects need a new family even when optional. Patch releases do not change requests,
 required fields, tagged unions, or existing field semantics. The

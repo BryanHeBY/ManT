@@ -92,9 +92,9 @@ fn protocol_version_is_a_clean_json_document() {
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("protocol JSON");
     assert_eq!(value["protocol"], "mant.cli/v0.14");
     assert_eq!(value["requestSchema"], "mant.request/v0.14");
-    assert_eq!(value["querySchema"], "mant.query/v0.14");
+    assert_eq!(value["querySchema"], "mant.query/v0.15");
     assert_eq!(value["outlineSchema"], "mant.outline/v0.14");
-    assert_eq!(value["excerptSchema"], "mant.excerpt/v0.14");
+    assert_eq!(value["excerptSchema"], "mant.excerpt/v0.15");
     assert_eq!(value["searchSchema"], "mant.search/v0.14");
 
     for (label, reference) in [

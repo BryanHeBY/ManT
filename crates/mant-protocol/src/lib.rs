@@ -38,7 +38,7 @@ pub use selector::*;
 pub use update::*;
 
 /// Pre-stable native API release line shared by the query protocol family.
-pub const NATIVE_API_VERSION: &str = "0.14";
+pub const NATIVE_API_VERSION: &str = "0.15";
 
 /// Exact process protocol reported by the native CLI boundary.
 pub const CLI_PROTOCOL_VERSION: &str = "mant.cli/v0.14";
@@ -53,7 +53,7 @@ mod tests {
 
     #[test]
     fn native_api_version_is_explicit() {
-        assert_eq!(NATIVE_API_VERSION, "0.14");
+        assert_eq!(NATIVE_API_VERSION, "0.15");
         assert_eq!(CLI_PROTOCOL_VERSION, "mant.cli/v0.14");
     }
 
@@ -64,9 +64,9 @@ mod tests {
                 serde_json::to_value(RequestSchema::V0Dot14),
                 RequestSchema::ID,
             ),
-            (serde_json::to_value(QuerySchema::V0Dot14), QuerySchema::ID),
+            (serde_json::to_value(QuerySchema::V0Dot15), QuerySchema::ID),
             (
-                serde_json::to_value(DocumentSchema::V0Dot14),
+                serde_json::to_value(DocumentSchema::V0Dot15),
                 DocumentSchema::ID,
             ),
             (
@@ -74,7 +74,7 @@ mod tests {
                 OutlineSchema::ID,
             ),
             (
-                serde_json::to_value(ExcerptSchema::V0Dot14),
+                serde_json::to_value(ExcerptSchema::V0Dot15),
                 ExcerptSchema::ID,
             ),
             (
@@ -86,7 +86,7 @@ mod tests {
                 ScopeRequestSchema::ID,
             ),
             (
-                serde_json::to_value(ScopeQuerySchema::V0Dot14),
+                serde_json::to_value(ScopeQuerySchema::V0Dot15),
                 ScopeQuerySchema::ID,
             ),
             (

@@ -13,7 +13,7 @@ fn stdin_protocol_emits_only_compact_query_json() {
     assert_eq!(status, 0);
     assert_eq!(
         output,
-        "{\"schema\":\"mant.query/v0.14\",\"label\":\"git\"}\n"
+        "{\"schema\":\"mant.query/v0.15\",\"label\":\"git\"}\n"
     );
     assert_eq!(diagnostics.len(), 0);
     assert_eq!(host.query_calls.get(), 1);
@@ -69,7 +69,7 @@ fn stdin_requests_select_outline_and_excerpt_projections() {
         );
     assert_eq!(status, 0);
     let excerpt: serde_json::Value = serde_json::from_str(&output).expect("excerpt JSON");
-    assert_eq!(excerpt["schema"], "mant.excerpt/v0.14");
+    assert_eq!(excerpt["schema"], "mant.excerpt/v0.15");
     assert_eq!(excerpt["selections"][0]["outline"]["node"]["path"], "2.1");
     assert_eq!(diagnostics.len(), 0);
     assert_eq!(host.query_calls.get(), 2);
@@ -104,10 +104,10 @@ fn protocol_results_are_stable_json_documents_without_optional_capabilities() {
     assert_eq!(status, 0);
     let value: serde_json::Value = serde_json::from_str(&output).expect("protocol JSON");
     assert_eq!(value["protocol"], CLI_PROTOCOL_VERSION);
-    assert_eq!(value["nativeApiVersion"], "0.14");
+    assert_eq!(value["nativeApiVersion"], "0.15");
     assert_eq!(value["requestSchema"], "mant.request/v0.14");
     assert_eq!(value["outlineSchema"], "mant.outline/v0.14");
-    assert_eq!(value["excerptSchema"], "mant.excerpt/v0.14");
+    assert_eq!(value["excerptSchema"], "mant.excerpt/v0.15");
     assert_eq!(value["searchSchema"], "mant.search/v0.14");
     assert_eq!(value["catalogSchema"], "mant.catalog/v0.14");
     assert_eq!(diagnostics.len(), 0);
@@ -148,7 +148,7 @@ fn generated_schemas_are_json_only_and_side_effect_free() {
 #[test]
 fn deep_generated_responses_reach_the_top_level_schema_diagnostic() {
     let input = format!(
-        "{{\"schema\":\"mant.query/v0.14\",\"result\":{}}}",
+        "{{\"schema\":\"mant.query/v0.15\",\"result\":{}}}",
         "[".repeat(140) + "0" + &"]".repeat(140)
     );
     let Err(error) = read_native_request(&mut input.as_bytes()) else {
@@ -158,6 +158,6 @@ fn deep_generated_responses_reach_the_top_level_schema_diagnostic() {
     assert!(
         error
             .into_message()
-            .contains("unsupported request schema 'mant.query/v0.14'"),
+            .contains("unsupported request schema 'mant.query/v0.15'"),
     );
 }

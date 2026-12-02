@@ -17,14 +17,14 @@ pub const MAX_NODE_SELECTORS: usize = 16;
 /// Exact schema marker for a complete `ManT` query result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum QuerySchema {
-    /// Query envelope built around `mant.document/v0.14`.
-    #[serde(rename = "mant.query/v0.14")]
-    V0Dot14,
+    /// Query envelope built around `mant.document/v0.15`.
+    #[serde(rename = "mant.query/v0.15")]
+    V0Dot15,
 }
 
 impl QuerySchema {
     /// Serialized identifier of the current query response contract.
-    pub const ID: &'static str = "mant.query/v0.14";
+    pub const ID: &'static str = "mant.query/v0.15";
 }
 
 /// Exact schema marker for a native query request.
@@ -183,7 +183,7 @@ crate::request_wire::request_object!(QueryRequest, RequestSchema, input: QueryIn
 /// Versioned full-query result emitted at CLI and request JSON boundaries.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:query:v0.14"))]
+#[schemars(extend("$id" = "urn:mant:query:v0.15"))]
 pub struct QueryBundle {
     /// Exact response schema discriminator.
     pub schema: QuerySchema,
@@ -204,7 +204,7 @@ pub struct QueryBundle {
 impl From<&ResolvedContent> for QueryBundle {
     fn from(content: &ResolvedContent) -> Self {
         Self {
-            schema: QuerySchema::V0Dot14,
+            schema: QuerySchema::V0Dot15,
             label: content.label.clone(),
             address: content.address.clone(),
             document: content.document.as_ref().map(Into::into),

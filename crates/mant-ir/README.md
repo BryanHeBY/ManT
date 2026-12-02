@@ -412,7 +412,7 @@ Strong, emphasis and link wrappers share the owner's row coordinates.
 Version `0.13.0` adds public `first_line_indent_columns` and `alignment` fields
 to `RowLayoutHint`. Update existing Rust literals with explicit values or
 `..Default::default()`. The published `0.12.0` contract remains frozen; native
-wire consumers use the corresponding `mant.document/v0.14` family rather than
+wire consumers use the corresponding `mant.document/v0.15` family rather than
 mixing version markers. Authoritative content, pure `LineBreak {}` and semantic
 binding coordinates remain unchanged.
 

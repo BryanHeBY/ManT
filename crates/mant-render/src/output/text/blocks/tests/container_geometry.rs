@@ -174,6 +174,7 @@ fn ordered_labels_and_item_spacing_keep_hard_row_origins() {
             .into_iter()
             .map(|(text, spacing_before_lines)| ListItem {
                 layout: mant_ir::ListItemLayout {
+                    marker_body_gap_columns: None,
                     spacing_before_lines,
                 },
                 source: None,

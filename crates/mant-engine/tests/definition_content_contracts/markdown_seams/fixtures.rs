@@ -357,6 +357,7 @@ pub(super) fn reference_reading(value: &ResolvedContent) -> String {
                         blocks,
                         layout: ListItemLayout {
                             spacing_before_lines: item.layout.spacing_before_lines,
+                            ..mant_ir::ListItemLayout::default()
                         },
                         source: item.source,
                         entry: None,

@@ -216,6 +216,7 @@ fn content(kind: ListKind, blocks: Vec<Block>, spacing: Option<u16>) -> Resolved
                 blocks,
                 layout: mant_ir::ListItemLayout {
                     spacing_before_lines: spacing,
+                    ..mant_ir::ListItemLayout::default()
                 },
                 source: None,
                 entry: None,

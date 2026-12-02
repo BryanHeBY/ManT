@@ -46,16 +46,16 @@ The current descriptor is:
 ```json
 {
   "protocol": "mant.cli/v0.14",
-  "nativeApiVersion": "0.14",
+  "nativeApiVersion": "0.15",
   "requestSchema": "mant.request/v0.14",
-  "querySchema": "mant.query/v0.14",
-  "documentSchema": "mant.document/v0.14",
+  "querySchema": "mant.query/v0.15",
+  "documentSchema": "mant.document/v0.15",
   "outlineSchema": "mant.outline/v0.14",
-  "excerptSchema": "mant.excerpt/v0.14",
-  "explanationSchema": "mant.explanation/v0.14",
+  "excerptSchema": "mant.excerpt/v0.15",
+  "explanationSchema": "mant.explanation/v0.15",
   "searchSchema": "mant.search/v0.14",
   "scopeRequestSchema": "mant.scope-request/v0.14",
-  "scopeQuerySchema": "mant.scope-query/v0.14",
+  "scopeQuerySchema": "mant.scope-query/v0.15",
   "catalogSchema": "mant.catalog/v0.14"
 }
 ```
@@ -70,20 +70,25 @@ query the manual database, read tldr data, or start the TUI.
 | `mant.cli/v0.14` | One-shot process invocation and stream behavior | `--protocol-version` |
 | `0.14` | Native API release line negotiated by process clients | `nativeApiVersion` |
 | `mant.request/v0.14` | Closed request accepted by `--request-json` | Request `schema` |
-| `mant.query/v0.14` | Complete document plus optional quick reference | Full response `schema` |
-| `mant.document/v0.14` | Source-neutral document response | `QueryBundle.document.schema` |
+| `mant.query/v0.15` | Complete document plus optional quick reference | Full response `schema` |
+| `mant.document/v0.15` | Source-neutral document response | `QueryBundle.document.schema` |
 | `mant.outline/v0.14` | Block-free addressable tree | Outline response `schema` |
-| `mant.excerpt/v0.14` | One or more selected nodes | Excerpt response `schema` |
-| `mant.explanation/v0.14` | Independent bounded semantic evidence | Explanation response `schema` |
+| `mant.excerpt/v0.15` | One or more selected nodes | Excerpt response `schema` |
+| `mant.explanation/v0.15` | Independent bounded semantic evidence | Explanation response `schema` |
 | `mant.search/v0.14` | Search results and pagination | Search response `schema` |
 | `mant.scope-request/v0.14` | Bounded document-set search or explanation | Scope request `schema` |
-| `mant.scope-query/v0.14` | Resolved graph and grouped projection | Scope response `schema` |
+| `mant.scope-query/v0.15` | Resolved graph and grouped projection | Scope response `schema` |
 | `mant.catalog/v0.14` | Local Markdown and manual-page discovery | Catalog response `schema` |
 | `mant.markdown/v2` | Canonical readable Markdown coordinate space | Search `render.schema` |
 | `mant.doctor/v1` | Read-only local installation diagnostics | Doctor report `schema` |
 
-The native query family follows ManT's pre-stable minor release line:
-ManT 0.14.x uses `v0.14`, and patch releases remain backward compatible.
+The native API is now 0.15. The five responses that carry normalized blocks
+(document, query, excerpt, explanation, and scope-query) use `v0.15`.
+Their readers reject old or mixed-family responses; regenerate cached
+structured results from the original source. Requests, outlines, search and
+catalog retain their existing discriminators because their structures did not
+change. Always check the full discriminator, not just the native API version.
+Patch releases remain backward compatible.
 Optional additions are compatible only at existing open extension points;
 new fields in closed objects and new closed-enum variants need a new family.
 Patch releases never change requests,
@@ -176,13 +181,13 @@ document schemas. `--compact` is accepted by all schema commands.
 | `--schema` value | Root title | Root `$id` |
 | --- | --- | --- |
 | `request` | `QueryRequest` | `urn:mant:request:v0.14` |
-| `query` | `QueryBundle` | `urn:mant:query:v0.14` |
+| `query` | `QueryBundle` | `urn:mant:query:v0.15` |
 | `outline` | `QueryOutline` | `urn:mant:outline:v0.14` |
-| `excerpt` | `QueryExcerpt` | `urn:mant:excerpt:v0.14` |
-| `explanation` | `QueryExplanation` | `urn:mant:explanation:v0.14` |
+| `excerpt` | `QueryExcerpt` | `urn:mant:excerpt:v0.15` |
+| `explanation` | `QueryExplanation` | `urn:mant:explanation:v0.15` |
 | `search` | `QuerySearch` | `urn:mant:search:v0.14` |
 | `scope-request` | `ScopeQueryRequest` | `urn:mant:scope-request:v0.14` |
-| `scope-query` | `ScopeQueryResponse` | `urn:mant:scope-query:v0.14` |
+| `scope-query` | `ScopeQueryResponse` | `urn:mant:scope-query:v0.15` |
 | `catalog` | `DocumentCatalog` | `urn:mant:catalog:v0.14` |
 | `doctor` | `DoctorReport` | `urn:mant:doctor:v1` |
 | `tldr-update` | `TldrCacheUpdate` | `urn:mant:tldr-update:v1` |
@@ -471,10 +476,10 @@ does not follow redirect-only `.so` pages.
 
 | `kind` | Additional fields | Defaults and bounds | Response |
 | --- | --- | --- | --- |
-| `full` | None | None | `mant.query/v0.14` |
+| `full` | None | None | `mant.query/v0.15` |
 | `outline` | `entries`, `root`, `references` | Independent entry/reference summaries by default; optional projection and root selector | `mant.outline/v0.14` |
-| `excerpt` | `selectors` | Non-empty node-selector array | `mant.excerpt/v0.14` |
-| `explain` | `entry`, optional `options` | Bounded name/form/entry-coordinate/literal evidence | `mant.explanation/v0.14` |
+| `excerpt` | `selectors` | Non-empty node-selector array | `mant.excerpt/v0.15` |
+| `explain` | `entry`, optional `options` | Bounded name/form/entry-coordinate/literal evidence | `mant.explanation/v0.15` |
 | `search` | Search fields below | Defaults are applied while decoding | `mant.search/v0.14` |
 
 `entries` is a tagged projection. `{"kind":"none"}` emits only section
@@ -726,11 +731,11 @@ Example:
 }
 ```
 
-The response uses `mant.scope-query/v0.14`. Its `scope` field contains the request, ordered resolved documents, unique edges, optional unresolved targets, and the typed traversal frontier. For `result.kind = "search"`, pagination lives under `result.search`: consumers read `result.search.total`, `returned`, `offset`, `truncated`, `nextOffset`, and `documents`. Each document group contains `address`, `depth`, its canonical Markdown `render` coordinate descriptor, `matches`, optional `diagnostics`, and `contentComplete` when false; it has no local pagination fields or nested `mant.search/v0.14` envelope. The search-level `contentComplete` covers all readable scope documents, even those with no hit on this page. Hit `ordinal` values are one-based in the complete unpaginated scope and therefore remain unique across document groups and result pages. Search-level `truncated` describes result pagination, not source content loss. Limit and offset apply globally, not once per document.
+The response uses `mant.scope-query/v0.15`. Its `scope` field contains the request, ordered resolved documents, unique edges, optional unresolved targets, and the typed traversal frontier. For `result.kind = "search"`, pagination lives under `result.search`: consumers read `result.search.total`, `returned`, `offset`, `truncated`, `nextOffset`, and `documents`. Each document group contains `address`, `depth`, its canonical Markdown `render` coordinate descriptor, `matches`, optional `diagnostics`, and `contentComplete` when false; it has no local pagination fields or nested `mant.search/v0.14` envelope. The search-level `contentComplete` covers all readable scope documents, even those with no hit on this page. Hit `ordinal` values are one-based in the complete unpaginated scope and therefore remain unique across document groups and result pages. Search-level `truncated` describes result pagination, not source content loss. Limit and offset apply globally, not once per document.
 
 ```json
 {
-  "schema": "mant.scope-query/v0.14",
+  "schema": "mant.scope-query/v0.15",
   "scope": {
     "query": { "documents": [{ "selector": "git" }], "traversal": { "followLinks": false } },
     "documents": [],
@@ -793,10 +798,10 @@ The CLI constructs the same contract with repeated `--document`, or with one pos
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `schema` | Yes | `mant.query/v0.14` |
+| `schema` | Yes | `mant.query/v0.15` |
 | `label` | Yes | Human-readable source label |
 | `address` | No | Exact registered Markdown source or manual name and section |
-| `document` | No | Normalized `mant.document/v0.14` document |
+| `document` | No | Normalized `mant.document/v0.15` document |
 | `tldr` | No | Normalized external or embedded quick reference |
 
 A successful runtime result contains useful `document`, `tldr`, or both. The
@@ -822,10 +827,10 @@ An abbreviated but structurally valid Markdown result is:
 
 ```json
 {
-  "schema": "mant.query/v0.14",
+  "schema": "mant.query/v0.15",
   "label": "guide.md",
   "document": {
-    "schema": "mant.document/v0.14",
+    "schema": "mant.document/v0.15",
     "producer": {
       "name": "mant",
       "version": "0.14.0",
@@ -863,7 +868,7 @@ to the reusable in-memory IR.
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | Exact `mant.document/v0.14` marker |
+| `schema` | Exact `mant.document/v0.15` marker |
 | `producer` | Publishing implementation, its version, and parser engine |
 | `source` | Original source format and path |
 | `meta` | Normalized title, section, date, volume, OS, architecture, names, and alias target |
@@ -1903,12 +1908,12 @@ destination is only namespace-resolved, with its fragment still unchecked.
 
 ## Excerpt Projection
 
-`mant.excerpt/v0.14` returns complete selected content without returning unrelated
+`mant.excerpt/v0.15` returns complete selected content without returning unrelated
 sections:
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | `mant.excerpt/v0.14` |
+| `schema` | `mant.excerpt/v0.15` |
 | `label` | Query label |
 | `address` | Optional logical namespace for references in selected content |
 | `semanticsComplete` | Same document-wide completeness signal as outline; omitted when true |
@@ -1981,7 +1986,7 @@ previous path point somewhere else; this release has no cross-call stale check.
 
 ## Explanation Evidence
 
-`mant.explanation/v0.14` is independent of strict selection. CLI `--explain`,
+`mant.explanation/v0.15` is independent of strict selection. CLI `--explain`,
 request JSON and MCP `mant_explain` collect the same immutable IR evidence.
 They do not call the unique selector resolver or turn ambiguity errors into
 results. There is no strict-explain mode.

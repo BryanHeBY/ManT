@@ -289,6 +289,7 @@ pub(in crate::mandoc) struct InlineExecutionState {
     pub(in crate::mandoc::inline) settled_boundary_glyph: bool,
     pub(in crate::mandoc) native_word_owner: Option<String>,
     native_owner_serial: u64,
+    pub(in crate::mandoc) structural_marker_body_gap: Option<std::num::NonZeroU16>,
     /// The next native word receipt consumes this exact publication serial.
     navigation_target_word: Option<u64>,
     pub(in crate::mandoc) concat_next_word: bool,

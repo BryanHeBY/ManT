@@ -74,6 +74,7 @@ fn item(name: &str) -> ListItem {
         }],
         layout: ListItemLayout {
             spacing_before_lines: Some(2),
+            marker_body_gap_columns: std::num::NonZeroU16::new(3),
         },
         source: None,
     }
@@ -112,6 +113,10 @@ fn borrowed_serialization_matches_owned_excerpts_and_preserves_ordinals() {
     };
     assert_eq!(kind, ListKind::Ordered { start: Some(8) });
     assert_eq!(items.len(), 1);
+    assert_eq!(
+        items[0].layout.marker_body_gap_columns,
+        std::num::NonZeroU16::new(3)
+    );
     assert_eq!(entries[3].item_index(), 1);
     assert_eq!(entries[0].source(), None);
 }

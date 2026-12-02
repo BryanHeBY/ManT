@@ -99,12 +99,17 @@ pub struct ListItemLayout {
     /// Blank rows before this item; missing/null inherits list compactness.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spacing_before_lines: Option<u16>,
+    /// Observed separation in cells between the marker's final ink and the
+    /// first body ink on the same native row. Absent means no such evidence.
+    /// Zero is not a supported native separator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker_body_gap_columns: Option<std::num::NonZeroU16>,
 }
 
 impl ListItemLayout {
     /// Whether the layout only inherits the containing list's defaults.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.spacing_before_lines.is_none()
+        self.spacing_before_lines.is_none() && self.marker_body_gap_columns.is_none()
     }
 }

@@ -75,9 +75,9 @@ fn request_schema_is_closed_versioned_and_deserialization_oriented() {
 #[test]
 fn response_schemas_follow_the_serialized_wire_shapes() {
     for (schema, marker) in [
-        (query_bundle_json_schema(), "mant.query/v0.14"),
+        (query_bundle_json_schema(), "mant.query/v0.15"),
         (query_outline_json_schema(), "mant.outline/v0.14"),
-        (query_excerpt_json_schema(), "mant.excerpt/v0.14"),
+        (query_excerpt_json_schema(), "mant.excerpt/v0.15"),
         (query_search_json_schema(), "mant.search/v0.14"),
         (document_catalog_json_schema(), "mant.catalog/v0.14"),
     ] {
@@ -92,7 +92,7 @@ fn response_schemas_follow_the_serialized_wire_shapes() {
     assert!(fields.contains(&"label"));
     assert!(!fields.contains(&"document"));
     assert!(!fields.contains(&"tldr"));
-    assert!(encoded_query.contains("mant.document/v0.14"));
+    assert!(encoded_query.contains("mant.document/v0.15"));
     assert!(encoded_query.contains("EntryFacts"));
     assert!(encoded_query.contains("EntryContentSlice"));
     assert!(encoded_query.contains("LinkTarget"));

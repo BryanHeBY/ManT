@@ -57,6 +57,7 @@ pub(super) fn normalize_native_hanging_owners(
             items: vec![mant_ir::ListItem {
                 layout: mant_ir::ListItemLayout {
                     spacing_before_lines: Some(0),
+                    ..mant_ir::ListItemLayout::default()
                 },
                 source: owner_source,
                 entry: Some(facts),
@@ -364,6 +365,7 @@ fn retain_original_hanging_owner(
         items: vec![mant_ir::ListItem {
             layout: mant_ir::ListItemLayout {
                 spacing_before_lines: Some(0),
+                ..mant_ir::ListItemLayout::default()
             },
             source: item.source,
             entry: Some(facts),

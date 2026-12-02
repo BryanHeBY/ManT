@@ -79,12 +79,12 @@ pub struct ExplanationQuery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum ExplanationSchema {
     /// v0.14 explanation family.
-    #[serde(rename = "mant.explanation/v0.14")]
-    V0Dot14,
+    #[serde(rename = "mant.explanation/v0.15")]
+    V0Dot15,
 }
 impl ExplanationSchema {
     /// Serialized discriminator.
-    pub const ID: &'static str = "mant.explanation/v0.14";
+    pub const ID: &'static str = "mant.explanation/v0.15";
 }
 
 /// A normal result outcome, independent of pagination and source coverage.
@@ -308,7 +308,7 @@ pub enum ExplanationContent {
 /// One readable document's independently collected explanation evidence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:explanation:v0.14"))]
+#[schemars(extend("$id" = "urn:mant:explanation:v0.15"))]
 pub struct QueryExplanation {
     /// Source-qualified context shared by the direct owners on this page.
     pub supports: Vec<ExplanationSupport>,

@@ -8,11 +8,11 @@ use mant_protocol::{
 };
 use serde_json::Value;
 
-const MINIMAL_QUERY: &str = include_str!("../../../tests/contracts/minimal-query-v0.14.json");
+const MINIMAL_QUERY: &str = include_str!("../../../tests/contracts/minimal-query-v0.15.json");
 const ROOTED_OUTLINE: &str = include_str!("../../../tests/contracts/rooted-outline-v0.14.json");
-const SCOPE_SEARCH: &str = include_str!("../../../tests/contracts/scope-search-v0.14.json");
-const SCOPE_EXPLAIN: &str = include_str!("../../../tests/contracts/scope-explain-v0.14.json");
-const EXPLANATION: &str = include_str!("../../../tests/contracts/explanation-v0.14.json");
+const SCOPE_SEARCH: &str = include_str!("../../../tests/contracts/scope-search-v0.15.json");
+const SCOPE_EXPLAIN: &str = include_str!("../../../tests/contracts/scope-explain-v0.15.json");
+const EXPLANATION: &str = include_str!("../../../tests/contracts/explanation-v0.15.json");
 
 #[test]
 fn independent_evidence_contract_preserves_ordinary_owners_and_omission_state() {
@@ -87,7 +87,7 @@ fn classified_explanations_have_required_closed_shapes() {
 fn shared_query_fixture_round_trips_without_shape_changes() {
     let query: QueryBundle = serde_json::from_str(MINIMAL_QUERY).expect("valid shared fixture");
 
-    assert_eq!(query.schema, QuerySchema::V0Dot14);
+    assert_eq!(query.schema, QuerySchema::V0Dot15);
     assert_eq!(query.label, "ls");
     let manual = query.document.as_ref().expect("manual document");
     assert_eq!(manual.source.format, SourceFormat::Man);
@@ -235,7 +235,7 @@ fn all_document_derived_responses_reject_contradictory_coverage_summaries() {
     assert_inbound_coverage_contract::<QueryOutline>(outline, "", true);
 
     let excerpt = serde_json::json!({
-        "schema": "mant.excerpt/v0.14",
+        "schema": "mant.excerpt/v0.15",
         "label": "review",
         "selections": []
     });
@@ -310,7 +310,7 @@ fn current_breaking_projection_shapes_have_cross_language_golden_examples() {
 
 #[test]
 fn unknown_query_schema_is_rejected() {
-    let incompatible = MINIMAL_QUERY.replace("mant.query/v0.14", "mant.query/v1");
+    let incompatible = MINIMAL_QUERY.replace("mant.query/v0.15", "mant.query/v1");
     let error = serde_json::from_str::<QueryBundle>(&incompatible).expect_err("unknown schema");
 
     assert!(error.to_string().contains("unknown variant"));
@@ -322,14 +322,15 @@ fn current_query_rejects_released_and_mixed_family_markers() {
         include_str!("../../../tests/contracts/minimal-query-v0.11.json"),
         include_str!("../../../tests/contracts/minimal-query-v0.12.json"),
         include_str!("../../../tests/contracts/minimal-query-v0.13.json"),
+        include_str!("../../../tests/contracts/minimal-query-v0.14.json"),
     ] {
         assert!(serde_json::from_str::<QueryBundle>(legacy).is_err());
     }
-    for family in ["v0.11", "v0.12", "v0.13"] {
+    for family in ["v0.11", "v0.12", "v0.13", "v0.14"] {
         let mixed =
-            MINIMAL_QUERY.replace("mant.document/v0.14", &format!("mant.document/{family}"));
+            MINIMAL_QUERY.replace("mant.document/v0.15", &format!("mant.document/{family}"));
         assert!(serde_json::from_str::<QueryBundle>(&mixed).is_err());
-        let mixed = MINIMAL_QUERY.replace("mant.query/v0.14", &format!("mant.query/{family}"));
+        let mixed = MINIMAL_QUERY.replace("mant.query/v0.15", &format!("mant.query/{family}"));
         assert!(serde_json::from_str::<QueryBundle>(&mixed).is_err());
     }
 }
@@ -560,4 +561,41 @@ fn an_empty_catalog_is_protocol_owned_and_versioned() {
     assert_eq!(catalog.documents.len(), 0);
     assert!(!catalog.truncated);
     assert_eq!(catalog.next_offset, None);
+}
+
+#[test]
+fn v0_15_block_responses_reject_v0_14_even_without_new_placement() {
+    fn rejects_legacy<T: serde::de::DeserializeOwned>(value: Value, schema: &str) {
+        assert!(
+            serde_json::from_value::<T>(value.clone()).is_ok(),
+            "{schema}"
+        );
+        let mut legacy = value;
+        legacy["schema"] = schema.into();
+        assert!(serde_json::from_value::<T>(legacy).is_err(), "{schema}");
+    }
+    let query: Value = serde_json::from_str(MINIMAL_QUERY).unwrap();
+    rejects_legacy::<QueryBundle>(query.clone(), "mant.query/v0.14");
+    rejects_legacy::<mant_protocol::DocumentResponse>(
+        query["document"].clone(),
+        "mant.document/v0.14",
+    );
+    rejects_legacy::<mant_protocol::QueryExplanation>(
+        serde_json::from_str(EXPLANATION).unwrap(),
+        "mant.explanation/v0.14",
+    );
+    rejects_legacy::<ScopeQueryResponse>(
+        serde_json::from_str(SCOPE_EXPLAIN).unwrap(),
+        "mant.scope-query/v0.14",
+    );
+    rejects_legacy::<mant_protocol::QueryExcerpt>(
+        serde_json::json!({
+            "schema": "mant.excerpt/v0.15",
+            "label": "review",
+            "contentComplete": true,
+            "semanticsComplete": true,
+            "selections": [],
+        }),
+        "mant.excerpt/v0.14",
+    );
 }

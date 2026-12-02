@@ -54,6 +54,25 @@ pub fn marker_paragraph_gap(
     super::marker_run_in_gap(origin, marker_width, first)
 }
 
+/// Preserve measured native spacing when clipping the marker at the
+/// reader's left edge would otherwise lose it. Else use ordinary geometry.
+/// The marker text already carries one separator cell.
+#[must_use]
+pub fn evidenced_marker_paragraph_gap(
+    origin: i32,
+    marker_width: usize,
+    paragraph_indent: i32,
+    inline_layout: &InlineLayout,
+    native_gap: Option<std::num::NonZeroU16>,
+) -> Option<usize> {
+    if origin < 0
+        && let Some(gap) = native_gap
+    {
+        return Some(super::padding(i32::from(gap.get() - 1)));
+    }
+    marker_paragraph_gap(origin, marker_width, paragraph_indent, inline_layout)
+}
+
 /// Resolve list or definition item spacing. Explicit zero stays tight;
 /// absent spacing adds one blank row only between noncompact items.
 #[must_use]

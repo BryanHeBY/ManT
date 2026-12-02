@@ -21,6 +21,7 @@ fn container(kind: Container, compact: bool, explicit: Option<u16>, linked: bool
             let item = |blocks, spacing_before_lines| ListItem {
                 blocks,
                 layout: ListItemLayout {
+                    marker_body_gap_columns: None,
                     spacing_before_lines,
                 },
                 source: Some(source(12)),

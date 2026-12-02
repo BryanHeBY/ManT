@@ -21,6 +21,7 @@ fn item(gap: Option<u16>, blocks: Vec<Block>) -> ListItem {
         source: None,
         layout: mant_ir::ListItemLayout {
             spacing_before_lines: gap,
+            ..mant_ir::ListItemLayout::default()
         },
     }
 }

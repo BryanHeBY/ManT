@@ -336,10 +336,10 @@ fn wire_probe(document: &Document) -> bool {
         version: &'static str,
     }
     let query = ProbeQuery {
-        schema: "mant.query/v0.14",
+        schema: "mant.query/v0.15",
         label: "",
         document: ProbeDocument {
-            schema: "mant.document/v0.14",
+            schema: "mant.document/v0.15",
             producer: ProbeProducer {
                 name: "mant",
                 version: "0.12.0",

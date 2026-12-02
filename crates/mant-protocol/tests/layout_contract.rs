@@ -3,7 +3,7 @@ use mant_ir::LayoutHint;
 #[test]
 fn all_inline_owners_preserve_row_presentation_in_the_current_golden_wire() {
     use mant_ir::{Block, TextAlignment};
-    let original = include_str!("../../../tests/contracts/row-presentation-v0.14.json");
+    let original = include_str!("../../../tests/contracts/row-presentation-v0.15.json");
     let query: mant_protocol::QueryBundle = serde_json::from_str(original).unwrap();
     let wire = serde_json::to_string(&query).unwrap();
     let restored: mant_protocol::QueryBundle = serde_json::from_str(&wire).unwrap();
@@ -139,9 +139,9 @@ fn definition_rows_round_trip_through_actual_current_query_json() {
         ),
     ] {
         let input = serde_json::json!({
-            "schema":"mant.query/v0.14", "label":"rows",
+            "schema":"mant.query/v0.15", "label":"rows",
             "document":{
-                "schema":"mant.document/v0.14",
+                "schema":"mant.document/v0.15",
                 "producer":{"name":"test","version":"0"},
                 "source":{"format":"mdoc"}, "meta":{}, "sections":[],
                 "blocks":[{"type":"definition-list","items":[{
@@ -163,7 +163,7 @@ fn definition_rows_round_trip_through_actual_current_query_json() {
         let restored: mant_protocol::QueryBundle =
             serde_json::from_str(&serialized).expect("real JSON round trip");
         let serialized: serde_json::Value = serde_json::to_value(restored).unwrap();
-        assert_eq!(serialized["schema"], "mant.query/v0.14");
+        assert_eq!(serialized["schema"], "mant.query/v0.15");
         let item = &serialized["document"]["blocks"][0]["items"][0];
         let restored_relation = item
             .get("headBodyRelation")
@@ -251,4 +251,21 @@ fn paragraph_continuation_geometry_is_not_omitted() {
             .continuation_indent_columns,
         -3
     );
+}
+
+#[test]
+fn a_native_marker_body_gap_is_optional_but_cannot_be_zero() {
+    use mant_ir::ListItemLayout;
+    for (raw, expected) in [
+        ("{}", None),
+        (r#"{"markerBodyGapColumns":null}"#, None),
+        (
+            r#"{"markerBodyGapColumns":3}"#,
+            std::num::NonZeroU16::new(3),
+        ),
+    ] {
+        let layout: ListItemLayout = serde_json::from_str(raw).unwrap();
+        assert_eq!(layout.marker_body_gap_columns, expected);
+    }
+    assert!(serde_json::from_str::<ListItemLayout>(r#"{"markerBodyGapColumns":0}"#).is_err());
 }

@@ -357,19 +357,19 @@ impl OutlineNode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum ExcerptSchema {
     /// Version 0.14 of the pre-stable excerpt protocol.
-    #[serde(rename = "mant.excerpt/v0.14")]
-    V0Dot14,
+    #[serde(rename = "mant.excerpt/v0.15")]
+    V0Dot15,
 }
 
 impl ExcerptSchema {
     /// Serialized identifier of the current excerpt contract.
-    pub const ID: &'static str = "mant.excerpt/v0.14";
+    pub const ID: &'static str = "mant.excerpt/v0.15";
 }
 
 /// One or more independently selected nodes from a complete query.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:excerpt:v0.14"))]
+#[schemars(extend("$id" = "urn:mant:excerpt:v0.15"))]
 pub struct QueryExcerpt {
     /// Exact response schema discriminator.
     pub schema: ExcerptSchema,

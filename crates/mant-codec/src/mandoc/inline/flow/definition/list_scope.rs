@@ -53,6 +53,14 @@ impl InlineBuilder {
         ));
     }
 
+    /// Clear an older It receipt or remember only this marker's live row.
+    pub(in crate::mandoc) fn remember_structural_list_marker(&mut self, painted: bool) {
+        let depth = self.execution.native_field_scope_depth;
+        self.definition_state_mut()
+            .hang_row
+            .structural_marker_body_depth = painted.then_some((depth, false));
+    }
+
     /// The structural BODY owns its source offset. HEAD's native minbl
     /// remains in the device row, but its prepaid inline padding belonged
     /// to the retired marker projection and cannot be emitted a second time.
@@ -61,9 +69,18 @@ impl InlineBuilder {
         saved: NestedListScope,
         width_units: usize,
         offset_units: i32,
+        ordered_marker: bool,
     ) {
         self.enter_nested_list_body(saved, width_units, offset_units, 0);
         self.execution.pending_field_spaces = 0;
+        let depth = self.execution.native_field_scope_depth;
+        let row = &mut self.definition_state_mut().hang_row;
+        // Only a still-live receipt from our HEAD can become eligible.
+        // BODY-node entry may already have ended or added ink to that row.
+        row.structural_marker_body_depth = (ordered_marker
+            && row.structural_marker_body_depth == Some((depth, false))
+            && row.native_row_occupied())
+        .then_some((depth, true));
     }
 
     /// Generated It HEAD words share native input with authored delimiters.

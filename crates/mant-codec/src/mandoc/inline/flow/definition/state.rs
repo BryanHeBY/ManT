@@ -201,6 +201,8 @@ pub(in crate::mandoc::inline::flow) struct HangNativeRow {
     pub(in crate::mandoc::inline::flow) suppress_next_auto_space: bool,
     pub(in crate::mandoc::inline::flow) margin_flush_seen: bool,
     pub(in crate::mandoc::inline::flow) open_head_ink: Option<OpenHeadInk>,
+    /// An ordered structural marker awaiting ink in its own BODY scope.
+    pub(super) structural_marker_body_depth: Option<(usize, bool)>,
 }
 
 #[derive(Clone)]
@@ -312,6 +314,7 @@ impl HangNativeRow {
 
     pub(in crate::mandoc::inline::flow) fn endline(&mut self) {
         self.expire_open_head_ink();
+        self.structural_marker_body_depth = None;
         self.viscol = 0;
         self.page_origin_printed = false;
         self.unprojected_origin_units = 0;
