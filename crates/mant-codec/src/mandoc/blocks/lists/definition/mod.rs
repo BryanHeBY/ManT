@@ -157,6 +157,71 @@ fn apply_executed_head_geometry(
     }
 }
 
+struct ExecutedDefinitionHead {
+    finished: crate::mandoc::formatter::FinishedInlineLine,
+    run_in_execution: Option<RunInExecution>,
+    completed_head_rows: u16,
+    carried_head_rows: u16,
+    head_source_continues: bool,
+}
+
+fn execute_definition_head(
+    node: &Node,
+    head_nodes: crate::mandoc::source_context::HeadNodes<'_>,
+    context: &LoweringContext<'_>,
+    flow: DefinitionFlow,
+    session: DefinitionSession,
+    geometry: &mut crate::mandoc::layout::DefinitionGeometry,
+    formatter: &mut crate::mandoc::formatter::FormatterState,
+) -> ExecutedDefinitionHead {
+    let man_node = context.macro_set == libmandoc_rs::MacroSet::Man;
+    let page_offset_before_head = formatter.page_offset_origin_changes();
+    let head_origin_before = formatter.row_presentation.offset_shift;
+    let (finished, run_in_execution) = lower_definition_head(
+        head_nodes,
+        context,
+        flow,
+        geometry.native_head_field_units,
+        formatter,
+    )
+    .into_parts();
+    let (completed_head_rows, carried_head_rows) = formatter.definition_head_completed_empty_rows();
+    let tp_head_moved_left = node.macro_token.as_ref() == Some(&Man(ManMacro::Tp))
+        && formatter.page_offset_origin_changes() != page_offset_before_head
+        && formatter.row_presentation.offset_shift < head_origin_before;
+    session.restore_head(formatter);
+    // TERMP_NONEWLINE survives the HEAD output drain. It is the execution
+    // evidence that the first no-fill BODY row still belongs on that line.
+    let head_source_continues = formatter.execution.source_row_continues();
+    if man_node {
+        handoff_man_definition_head(formatter);
+    }
+    apply_executed_head_geometry(
+        geometry,
+        &finished,
+        !man_node || formatter.page_offset_origin_changes() != page_offset_before_head,
+    );
+    if tp_head_moved_left
+        && !finished.definition_field_exited
+        && matches!(
+            geometry.placement,
+            crate::mandoc::layout::TermPlacement::Fit
+        )
+    {
+        // .po moved the active HEAD's left edge; pre_TP's BODY edge
+        // did not move. Do not reapply the original, narrower fit
+        // test once the native field accepted the term on this row.
+        geometry.placement = crate::mandoc::layout::TermPlacement::RunIn;
+    }
+    ExecutedDefinitionHead {
+        finished,
+        run_in_execution,
+        completed_head_rows,
+        carried_head_rows,
+        head_source_continues,
+    }
+}
+
 // Keep the native HEAD/BODY checkpoint decisions in source execution order.
 pub(super) fn definition_item(
     node: &Node,
@@ -173,27 +238,20 @@ pub(super) fn definition_item(
     let body = first_part_children(node, NodeKind::Body);
     let man_node = context.macro_set == libmandoc_rs::MacroSet::Man;
     let session = enter_definition_item(node, formatter, man_node, indent_columns);
-    let page_offset_before_head = formatter.page_offset_origin_changes();
-    let (finished, run_in_execution) = lower_definition_head(
+    let ExecutedDefinitionHead {
+        finished,
+        run_in_execution,
+        completed_head_rows,
+        carried_head_rows,
+        head_source_continues,
+    } = execute_definition_head(
+        node,
         head_nodes,
         context,
         flow,
-        geometry.native_head_field_units,
-        formatter,
-    )
-    .into_parts();
-    let (completed_head_rows, carried_head_rows) = formatter.definition_head_completed_empty_rows();
-    session.restore_head(formatter);
-    // TERMP_NONEWLINE survives the HEAD output drain. It is the execution
-    // evidence that the first no-fill BODY row still belongs on that line.
-    let head_source_continues = formatter.execution.source_row_continues();
-    if man_node {
-        handoff_man_definition_head(formatter);
-    }
-    apply_executed_head_geometry(
+        session,
         &mut geometry,
-        &finished,
-        !man_node || formatter.page_offset_origin_changes() != page_offset_before_head,
+        formatter,
     );
     let (mut terms, closed_head_row) = normalize_executed_definition_head(
         finished.output,

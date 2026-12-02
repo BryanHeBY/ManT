@@ -111,3 +111,30 @@ fn page_offset_moves_table_and_equation_with_the_following_text() {
         assert_eq!(column(&new, "TAIL"), column(&old, "TAIL") + 3, "{kind}");
     }
 }
+
+#[test]
+fn left_page_offset_inside_tp_keeps_the_term_and_body_on_one_row() {
+    let source = b".TH P 1\n.SH TEST\n.RS 4n\n.TP 7n\n.po -2n\nABCDE FG\nBODY\n.br\nTAIL\n.RE\n";
+    for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+        let native = Renderer::new(format)
+            .with_width(WIDTH)
+            .render_bytes("page-offset.1", source)
+            .unwrap();
+        assert!(
+            native
+                .output
+                .lines()
+                .any(|row| row.contains("ABCDE FG") && row.contains("BODY")),
+            "{format:?}: {:?}",
+            native.output
+        );
+    }
+    let content = mant_loader::load_roff_bytes(source).unwrap();
+    let rendered = mant_render::render_query_man_at_width(&content, WIDTH - BODY_GUTTER);
+    assert!(
+        rendered
+            .lines()
+            .any(|row| row.contains("ABCDE FG") && row.contains("BODY")),
+        "{rendered:?}"
+    );
+}
