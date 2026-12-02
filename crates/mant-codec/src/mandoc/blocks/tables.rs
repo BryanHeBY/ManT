@@ -169,6 +169,13 @@ pub(super) fn append_table_row(
         // structurally inconsistent foreign snapshot as printable contents.
         return;
     }
+    // The table starts at the live term origin, while its cells use
+    // independent local formatter scopes (CVS tbl_term.c).
+    let origin = context.offset_indent(
+        node,
+        indent_columns,
+        crate::mandoc::layout::Distance::from_basic_units(formatter.row_presentation.offset_shift),
+    );
     let cells = cells::lower_cells(
         node,
         &kind,
@@ -209,7 +216,7 @@ pub(super) fn append_table_row(
             column_count: node.table_column_count,
             column_preferences: mant_ir::ColumnPreferences::default(),
             rows: vec![row],
-            layout: layout(indent_columns),
+            layout: layout(origin),
             source: source_span(node),
         });
     }

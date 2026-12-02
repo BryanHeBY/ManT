@@ -60,3 +60,54 @@ fn page_offset_preserves_native_rows_and_query_roundtrip() {
         },
     );
 }
+#[test]
+fn page_offset_moves_table_and_equation_with_the_following_text() {
+    fn column(output: &str, marker: &str) -> usize {
+        let line = output
+            .lines()
+            .find(|line| line.contains(marker))
+            .expect("visible source marker");
+        line.len() - line.trim_start_matches(' ').len()
+    }
+
+    for (kind, block, marker) in [
+        ("table", ".TS\nl.\nCELL\n.TE\n", "CELL"),
+        ("equation", ".EQ\nXYZ\n.EN\n", "XYZ"),
+    ] {
+        let content = |offset| format!(".TH P 1\n.SH TEST\n{offset}{block}.br\nTAIL\n");
+        let baseline = content("");
+        let shifted = content(".po +3n\n");
+        for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+            let native = |source: &str| {
+                Renderer::new(format)
+                    .with_width(WIDTH)
+                    .render_bytes("page-offset.1", source.as_bytes())
+                    .unwrap()
+                    .output
+            };
+            let old = native(&baseline);
+            let new = native(&shifted);
+            // Native equations can use backspaces to underline their glyphs.
+            let native_marker = if kind == "equation" { "X" } else { marker };
+            assert_eq!(
+                column(&new, native_marker),
+                column(&old, native_marker) + 3,
+                "{kind}/{format:?}"
+            );
+            assert_eq!(
+                column(&new, "TAIL"),
+                column(&old, "TAIL") + 3,
+                "{kind}/{format:?}"
+            );
+        }
+
+        let product = |source: &str| {
+            let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+            mant_render::render_query_man_at_width(&content, WIDTH - BODY_GUTTER)
+        };
+        let old = product(&baseline);
+        let new = product(&shifted);
+        assert_eq!(column(&new, marker), column(&old, marker) + 3, "{kind}");
+        assert_eq!(column(&new, "TAIL"), column(&old, "TAIL") + 3, "{kind}");
+    }
+}

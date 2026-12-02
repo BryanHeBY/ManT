@@ -69,6 +69,20 @@ impl StructuralLowerer<'_, '_, '_> {
         );
     }
 
+    fn lower_equation(&mut self, node: &Node) {
+        // The equation emits at the live term origin without changing
+        // the inherited origin of following source rows.
+        let origin = self.context.offset_indent(
+            node,
+            self.indent_columns,
+            crate::mandoc::layout::Distance::from_basic_units(
+                self.formatter.row_presentation.offset_shift,
+            ),
+        );
+        self.output
+            .push(equation_block(node, origin, self.formatter));
+    }
+
     pub(super) fn push(
         &mut self,
         node: &Node,
@@ -210,10 +224,7 @@ impl StructuralLowerer<'_, '_, '_> {
                 table_embedding,
                 self.formatter,
             ),
-            _ if node.kind == NodeKind::Equation => {
-                self.output
-                    .push(equation_block(node, self.indent_columns, self.formatter));
-            }
+            _ if node.kind == NodeKind::Equation => self.lower_equation(node),
             _ => lower_structural_fallback(
                 self.output,
                 node,
