@@ -162,6 +162,13 @@ impl InlineExecutionState {
     }
 
     pub(in crate::mandoc) fn exit_native_field_scope(&mut self) {
+        if let Some(state) = &mut self.definition
+            && state
+                .shared_body_page_entry
+                .is_some_and(|(depth, _, _)| depth == self.native_field_scope_depth)
+        {
+            state.shared_body_page_entry = None;
+        }
         self.native_field_scope_depth = self.native_field_scope_depth.saturating_sub(1);
         // Every scoped caller exits after its real BODY post consumed the
         // native field. Subsequent ordinary words use the normal input

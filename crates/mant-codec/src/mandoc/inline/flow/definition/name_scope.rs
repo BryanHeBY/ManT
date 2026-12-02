@@ -214,6 +214,17 @@ impl super::super::InlineExecutionState {
         }
     }
 
+    pub(in crate::mandoc) fn watch_shared_definition_body_origin(&mut self) {
+        let entry = (
+            self.native_field_scope_depth,
+            self.page_offset_origin_changes(),
+            self.row_presentation.offset_shift,
+        );
+        if let Some(state) = &mut self.definition {
+            state.shared_body_page_entry = Some(entry);
+        }
+    }
+
     /// Nm BODY's structural coordinate base survives later native breaks.
     /// Only a real still-open HEAD row needs its padding inside the combined
     /// paragraph (term.c:113-116,233-253,397-434), rather than list placement.

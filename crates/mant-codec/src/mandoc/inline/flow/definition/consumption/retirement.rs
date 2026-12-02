@@ -15,7 +15,10 @@
 
 //! Commit consumed device positions and retire the field's input ownership.
 
-use super::super::{device::NativeFieldDevice, flush::FieldFlushBoundary};
+use super::super::{
+    device::{NativeFieldDevice, NativeFieldEmission},
+    flush::FieldFlushBoundary,
+};
 use crate::mandoc::inline::flow::{InlineBuilder, output::row_origins};
 
 impl InlineBuilder {
@@ -123,6 +126,13 @@ impl InlineBuilder {
             if let Some(device) = device {
                 if device.ends_row || !device.loop_rows.is_empty() {
                     state.hang_row.expire_open_head_ink();
+                }
+                if (device.emission == NativeFieldEmission::Printed || device.ends_row)
+                    && state.shared_body_page_entry.is_some_and(|(depth, _, _)| {
+                        depth == self.execution.native_field_scope_depth
+                    })
+                {
+                    state.shared_body_page_entry = None;
                 }
                 state.field_buffer.set_tab_offset(device.tab_offset);
                 // Every real flush owns the final device position, including

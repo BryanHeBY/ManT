@@ -213,3 +213,74 @@ fn mdoc_enum_continuations_keep_the_device_origin_of_their_list() {
         );
     }
 }
+
+#[test]
+fn mdoc_tag_and_hang_run_in_uses_the_live_body_offset() {
+    // Both pinned pristine profiles agree: termp_it_pre(BODY) sets the
+    // field origin, then roff_term_pre_po moves it. term_flushln respects
+    // its own minimum gap on a shared row; an actual .br must still split.
+    for (style, request, expected, tail) in [
+        ("tag", ".po -3n\n", "     LABEL  BODY", "           TAIL"),
+        ("hang", ".po -3n\n", "     LABEL BODY", "           TAIL"),
+        (
+            "tag",
+            ".po -12u\n",
+            "     LABEL   BODY",
+            "             TAIL",
+        ),
+        (
+            "hang",
+            ".po -12u\n",
+            "     LABEL   BODY",
+            "             TAIL",
+        ),
+        ("tag", "", "     LABEL    BODY", "              TAIL"),
+        ("hang", "", "     LABEL    BODY", "              TAIL"),
+        (
+            "tag",
+            ".po +3n\n",
+            "     LABEL       BODY",
+            "                 TAIL",
+        ),
+        (
+            "hang",
+            ".po +3n\n",
+            "     LABEL       BODY",
+            "                 TAIL",
+        ),
+        (
+            "tag",
+            ".po -3n\n.br\n",
+            "           BODY",
+            "           TAIL",
+        ),
+        (
+            "hang",
+            ".po -3n\n.br\n",
+            "           BODY",
+            "           TAIL",
+        ),
+    ] {
+        let source = format!(
+            ".Dd December 1, 2026\n.Dt P 1\n.Os\n.Sh NAME\n.Nm P\n.Nd pagination review\n.Sh TEST\n.Bl -{style} -width 7n -offset 5n -compact\n.It LABEL\n{request}BODY\n.br\nTAIL\n.El\n.Sh NEXT\nAFTER\n"
+        );
+        let check = |output: &str, margin| {
+            assert!(
+                [expected, tail, "AFTER"]
+                    .into_iter()
+                    .all(|row| { output.lines().any(|line| line.get(margin..) == Some(row)) }),
+                "{style} {request:?}: {output:?}"
+            );
+        };
+        for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+            let native = Renderer::new(format)
+                .with_width(WIDTH)
+                .render_bytes("page-offset.1", source.as_bytes())
+                .unwrap();
+            check(&native.output, BODY_GUTTER);
+        }
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let output = mant_render::render_query_man_at_width(&content, WIDTH - BODY_GUTTER);
+        check(&output, 0);
+    }
+}

@@ -343,6 +343,27 @@ impl InlineBuilder {
                 self.printed_row_origin(print.start, print.end, print.origin_units)
         {
             sweep.row_origins.push(origin);
+        } else if print.first
+            && sweep.printed_row.is_some()
+            && state
+                .shared_body_page_entry
+                .is_some_and(|(depth, epoch, shift)| {
+                    depth == self.execution.native_field_scope_depth
+                        && self.execution.page_offset_origin_changes() != epoch
+                        && sweep.presentation.offset_shift < shift
+                })
+            && let Some(origin) = self.printed_row_origin(
+                print.start,
+                print.end,
+                sweep
+                    .presentation
+                    .device_column(sweep.viscol)
+                    .saturating_add(i64::try_from(print.padding_units).unwrap_or(i64::MAX)),
+            )
+        {
+            // The accepted run-in placement already includes native minbl.
+            // Preserve its signed displacement from the unshifted BODY.
+            sweep.row_origins.push(origin);
         } else if sweep.printed_row.is_some()
             && let Some(padding) =
                 self.printed_field_padding(print.start, print.end, print.padding_units)

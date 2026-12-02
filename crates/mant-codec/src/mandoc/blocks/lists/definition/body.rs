@@ -95,6 +95,16 @@ pub(super) fn enter_definition_body(
             builder
                 .execution
                 .enter_definition_body_origin(body_origin.physical_basic_units());
+            if head_open
+                && flow.shares_pending_term_row
+                && matches!(
+                    flow.head.author_break_effect(),
+                    crate::mandoc::inline::AuthorBreakEffect::Field { flags, .. }
+                        if flags.contains(crate::mandoc::inline::FieldFlag::Brind)
+                )
+            {
+                builder.execution.watch_shared_definition_body_origin();
+            }
             builder.observe_no_fill_source_lines(false);
         });
     }

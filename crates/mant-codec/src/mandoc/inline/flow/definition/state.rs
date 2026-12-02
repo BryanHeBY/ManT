@@ -87,6 +87,8 @@ pub(in crate::mandoc::inline::flow) struct DefinitionFieldState {
     /// The normal BODY origin is already expressed by its block placement.
     /// Same-row padding can instead belong to an inline HEAD/BODY owner.
     pub(in crate::mandoc::inline::flow) declared_body_origin: Option<BodyOriginProjection>,
+    /// Native scope depth, page-offset epoch and shift at a detached BODY’s open HEAD handoff.
+    pub(in crate::mandoc::inline::flow) shared_body_page_entry: Option<(usize, u64, i32)>,
     /// `TERMP_NOPAD`, consumed by the next real `term_flushln`, not an IR drain.
     pub(in crate::mandoc::inline::flow) no_pad: bool,
     pub(in crate::mandoc::inline::flow) run_in_boundaries: Vec<super::run_in::PendingRunInBoundary>,
