@@ -86,14 +86,18 @@ pub(in crate::mandoc::blocks) fn lower_mdoc_list(
         // than shifting only the label and leaving the visible marker at
         // the old origin (termp_it_pre HEAD/BODY offset, mdoc_term.c:874).
         // The independent ti remains live until the actual BODY endline.
+        let presentation = &mut formatter.row_presentation;
+        let shift = std::mem::take(&mut presentation.offset_shift);
         let shifted_indent = context.offset_indent(
             node,
             list_indent,
-            crate::mandoc::layout::Distance::from_basic_units(
-                formatter.row_presentation.offset_shift,
-            ),
+            crate::mandoc::layout::Distance::from_basic_units(shift),
         );
-        formatter.row_presentation.offset_shift = 0;
+        // Keep field execution and structural output in the same coordinate
+        // system. The field scope pins its parent; rebasing only the IR makes
+        // accepted BODY continuation receipts subtract the inherited shift.
+        // The enclosing mdoc node restores parent/offset, not the ti register.
+        presentation.parent = presentation.parent.saturating_add(shift);
         lower_mdoc_plain_list(
             node,
             items,

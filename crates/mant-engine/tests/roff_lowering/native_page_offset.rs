@@ -172,3 +172,44 @@ fn relative_indent_uses_the_live_origin_until_the_device_retires_temporary_inden
         assert_eq!(columns(&rendered, 0), expected, "{control}");
     }
 }
+
+#[test]
+fn mdoc_enum_continuations_keep_the_device_origin_of_their_list() {
+    // Pinned mdoc_term.c::termp_it_pre sets HEAD and BODY origins from
+    // the same live offset. Confirm both hard rows, then a sibling and
+    // the first text after Bl's post/restore, in both character profiles.
+    for (request, options, expected) in [
+        ("", "", [0, 5, 0, 5, 0]),
+        (".po +12u\n", "", [0, 5, 0, 5, 0]),
+        (".po +3n\n", "", [3, 8, 3, 8, 3]),
+        (".po +3n\n", " -offset 4n -width 5n", [7, 14, 7, 14, 3]),
+    ] {
+        let source = format!(
+            ".Dd December 2, 2026\n.Dt P 1\n.Os\n.Sh DESCRIPTION\n{request}.Bl -enum -compact{options}\n.It\nBODY\n.br\nTAIL\n.It\nSECOND\n.br\nLAST\n.El\n.No AFTER\n"
+        );
+        let columns = |output: &str, gutter| {
+            ["BODY", "TAIL", "SECOND", "LAST", "AFTER"].map(|marker| {
+                let row = output.lines().find(|row| row.ends_with(marker)).unwrap();
+                (row.len() - row.trim_start().len()) - gutter
+            })
+        };
+        for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+            let native = Renderer::new(format)
+                .with_width(WIDTH)
+                .render_bytes("page-offset.1", source.as_bytes())
+                .unwrap();
+            assert_eq!(
+                columns(&native.output, BODY_GUTTER),
+                expected,
+                "{request}{options}"
+            );
+        }
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let rendered = mant_render::render_query_man_at_width(&content, WIDTH - BODY_GUTTER);
+        assert_eq!(
+            columns(&rendered, 0),
+            expected,
+            "{request}{options}: {rendered:?}"
+        );
+    }
+}
