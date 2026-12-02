@@ -138,3 +138,37 @@ fn left_page_offset_inside_tp_keeps_the_term_and_body_on_one_row() {
         "{rendered:?}"
     );
 }
+
+#[test]
+fn relative_indent_uses_the_live_origin_until_the_device_retires_temporary_indent() {
+    // Pinned pristine mandoc ASCII and UTF-8 agree: man_term.c::pre_in adds
+    // to the live offset after term_newln; term_ascii.c consumes ti only
+    // when a device endline really occurs. Canceling page offsets is inert.
+    for (control, expected) in [
+        (".ti +3n\n.in +1n", [8, 5]),
+        (".po +2n\n.po\n.ti +3n\n.in +1n", [8, 5]),
+        (".ti +3n\nBEFORE\n.br\n.in +1n", [5, 5]),
+        (".ti +3n\n.in nope", [7, 4]),
+        (".ti +3n\n.in 12n", [7, 4]),
+        (".in +1n", [5, 5]),
+        (".po +2n\n.ti +3n\n.in +1n", [10, 7]),
+    ] {
+        let source = format!(".TH P 1\n.SH TEST\n.in 9n\n{control}\nMARK\n.br\nTAIL\n");
+        let columns = |output: &str, gutter| {
+            ["MARK", "TAIL"].map(|marker| {
+                let row = output.lines().find(|line| line.trim() == marker).unwrap();
+                (row.len() - row.trim_start().len()) - gutter
+            })
+        };
+        for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+            let native = Renderer::new(format)
+                .with_width(WIDTH)
+                .render_bytes("temporary-indent.1", source.as_bytes())
+                .unwrap();
+            assert_eq!(columns(&native.output, BODY_GUTTER), expected, "{control}");
+        }
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let rendered = mant_render::render_query_man_at_width(&content, WIDTH - BODY_GUTTER);
+        assert_eq!(columns(&rendered, 0), expected, "{control}");
+    }
+}

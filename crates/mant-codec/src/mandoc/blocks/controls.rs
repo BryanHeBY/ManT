@@ -108,26 +108,22 @@ impl super::BlockLowerer<'_, '_> {
             self.state.flush_preformatted();
             self.state.flush_paragraph();
             let current = self.state.source_indent();
-            let prior_page_change = self.state.formatter.page_offset_origin_changes() != 0;
+            let live_shift = self.state.formatter.row_presentation.offset_shift;
             let next = node
                 .children
                 .first()
                 .and_then(|node| node.text.as_deref())
                 .map_or(Some(self.indent_columns.macro_origin()), |argument| {
-                    let Some(mut distance) = self.context.checked_distance(node, argument) else {
-                        // A rejected native operand preserves the live offset.
-                        return (!prior_page_change).then_some(current);
-                    };
+                    // pre_in() leaves the actual offset alone on an invalid operand.
+                    let distance = self.context.checked_distance(node, argument)?;
                     Some(if argument.starts_with(['+', '-']) {
-                        // pre_in() adds to the live offset, after term_newln
-                        // retires the temporary correction. set_source_indent
-                        // then installs that value without clearing po history.
-                        if prior_page_change {
-                            let shift = self.state.formatter.row_presentation.offset_shift;
-                            distance = distance
-                                .add(crate::mandoc::layout::Distance::from_basic_units(shift))
-                                .0;
-                        }
+                        // pre_in() adds to the live offset after term_newln. If no
+                        // physical row ended, ascii_endline() has not consumed ti.
+                        let distance = distance
+                            .add(crate::mandoc::layout::Distance::from_basic_units(
+                                live_shift,
+                            ))
+                            .0;
                         self.context.offset_indent(node, current, distance)
                     } else {
                         current.absolute(distance)
