@@ -135,7 +135,7 @@ fn rfc_link_clicks_keep_surviving_prior_writer_outside_the_label() {
                 );
             }
             click(&mut app, column + 3, row);
-            assert!(opened_targets(&mut app).is_empty());
+            assert_eq!(opened_targets(&mut app), Vec::<String>::new());
             select_span(&mut app, column, row, column + 6, None);
             assert_eq!(
                 copied_selections(&mut app, |request| match request {
