@@ -16,6 +16,7 @@
 //! Actual accepted field printing and stable output-origin receipts.
 
 use super::super::super::InlineBuilder;
+use super::super::super::field_buffer::FieldCell;
 use super::super::state::NoBreakField;
 use super::{LoopRowEnd, NativeFieldEmission, NativeFieldPrint, NativeFieldSweep};
 
@@ -328,8 +329,18 @@ impl InlineBuilder {
                 && state.hang_row.structural_marker_body_depth
                     == Some((self.execution.native_field_scope_depth, true))
                 && matches!(
-                    state.field_buffer.cells().get(print.start),
-                    Some(super::super::super::field_buffer::FieldCell::Graph { .. })
+                    state.field_buffer.cells()[print.start..print.end]
+                        .iter()
+                        .find(|cell| !matches!(
+                            cell,
+                            FieldCell::ZeroWidthGraph
+                                | FieldCell::BreakMarker
+                                | FieldCell::Breakpoint
+                                | FieldCell::BreakableBlank
+                                | FieldCell::Tab
+                                | FieldCell::TabReference
+                        )),
+                    Some(FieldCell::Graph { .. } | FieldCell::Hyphen)
                 )
             {
                 // Only a first accepted BODY graph on the still occupied
@@ -337,7 +348,7 @@ impl InlineBuilder {
                 // measures the actual inter-ink gap, before reader clipping.
                 // term_ascii.c::ascii_advance caps one advance at 256
                 // spaces and prints only once it exceeds half a cell.
-                // Ordered HEAD leaves minbl=1 (mdoc_term.c::termp_it_pre).
+                // Marker HEAD leaves minbl=1 (mdoc_term.c::termp_it_pre).
                 let cell = crate::mandoc::layout::Distance::cells(1).nonnegative_basic_units();
                 let units = print.padding_units.min(256 * cell);
                 let columns = (units + (cell - 1) / 2) / cell;
@@ -370,8 +381,9 @@ impl InlineBuilder {
                 .shared_body_page_entry
                 .is_some_and(|(depth, epoch, shift)| {
                     depth == self.execution.native_field_scope_depth
-                        && self.execution.page_offset_origin_changes() != epoch
-                        && sweep.presentation.offset_shift < shift
+                        && (shift < 0
+                            || self.execution.page_offset_origin_changes() != epoch
+                                && sweep.presentation.offset_shift < shift)
                 })
             && let Some(origin) = self.printed_row_origin(
                 print.start,

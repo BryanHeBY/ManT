@@ -207,7 +207,7 @@ fn lower_plain_item_body(
                     builder.finish_nested_list_head(true);
                 });
             }
-            builder.remember_structural_list_marker(marker_printed && ordered);
+            builder.remember_structural_list_marker(marker_printed);
             builder.execution.finish_executed_node(head);
             builder.restore_nested_list_geometry(saved);
         }
@@ -222,7 +222,7 @@ fn lower_plain_item_body(
             saved,
             geometry.width_units,
             geometry.offset_units,
-            marker_printed && ordered,
+            marker_printed,
         );
         builder
             .execution
