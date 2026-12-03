@@ -20,6 +20,89 @@ mod search;
 mod selector;
 mod update;
 
+// Serde's default unit-enum decoder also accepts an externally tagged map.
+// These wire identifiers are strings in all published response schemas.
+macro_rules! schema_marker {
+    ($type:ty, $variant:path, $id:literal) => {
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <String as serde::Deserialize>::deserialize(deserializer)?;
+                if value == $id {
+                    Ok($variant)
+                } else {
+                    Err(serde::de::Error::unknown_variant(&value, &[$id]))
+                }
+            }
+        }
+    };
+}
+
+schema_marker!(
+    catalog::CatalogSchema,
+    catalog::CatalogSchema::V0Dot14,
+    "mant.catalog/v0.14"
+);
+schema_marker!(
+    doctor::DoctorSchema,
+    doctor::DoctorSchema::V1,
+    "mant.doctor/v1"
+);
+schema_marker!(
+    document::DocumentSchema,
+    document::DocumentSchema::V0Dot15,
+    "mant.document/v0.15"
+);
+schema_marker!(
+    explanation::ExplanationSchema,
+    explanation::ExplanationSchema::V0Dot15,
+    "mant.explanation/v0.15"
+);
+schema_marker!(
+    outline::OutlineSchema,
+    outline::OutlineSchema::V0Dot14,
+    "mant.outline/v0.14"
+);
+schema_marker!(
+    outline::ExcerptSchema,
+    outline::ExcerptSchema::V0Dot15,
+    "mant.excerpt/v0.15"
+);
+schema_marker!(
+    query::QuerySchema,
+    query::QuerySchema::V0Dot15,
+    "mant.query/v0.15"
+);
+schema_marker!(
+    query::RequestSchema,
+    query::RequestSchema::V0Dot14,
+    "mant.request/v0.14"
+);
+schema_marker!(
+    scope::ScopeRequestSchema,
+    scope::ScopeRequestSchema::V0Dot14,
+    "mant.scope-request/v0.14"
+);
+schema_marker!(
+    scope::ScopeQuerySchema,
+    scope::ScopeQuerySchema::V0Dot15,
+    "mant.scope-query/v0.15"
+);
+schema_marker!(
+    search::SearchSchema,
+    search::SearchSchema::V0Dot14,
+    "mant.search/v0.14"
+);
+schema_marker!(
+    search::MarkdownSchema,
+    search::MarkdownSchema::V2,
+    "mant.markdown/v2"
+);
+schema_marker!(
+    update::TldrCacheUpdateSchema,
+    update::TldrCacheUpdateSchema::V1,
+    "mant.tldr-update/v1"
+);
+
 pub use catalog::*;
 pub use content_selector::*;
 pub use doctor::*;

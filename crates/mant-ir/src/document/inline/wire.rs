@@ -45,7 +45,20 @@ enum InlineWire {
 
 impl<'de> Deserialize<'de> for Inline {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let mut inline = InlineWire::deserialize(deserializer)?;
+        struct InlineVisitor;
+        impl<'de> serde::de::Visitor<'de> for InlineVisitor {
+            type Value = Inline;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an inline object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                InlineWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        let mut inline = deserializer.deserialize_map(InlineVisitor)?;
         if let Self::Equation { value, expression } = &mut inline {
             expression
                 .normalize_readable_cache(value)

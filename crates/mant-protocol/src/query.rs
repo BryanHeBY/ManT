@@ -15,7 +15,7 @@ use crate::{
 pub const MAX_NODE_SELECTORS: usize = 16;
 
 /// Exact schema marker for a complete `ManT` query result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum QuerySchema {
     /// Query envelope built around `mant.document/v0.15`.
     #[serde(rename = "mant.query/v0.15")]
@@ -28,7 +28,7 @@ impl QuerySchema {
 }
 
 /// Exact schema marker for a native query request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum RequestSchema {
     /// Query and projection request accepted through `--request-json`.
     #[serde(rename = "mant.request/v0.14")]

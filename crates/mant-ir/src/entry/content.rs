@@ -33,7 +33,7 @@ impl Block {
 }
 
 /// A direct inline container within an entry owner.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum EntryInlineRoot {
     /// One native definition term (zero-based).
@@ -49,7 +49,7 @@ pub enum EntryInlineRoot {
 }
 
 /// A checked slice of the final IR, never an offset into original source bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryContentSlice {
     /// Direct owner container.
@@ -63,7 +63,7 @@ pub struct EntryContentSlice {
 }
 
 /// An authored form projected from ordered content slices rather than a template.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryForm {
     /// Source-order pieces of this form; empty or invalid forms are rejected.
@@ -125,7 +125,7 @@ impl EntryForms<'_> {
 }
 
 /// Why a producer recognized a documented name; not a confidence score.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum EntryNameEvidence {
     /// An explicit source-format semantic mark.
@@ -137,7 +137,7 @@ pub enum EntryNameEvidence {
 }
 
 /// A name's occurrences in the owner's displayed forms.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryNameBinding {
     /// Zero-based index in `EntryFacts.names`, not a global identity.
@@ -146,6 +146,107 @@ pub struct EntryNameBinding {
     pub occurrences: Vec<EntryForm>,
     /// Evidence available to the producer.
     pub evidence: EntryNameEvidence,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "EntryInlineRoot",
+    tag = "kind",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum EntryInlineRootWire {
+    Term { index: usize },
+    Block { index: usize },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "EntryContentSlice",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
+struct EntryContentSliceWire {
+    root: EntryInlineRoot,
+    path: Vec<usize>,
+    #[serde(default, deserialize_with = "optional_range")]
+    bytes: Option<std::ops::Range<usize>>,
+}
+
+#[derive(Deserialize)]
+#[serde(remote = "EntryForm", rename_all = "camelCase", deny_unknown_fields)]
+struct EntryFormWire {
+    parts: Vec<EntryContentSlice>,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "EntryNameBinding",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
+struct EntryNameBindingWire {
+    name: usize,
+    occurrences: Vec<EntryForm>,
+    evidence: EntryNameEvidence,
+}
+
+macro_rules! object_wire {
+    ($type:ty, $wire:ty) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("an object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(
+                        self,
+                        map: M,
+                    ) -> Result<Self::Value, M::Error> {
+                        <$wire>::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+
+object_wire!(EntryInlineRoot, EntryInlineRootWire);
+object_wire!(EntryContentSlice, EntryContentSliceWire);
+object_wire!(EntryForm, EntryFormWire);
+object_wire!(EntryNameBinding, EntryNameBindingWire);
+
+fn optional_range<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<std::ops::Range<usize>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct ObjectRange(#[serde(deserialize_with = "range_object")] std::ops::Range<usize>);
+    fn range_object<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<std::ops::Range<usize>, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = std::ops::Range<usize>;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a range object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                Deserialize::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
+    Ok(Option::<ObjectRange>::deserialize(deserializer)?.map(|range| range.0))
 }
 
 impl<'a> EntryOwner<'a> {

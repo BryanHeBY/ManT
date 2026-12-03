@@ -3,7 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Source format consumed by the normalization engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceFormat {
     /// Traditional man(7) macros.
@@ -15,7 +15,7 @@ pub enum SourceFormat {
 }
 
 /// Original source identity; temporary decompression paths must not appear.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSource {
     /// Syntax family consumed by the parser.
@@ -23,6 +23,13 @@ pub struct DocumentSource {
     /// Stable caller-facing path, when the source has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(remote = "DocumentSource", rename_all = "camelCase")]
+struct DocumentSourceWire {
+    format: SourceFormat,
+    path: Option<String>,
 }
 
 /// Zero-based UTF-8 byte offset in the original source.
@@ -64,7 +71,7 @@ impl TextSize {
 }
 
 /// Half-open UTF-8 byte range (`start..end`) in the original source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TextRange {
     /// Inclusive start offset.
@@ -72,6 +79,42 @@ pub struct TextRange {
     /// Exclusive end offset.
     pub end: TextSize,
 }
+
+#[derive(Deserialize)]
+#[serde(remote = "TextRange", rename_all = "camelCase")]
+struct TextRangeWire {
+    start: TextSize,
+    end: TextSize,
+}
+
+macro_rules! object_wire {
+    ($type:ty, $wire:ty) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("an object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(
+                        self,
+                        map: M,
+                    ) -> Result<Self::Value, M::Error> {
+                        <$wire>::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+
+object_wire!(DocumentSource, DocumentSourceWire);
+object_wire!(TextRange, TextRangeWire);
 
 impl TextRange {
     /// Construct a half-open range.

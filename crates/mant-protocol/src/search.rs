@@ -85,7 +85,7 @@ pub const fn default_search_limit() -> u32 {
 }
 
 /// Exact schema marker for structure-aware search results.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum SearchSchema {
     /// Version 0.14 of the pre-stable search protocol.
     #[serde(rename = "mant.search/v0.14")]
@@ -98,7 +98,7 @@ impl SearchSchema {
 }
 
 /// Markdown contract used as the coordinate space for every search format.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum MarkdownSchema {
     /// Version 2 explicitly declares the mathematical coordinate projection.
     #[serde(rename = "mant.markdown/v2")]

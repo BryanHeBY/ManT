@@ -39,7 +39,20 @@ enum ClosedListKind {
 
 impl<'de> Deserialize<'de> for ListKind {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match ClosedListKind::deserialize(deserializer)? {
+        struct KindVisitor;
+        impl<'de> serde::de::Visitor<'de> for KindVisitor {
+            type Value = ClosedListKind;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a list kind object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ClosedListKind::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        Ok(match deserializer.deserialize_map(KindVisitor)? {
             ClosedListKind::Bullet {} => Self::Bullet,
             ClosedListKind::Dash {} => Self::Dash,
             ClosedListKind::Ordered { start } => Self::Ordered { start },
@@ -93,7 +106,7 @@ pub struct ListItem {
 /// Resolved list-item boundary. Absent spacing inherits list compactness;
 /// explicit zero is tight, while larger requests precede the whole marker and
 /// body, including items beginning with displays or other non-paragraph blocks.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListItemLayout {
     /// Blank rows before this item; missing/null inherits list compactness.
@@ -104,6 +117,40 @@ pub struct ListItemLayout {
     /// Zero is not a supported native separator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker_body_gap_columns: Option<std::num::NonZeroU16>,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ListItemLayout",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
+struct ListItemLayoutWire {
+    #[serde(default)]
+    spacing_before_lines: Option<u16>,
+    #[serde(default)]
+    marker_body_gap_columns: Option<std::num::NonZeroU16>,
+}
+
+impl<'de> Deserialize<'de> for ListItemLayout {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ListItemLayout;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a list item layout object")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ListItemLayoutWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 impl ListItemLayout {

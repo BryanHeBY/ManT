@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Exact schema marker for a normalized structured document response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum DocumentSchema {
     /// Version 0.14 of the pre-stable structured-document protocol.
     #[serde(rename = "mant.document/v0.15")]
@@ -20,7 +20,7 @@ impl DocumentSchema {
 }
 
 /// Publishing implementation and parser identities recorded in a response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Producer {
     /// Publishing implementation name.
@@ -33,13 +33,49 @@ pub struct Producer {
 }
 
 /// Parser implementation recorded at the process boundary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Engine {
     /// Parser implementation name.
     pub name: String,
     /// Parser implementation version.
     pub version: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProducerWire {
+    name: String,
+    version: String,
+    engine: Option<Engine>,
+}
+
+impl<'de> Deserialize<'de> for Producer {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire: ProducerWire = crate::request_wire::object(deserializer)?;
+        Ok(Self {
+            name: wire.name,
+            version: wire.version,
+            engine: wire.engine,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EngineWire {
+    name: String,
+    version: String,
+}
+
+impl<'de> Deserialize<'de> for Engine {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire: EngineWire = crate::request_wire::object(deserializer)?;
+        Ok(Self {
+            name: wire.name,
+            version: wire.version,
+        })
+    }
 }
 
 /// Serializable v0.14 envelope around `ManT`'s protocol-independent document IR.

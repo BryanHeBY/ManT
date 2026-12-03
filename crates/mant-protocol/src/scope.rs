@@ -156,7 +156,7 @@ pub struct DocumentScope {
 }
 
 /// Exact schema marker for a scope-query request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum ScopeRequestSchema {
     /// Version 0.14 of the pre-stable scope-query request.
     #[serde(rename = "mant.scope-request/v0.14")]
@@ -237,7 +237,7 @@ pub struct ScopeQueryRequest {
 crate::request_wire::request_object!(ScopeQueryRequest, ScopeRequestSchema, scope: DocumentScope, ScopeQueryView);
 
 /// Exact schema marker for a resolved scope query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum ScopeQuerySchema {
     /// Version 0.14 of the pre-stable scope-query result.
     #[serde(rename = "mant.scope-query/v0.15")]

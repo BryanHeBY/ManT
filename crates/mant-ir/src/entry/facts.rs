@@ -37,7 +37,7 @@ pub struct EntryFacts {
 }
 
 /// Matching policy for semantic names, independent of document provenance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum NameCase {
     /// Exact Unicode scalar spelling.

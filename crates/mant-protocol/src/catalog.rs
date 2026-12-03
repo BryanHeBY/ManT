@@ -11,7 +11,7 @@ use crate::{SearchCase, SearchSyntax};
 pub const MAX_CATALOG_PATTERN_CHARS: usize = 4096;
 
 /// Exact schema marker for a local document catalog.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum CatalogSchema {
     /// Version 0.14 of the pre-stable document-catalog protocol.
     #[serde(rename = "mant.catalog/v0.14")]

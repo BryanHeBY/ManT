@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Exact schema marker for an explicit tldr cache update result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum TldrCacheUpdateSchema {
     /// Version 1 of the tldr cache maintenance result.
     #[serde(rename = "mant.tldr-update/v1")]

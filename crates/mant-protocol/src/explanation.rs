@@ -76,7 +76,7 @@ pub struct ExplanationQuery {
 }
 
 /// Exact marker for the independent explanation result contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum ExplanationSchema {
     /// v0.14 explanation family.
     #[serde(rename = "mant.explanation/v0.15")]

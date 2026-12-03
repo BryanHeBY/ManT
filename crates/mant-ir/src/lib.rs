@@ -23,6 +23,25 @@ mod tldr;
 mod validation;
 pub mod visit;
 
+// These published enum values have a string shape, including in nested IR.
+macro_rules! string_enum {
+    ($type:ty, {$($name:literal => $variant:path),+ $(,)?}) => {
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <String as serde::Deserialize>::deserialize(deserializer)?;
+                match value.as_str() {
+                    $($name => Ok($variant),)+
+                    _ => Err(serde::de::Error::unknown_variant(&value, &[$($name),+])),
+                }
+            }
+        }
+    };
+}
+
+string_enum!(SourceFormat, {"man" => SourceFormat::Man, "mdoc" => SourceFormat::Mdoc, "markdown" => SourceFormat::Markdown});
+string_enum!(NameCase, {"sensitive" => NameCase::Sensitive, "insensitive" => NameCase::Insensitive});
+string_enum!(EntryNameEvidence, {"native-markup" => EntryNameEvidence::NativeMarkup, "lexical" => EntryNameEvidence::Lexical, "declared" => EntryNameEvidence::Declared});
+
 pub use address::*;
 pub use content_location::*;
 pub use declaration::*;

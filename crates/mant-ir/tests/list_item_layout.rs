@@ -1,6 +1,26 @@
 use mant_ir::{ListItem, ListItemLayout};
 
 #[test]
+fn list_item_layout_requires_an_object() {
+    for value in [
+        serde_json::json!([]),
+        serde_json::json!([1]),
+        serde_json::json!([null, 3]),
+        serde_json::json!([1, 3]),
+    ] {
+        assert!(serde_json::from_str::<ListItemLayout>(&value.to_string()).is_err());
+        assert!(serde_json::from_value::<ListItemLayout>(value).is_err());
+    }
+    for value in [
+        serde_json::json!({}),
+        serde_json::json!({"spacingBeforeLines": null, "markerBodyGapColumns": 3}),
+    ] {
+        assert!(serde_json::from_str::<ListItemLayout>(&value.to_string()).is_ok());
+        assert!(serde_json::from_value::<ListItemLayout>(value).is_ok());
+    }
+}
+
+#[test]
 fn list_item_layout_distinguishes_inheritance_from_explicit_spacing() {
     for input in [r#"{"blocks":[]}"#, r#"{"blocks":[],"layout":{}}"#] {
         let item: ListItem = serde_json::from_str(input).unwrap();

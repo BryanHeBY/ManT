@@ -12,7 +12,7 @@ use mant_ir::{
 use crate::{ContentSelector, NodePath, Producer, coverage::validate_coverage_summary};
 
 /// Exact schema marker for a query outline response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum OutlineSchema {
     /// Version 0.14 of the pre-stable outline protocol.
     #[serde(rename = "mant.outline/v0.14")]
@@ -354,7 +354,7 @@ impl OutlineNode {
 }
 
 /// Exact schema marker for selected query content.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum ExcerptSchema {
     /// Version 0.14 of the pre-stable excerpt protocol.
     #[serde(rename = "mant.excerpt/v0.15")]

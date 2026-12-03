@@ -68,7 +68,7 @@ query the manual database, read tldr data, or start the TUI.
 | Identifier | Scope | Where it appears |
 | --- | --- | --- |
 | `mant.cli/v0.14` | One-shot process invocation and stream behavior | `--protocol-version` |
-| `0.14` | Native API release line negotiated by process clients | `nativeApiVersion` |
+| `0.15` | Native API release line negotiated by process clients | `nativeApiVersion` |
 | `mant.request/v0.14` | Closed request accepted by `--request-json` | Request `schema` |
 | `mant.query/v0.15` | Complete document plus optional quick reference | Full response `schema` |
 | `mant.document/v0.15` | Source-neutral document response | `QueryBundle.document.schema` |

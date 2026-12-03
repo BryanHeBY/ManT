@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::Producer;
 
 /// Exact schema marker for an installation health report.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum DoctorSchema {
     /// Version 1 of the doctor report protocol.
     #[serde(rename = "mant.doctor/v1")]
