@@ -155,7 +155,7 @@ impl InlineBuilder {
             origin,
             boundary == HardBreakBoundary::ManSectionHeading,
         );
-        let represented_equation_row = self.take_represented_equation_row();
+        let represented_equation_row = self.take_represented_equation_row(plain_flush.rejected());
         let closes_preceding_printed_row = captured
             .is_some_and(super::super::definition::NativeFieldDevice::closes_preceding_printed_row)
             || plain_flush.closes_represented_row();
@@ -280,7 +280,33 @@ impl InlineBuilder {
         fitting_heading_tail
     }
 
-    fn take_represented_equation_row(&mut self) -> bool {
+    fn retire_projected_equation_boundary(&mut self) -> bool {
+        if !self.execution.detached_equation_row || has_rendered_formatter_glyph(&self.nodes) {
+            return false;
+        }
+        let mut breaks =
+            self.nodes.iter().enumerate().filter_map(|(index, node)| {
+                matches!(node, Inline::LineBreak { .. }).then_some(index)
+            });
+        let (Some(index), None) = (breaks.next(), breaks.next()) else {
+            return false;
+        };
+        self.nodes.remove(index);
+        self.remap_output_positions(super::row_origins::OutputNodeEdit {
+            start: index,
+            removed: 1,
+            inserted: 0,
+        });
+        true
+    }
+
+    fn take_represented_equation_row(&mut self, rejected: bool) -> bool {
+        // A word-internal break can close the detached display's row before
+        // the explicit break settles the rejected prose buffer. Retire only
+        // the duplicate boundary; the rejected row still needs its receipt.
+        if rejected && self.retire_projected_equation_boundary() {
+            return false;
+        }
         if !self.execution.detached_equation_row
             || has_rendered_formatter_glyph(&self.nodes)
             || self

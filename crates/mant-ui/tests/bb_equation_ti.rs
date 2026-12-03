@@ -94,3 +94,31 @@ fn detached_equation_preserves_the_next_prose_origin_in_app() {
         }
     }
 }
+
+#[test]
+fn rejected_post_equation_word_and_br_leave_one_blank_row() {
+    // Native mandoc places exactly one blank between the display's last
+    // glyph and OMEGA. The rejected word must never appear in either input.
+    let source = b".Dd December 3, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd sample\n.Sh DESCRIPTION\n.EQ\nFORMULA\n.EN\n.No \"\\p BETA\"\n.br\n.No OMEGA\n";
+    let content = mant_loader::load_roff_bytes(source).unwrap();
+    let json = serde_json::to_string(&QueryBundle::from(&content)).unwrap();
+    let restored: ResolvedContent = serde_json::from_str::<QueryBundle>(&json).unwrap().into();
+    for width in [32, 78, 108] {
+        for input in [&content, &restored] {
+            let mut app = App::new(input);
+            app.handle_key(KeyEvent::new(KeyCode::Char('B'), KeyModifiers::NONE));
+            let mut terminal = Terminal::new(TestBackend::new(width + 4, 24)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            let buffer = terminal.backend().buffer();
+            let equation = position(buffer, "FORMULA");
+            let next = position(buffer, "OMEGA");
+            assert_eq!(next.1 - equation.1, 2, "{width} columns");
+            for y in 0..buffer.area.height {
+                let line: String = (0..buffer.area.width)
+                    .map(|x| buffer[(x, y)].symbol())
+                    .collect();
+                assert!(!line.contains("BETA"), "{width} columns: {line}");
+            }
+        }
+    }
+}
