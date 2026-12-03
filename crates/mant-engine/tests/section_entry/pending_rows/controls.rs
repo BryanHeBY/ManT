@@ -69,9 +69,9 @@ fn assert_rejected_word(source: &str) {
             current,
             &mant_protocol::SearchQuery {
                 pattern: "NEXT".into(),
-                syntax: Default::default(),
-                case: Default::default(),
-                scope: Default::default(),
+                syntax: mant_protocol::SearchSyntax::default(),
+                case: mant_protocol::SearchCase::default(),
+                scope: mant_protocol::SearchScope::default(),
                 word: false,
                 context_lines: 0,
                 limit: 10,

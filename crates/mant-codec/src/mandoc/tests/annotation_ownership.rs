@@ -1011,8 +1011,7 @@ Done.
                     }
                     _ => None,
                 })
-                .collect::<Vec<_>>()
-                .join("");
+                .collect::<String>();
             assert!(!rfc.contains(foreign), "prior writer captured: {rfc}");
             assert!(rfc.contains("RFC") && rfc.contains("999"), "{rfc}");
             assert!(projected_document_text(current).contains(&format!("RFC{foreign}999")));
