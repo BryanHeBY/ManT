@@ -165,3 +165,73 @@ fn cli_matrix_rows_match_a_snapshot_sample() {
         assert_eq!(rows, expected, "{name}");
     }
 }
+
+#[test]
+fn split_rfc_head_is_readable_in_each_public_view() {
+    let scratch = ScratchManroot::new("split-rfc-head");
+    let source = scratch.path.join("man1/sel.1");
+    std::fs::write(
+        &source,
+        br#".Dd November 26, 2026
+.Dt SEL 1
+.Os
+.Sh NAME
+.Nm sel
+.Nd test reading
+.Sh DESCRIPTION
+.Bl -tag -width tag
+.It Xo Cm run , Fl a
+.No ABC
+.No "\h'-8n'R"
+.Rs
+.%R "RFC 999"
+.Re
+.Xc
+body
+.El
+"#,
+    )
+    .expect("write case");
+    let read = |options: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_mant"))
+            .arg("--input")
+            .arg(&source)
+            .args(["--input-format", "roff", "--display", "direct"])
+            .args(options)
+            .output()
+            .expect("run the mant process");
+        assert!(
+            output.status.success(),
+            "{options:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).expect("CLI UTF-8")
+    };
+
+    let text = read(&["--format", "text"]);
+    assert!(text.contains("run, -RRFCC999."));
+    assert_eq!(text.lines().filter(|line| line.trim() == "body").count(), 1);
+
+    let json = read(&["--format", "json", "--compact"]);
+    let _: serde_json::Value = serde_json::from_str(&json).expect("valid full IR JSON");
+    assert!(json.contains(r#""type":"external-link-continuation""#));
+
+    let markdown = read(&["--format", "markdown"]);
+    let rfc = "https://www.rfc-editor.org/rfc/rfc999.html";
+    assert!(markdown.contains(&format!("[RFC]({rfc})C999")));
+    assert_eq!(markdown.matches(rfc).count(), 1);
+
+    let outline = read(&[
+        "--outline",
+        "--outline-references",
+        "all",
+        "--reference-types",
+        "external",
+    ]);
+    assert!(outline.contains("occurrences=exact(1), targets=exact(1)"));
+    assert!(outline.contains("DefinitionTerm"));
+
+    let explanation = read(&["--explain=run"]);
+    assert!(explanation.contains("Direct entries: total=1"));
+    assert!(explanation.contains("documented name \"run\""));
+}

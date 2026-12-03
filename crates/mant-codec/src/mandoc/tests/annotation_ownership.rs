@@ -1021,3 +1021,46 @@ Done.
         }
     }
 }
+
+#[test]
+fn split_rfc_in_definition_head_preserves_the_reference_and_body() {
+    // Pinned CVS's termp_it_pre keeps one definition body, while
+    // mdoc__x_pre creates exactly one authored RFC link in the head.
+    let source = include_bytes!("annotation_ownership/split_rfc_head.1");
+    let document = parse_manual_bytes(std::path::Path::new("sel.1"), source).unwrap();
+    let wire = serde_json::to_string(&document).unwrap();
+    let restored: mant_ir::Document = serde_json::from_str(&wire).unwrap();
+    for value in [&document, &restored] {
+        let mut links = Links::default();
+        links.visit_document(value);
+        let labels = links
+            .0
+            .iter()
+            .filter_map(|(target, children)| match target {
+                mant_ir::LinkTarget::External { uri }
+                    if uri == "https://www.rfc-editor.org/rfc/rfc999.html" =>
+                {
+                    Some(mant_ir::inline_plain_text(children))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(labels, ["RFC", "999"]);
+        let report = mant_ir::scan_references(
+            value,
+            mant_ir::ReferenceScanLimits::default(),
+            |occurrence| {
+                assert!(
+                    occurrence.content_owner.is_some(),
+                    "reference must belong to the definition"
+                );
+                std::ops::ControlFlow::Continue(())
+            },
+        );
+        assert!(report.complete());
+        assert_eq!(report.occurrences, 1);
+        let text = projected_document_text(value);
+        assert!(text.contains("run, -RRFCC999."), "{text}");
+        assert_eq!(text.matches("body").count(), 1);
+    }
+}

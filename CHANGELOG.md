@@ -433,6 +433,13 @@ that crate was not published for that change.
 
 ### mant-ir, mant-query, mant-render and mant-ui
 
+- Unreleased 0.15 document IR includes
+  `Inline::ExternalLinkContinuation` for the visible remainder of a split
+  external reference. Exhaustive Rust matches need a continuation arm, and
+  older document JSON readers reject pages that contain the new variant.
+  The complete IR can activate both parts but inventories the source link
+  once; portable Markdown keeps the primary link and emits the continuation
+  as text. This does not change the frozen wire families.
 - Report conflicts with the document overview and keep exact path-based access
   to the corresponding content. Reject malformed typed Markdown destinations
   consistently across validation, lookup, navigation and export while

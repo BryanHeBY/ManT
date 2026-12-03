@@ -58,36 +58,47 @@ fn collect_inline_intervals(
     offset: &mut usize,
 ) {
     for node in nodes {
-        if let Inline::Strong { children }
-        | Inline::Emphasis { children }
-        | Inline::Link { children, .. } = node
-        {
-            let first = *segment_index;
-            let Some(initial) = segments.get(first).map(|segment| segment.content.len()) else {
-                return;
-            };
-            collect_inline_intervals(children, segments, segment_index, offset);
-            for (index, segment) in segments
-                .iter_mut()
-                .enumerate()
-                .take(*segment_index + 1)
-                .skip(first)
-            {
-                let start = if index == first { initial } else { 0 };
-                if start < segment.content.len() {
-                    let children = segment.content.split_off(start);
-                    segment.content.push(wrap_interval(node, children));
-                }
-            }
-            continue;
-        }
         let text = match node {
+            Inline::Strong { children } => {
+                collect_wrapped(children, segments, segment_index, offset, |children| {
+                    Inline::Strong { children }
+                });
+                continue;
+            }
+            Inline::Emphasis { children } => {
+                collect_wrapped(children, segments, segment_index, offset, |children| {
+                    Inline::Emphasis { children }
+                });
+                continue;
+            }
+            Inline::Link {
+                children,
+                target,
+                title,
+            } => {
+                collect_wrapped(children, segments, segment_index, offset, |children| {
+                    Inline::Link {
+                        target: target.clone(),
+                        title: title.clone(),
+                        children,
+                    }
+                });
+                continue;
+            }
+            Inline::ExternalLinkContinuation { children, target } => {
+                collect_wrapped(children, segments, segment_index, offset, |children| {
+                    Inline::ExternalLinkContinuation {
+                        target: target.clone(),
+                        children,
+                    }
+                });
+                continue;
+            }
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 value
             }
             Inline::LineBreak { .. } => "\n",
             Inline::Anchor { .. } => continue,
-            _ => unreachable!("the wrappers have already been traversed"),
         };
         let start = *offset;
         let end = start + text.len();
@@ -121,15 +132,28 @@ fn collect_inline_intervals(
     }
 }
 
-fn wrap_interval(wrapper: &Inline, children: Vec<Inline>) -> Inline {
-    match wrapper {
-        Inline::Strong { .. } => Inline::Strong { children },
-        Inline::Emphasis { .. } => Inline::Emphasis { children },
-        Inline::Link { target, title, .. } => Inline::Link {
-            target: target.clone(),
-            title: title.clone(),
-            children,
-        },
-        _ => unreachable!("only wrappers own child intervals"),
+fn collect_wrapped(
+    children: &[Inline],
+    segments: &mut [InlineInterval],
+    segment_index: &mut usize,
+    offset: &mut usize,
+    wrap: impl Fn(Vec<Inline>) -> Inline,
+) {
+    let first = *segment_index;
+    let Some(initial) = segments.get(first).map(|segment| segment.content.len()) else {
+        return;
+    };
+    collect_inline_intervals(children, segments, segment_index, offset);
+    for (index, segment) in segments
+        .iter_mut()
+        .enumerate()
+        .take(*segment_index + 1)
+        .skip(first)
+    {
+        let start = if index == first { initial } else { 0 };
+        if start < segment.content.len() {
+            let children = segment.content.split_off(start);
+            segment.content.push(wrap(children));
+        }
     }
 }
