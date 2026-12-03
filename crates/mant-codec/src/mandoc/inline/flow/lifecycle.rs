@@ -68,6 +68,7 @@ impl InlineExecutionState {
             native_word_owner: None,
             native_owner_serial: 0,
             structural_marker_body_gap: None,
+            man_head_gaps: Vec::new(),
             navigation_target_word: None,
             plain_input: super::plain_input::PlainInputUnit::default(),
             concat_next_word: false,

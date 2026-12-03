@@ -20,6 +20,8 @@ impl DefinitionSession {
     ) -> Self {
         if !man {
             formatter.execution.enter_native_field_scope();
+        } else {
+            formatter.execution.enter_man_head_gap_scope();
         }
         Self {
             mdoc: !man,
@@ -42,6 +44,8 @@ impl DefinitionSession {
         self.restore_head(formatter);
         if self.mdoc {
             formatter.execution.exit_native_field_scope();
+        } else {
+            formatter.execution.exit_man_head_gap_scope();
         }
     }
 }

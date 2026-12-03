@@ -164,6 +164,7 @@ struct ExecutedDefinitionHead {
     completed_head_rows: u16,
     carried_head_rows: u16,
     head_source_continues: bool,
+    moved_head_shift: Option<i32>,
 }
 
 fn execute_definition_head(
@@ -192,6 +193,7 @@ fn execute_definition_head(
         Some(Man(ManMacro::Tp | ManMacro::Tq))
     ) && formatter.page_offset_origin_changes() != page_offset_before_head
         && formatter.row_presentation.offset_shift < head_origin_before;
+    let moved_head_shift = tp_head_moved_left.then_some(formatter.row_presentation.offset_shift);
     session.restore_head(formatter);
     // TERMP_NONEWLINE survives the HEAD output drain. It is the execution
     // evidence that the first no-fill BODY row still belongs on that line.
@@ -222,6 +224,7 @@ fn execute_definition_head(
         completed_head_rows,
         carried_head_rows,
         head_source_continues,
+        moved_head_shift,
     }
 }
 
@@ -247,6 +250,7 @@ pub(super) fn definition_item(
         completed_head_rows,
         carried_head_rows,
         head_source_continues,
+        moved_head_shift,
     } = execute_definition_head(
         node,
         head_nodes,
@@ -278,6 +282,22 @@ pub(super) fn definition_item(
             carried_head_rows,
         ),
     );
+    if let Some(shift) = moved_head_shift
+        && !closed_head_row
+        && !finished.definition_field_exited
+        && i64::try_from(indent_columns.physical_basic_units())
+            .unwrap_or(i64::MAX)
+            .saturating_add(i64::from(shift))
+            < 5 * 24
+    {
+        // Preserve the device origin before reader clipping. A later BODY
+        // print measures its gap against this retained HEAD row.
+        let head_origin = (i64::try_from(indent_columns.physical_basic_units())
+            .unwrap_or(i64::MAX)
+            .saturating_add(i64::from(shift)))
+        .max(0);
+        formatter.execution.watch_man_head_gap(head_origin);
+    }
     let deferred_head_projection = run_in_execution
         .as_ref()
         .and_then(|run_in| run_in.state.deferred_head_projection())
@@ -317,6 +337,21 @@ pub(super) fn definition_item(
         (empty_head_rows, carried_head_rows, retired_head_gap),
         &observed,
     );
+    if let Some(gap) = formatter.execution.man_head_gap()
+        && !observed.placement_breaks()
+        && !closed_head_row
+        && !finished.definition_field_exited
+    {
+        geometry.gap = gap;
+        geometry.relation_override = Some((
+            if gap == 0 {
+                mant_ir::HeadBodyRelation::joined()
+            } else {
+                mant_ir::HeadBodyRelation::separated()
+            },
+            mant_ir::DefinitionBodyAlignment::AfterTerm,
+        ));
+    }
     let item = finish_definition_item(
         (node, head, context),
         (terms, description),

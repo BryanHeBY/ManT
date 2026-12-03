@@ -347,6 +347,65 @@ impl InlineBuilder {
             return Some(PlainRetirement::UNMODELED);
         };
         let passes = accepted.all();
+        if let Some(super::definition::ManHeadGap::Pending(head_origin)) =
+            execution.man_head_gaps.last().copied()
+        {
+            let first_graph = passes.first().and_then(|pass| {
+                unit.buffer.cells()[pass.start..pass.end]
+                    .iter()
+                    .enumerate()
+                    .find(|(_, cell)| {
+                        !matches!(
+                            cell,
+                            super::field_buffer::FieldCell::ZeroWidthGraph
+                                | super::field_buffer::FieldCell::BreakMarker
+                                | super::field_buffer::FieldCell::Breakpoint
+                                | super::field_buffer::FieldCell::BreakableBlank
+                                | super::field_buffer::FieldCell::Tab
+                                | super::field_buffer::FieldCell::TabReference
+                                | super::field_buffer::FieldCell::FixedDrawingAdvance(_)
+                        )
+                    })
+                    .map(|(index, cell)| (pass.start + index, cell))
+            });
+            let gap = if inherited_printed_row
+                && matches!(
+                    first_graph,
+                    Some((
+                        _,
+                        super::field_buffer::FieldCell::Graph { .. }
+                            | super::field_buffer::FieldCell::Hyphen
+                    ))
+                ) {
+                // term.c::term_flushln uses the actual field origin and the
+                // occupied HEAD's viscol before term_field prints BODY.
+                let (offset, viscol) = execution.definition.as_ref().map_or_else(
+                    || (0, execution.detached_device_row.map_or(0, |row| row.viscol)),
+                    |state| (state.field_offset_units, state.hang_row.viscol),
+                );
+                let body_origin = i64::from(execution.row_presentation.parent)
+                    .saturating_add(execution.row_presentation.source_offset_units(offset));
+                let head_end = head_origin
+                    .saturating_add(i64::try_from(viscol.saturating_mul(24)).unwrap_or(i64::MAX));
+                let pass = &passes[0];
+                let graph = first_graph.expect("accepted graph was checked").0;
+                let motion = unit.buffer.unprojected_leading_advance(pass.start, graph);
+                let padding = body_origin
+                    .saturating_sub(head_end)
+                    .max(i64::try_from(inherited_minbl.saturating_mul(24)).unwrap_or(i64::MAX))
+                    .saturating_add(i64::try_from(motion.saturating_mul(24)).unwrap_or(i64::MAX))
+                    .clamp(0, 256 * 24);
+                u16::try_from((padding + 11) / 24).ok()
+            } else {
+                None
+            };
+            if let Some(watch) = execution.man_head_gaps.last_mut() {
+                *watch = gap.map_or(
+                    super::definition::ManHeadGap::Inactive,
+                    super::definition::ManHeadGap::Printed,
+                );
+            }
+        }
         let mut tabs = PlainTabs::capture(execution, &unit.buffer, passes, inherited);
         let edits = retire_plain_paint(
             execution,
