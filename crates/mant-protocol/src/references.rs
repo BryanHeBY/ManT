@@ -22,7 +22,7 @@ pub enum ReferenceProjectionMode {
 }
 
 /// Independent reference selection policy; entry filtering never changes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceProjection {
     /// Projection mode.
@@ -112,7 +112,7 @@ impl From<ReferenceScanStop> for ReferenceLimitReason {
 }
 
 /// Coverage is independent of target-set precision and returned-page truncation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceCoverageStatus {
     /// Every selected content root was traversed.
@@ -127,7 +127,7 @@ pub enum ReferenceCoverageStatus {
 }
 
 /// Accounted work and actual content coverage for one scan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceCoverage {
     /// Charged traversal and optional validation steps.
@@ -157,7 +157,7 @@ impl ReferenceCoverage {
 }
 
 /// Precision of an occurrence or distinct-target count.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceCount {
     /// A complete count of the selected population.
@@ -204,7 +204,7 @@ pub enum ReferencePageLimit {
 }
 
 /// A bounded page over original link occurrences in source order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferencePage {
     /// Requested selected-occurrence offset.
@@ -325,7 +325,7 @@ pub struct ReferenceRecord {
 }
 
 /// Independent reference output embedded alongside an outline's content tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceInventory {
     /// Effective request policy.
@@ -344,6 +344,77 @@ pub struct ReferenceInventory {
     /// Bounded records, empty for summary/none.
     pub records: Vec<ReferenceRecord>,
 }
+
+crate::request_wire::response_object!(ReferenceProjection, "ReferenceProjection", [deny_unknown_fields], {
+    #[serde(default, deserialize_with = "crate::request_wire::string")] mode: ReferenceProjectionMode,
+    #[serde(default = "default_target_types", deserialize_with = "crate::request_wire::strings")] target_types: Vec<ReferenceTargetType>,
+    #[serde(default)] offset: u32,
+    #[serde(default = "default_limit")] limit: u32,
+});
+crate::request_wire::response_object!(ReferenceCoverage, "ReferenceCoverage", [deny_unknown_fields], {
+    steps: u32, bytes: u32, status: ReferenceCoverageStatus,
+});
+crate::request_wire::response_object!(ReferencePage, "ReferencePage", [deny_unknown_fields], {
+    offset: u32, returned: u32, limited: Option<ReferencePageLimit>, next_offset: Option<u32>,
+});
+crate::request_wire::response_object!(ReferenceInventory, "ReferenceInventory", [deny_unknown_fields], {
+    policy: ReferenceProjection, coverage: ReferenceCoverage, target_coverage: Option<ReferenceCoverage>,
+    occurrences: ReferenceCount, targets: ReferenceCount, page: ReferencePage, records: Vec<ReferenceRecord>,
+});
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ReferenceCoverageStatus",
+    tag = "kind",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum ReferenceCoverageStatusWire {
+    Complete {},
+    Limited { reason: ReferenceLimitReason },
+    NotScanned {},
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ReferenceCount",
+    tag = "kind",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum ReferenceCountWire {
+    Exact { value: u64 },
+    LowerBound { value: u64 },
+    Unknown { reason: ReferenceUnknownReason },
+}
+
+macro_rules! tagged_object {
+    ($type:ty, $wire:ty) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("a reference object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(
+                        self,
+                        map: M,
+                    ) -> Result<Self::Value, M::Error> {
+                        <$wire>::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+tagged_object!(ReferenceCoverageStatus, ReferenceCoverageStatusWire);
+tagged_object!(ReferenceCount, ReferenceCountWire);
 
 impl ReferenceInventory {
     /// Empty, explicitly unscanned result, including tldr-only responses.
