@@ -44,7 +44,9 @@ impl super::BlockLowerer<'_, '_> {
         if !space {
             self.state.preserve_completed_continued_body_row();
         }
-        let requested = vertical_space_delta(node);
+        // br calls term_newln only. It does not request a vertical-space
+        // endline when the native field is empty.
+        let requested = if space { vertical_space_delta(node) } else { 0 };
         if requested > 0 {
             // roff_term_pre_sp() first calls term_vspace: consume the live
             // field before its backend endline, with the old BRIND flags.
