@@ -27,7 +27,7 @@ pub const MAX_EXPLANATION_RELATIONS: usize = 4096;
 pub const MAX_EXPLANATION_RELATION_DEPTH: usize = 32;
 
 /// Request-local semantic pagination and materialization controls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationOptions {
     /// Maximum evidence records on this page (default 50, maximum 256).
@@ -64,7 +64,7 @@ pub const fn default_explanation_content_bytes() -> u32 {
 }
 
 /// A literal evidence request, not executable syntax or a unique selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationQuery {
     /// Documented name, complete form, exact owner coordinate, or bounded literal.
@@ -88,7 +88,7 @@ impl ExplanationSchema {
 }
 
 /// A normal result outcome, independent of pagination and source coverage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExplanationOutcome {
     /// At least one supporting owner was found before pagination.
@@ -355,7 +355,7 @@ pub struct QueryExplanation {
 }
 
 /// Independent reasons that a bounded explanation may omit material.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationTruncation {
     /// Collection hit its matching-owner budget.
@@ -365,6 +365,18 @@ pub struct ExplanationTruncation {
     /// Some selected body, details or previews were omitted by the copy budget.
     pub content: bool,
 }
+
+crate::request_wire::response_object!(ExplanationOptions, "ExplanationOptions", [deny_unknown_fields], {
+    #[serde(default = "default_explanation_limit")] limit: u32,
+    #[serde(default)] offset: u32,
+    #[serde(default = "default_explanation_content_bytes")] content_bytes: u32,
+});
+crate::request_wire::response_object!(ExplanationQuery, "ExplanationQuery", [deny_unknown_fields], {
+    entry: String, #[serde(default)] options: ExplanationOptions,
+});
+crate::request_wire::response_object!(ExplanationTruncation, "ExplanationTruncation", [deny_unknown_fields], {
+    candidates: bool, relations: bool, content: bool,
+});
 
 // Remote derive keeps the public schema closed while validating cross-field
 // references after structural decoding, without a JSON intermediate tree.

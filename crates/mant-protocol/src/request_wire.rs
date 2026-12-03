@@ -114,6 +114,35 @@ macro_rules! request_object {
 }
 pub(crate) use request_object;
 
+// Decode the published object shape while retaining the derived field policy.
+macro_rules! response_object {
+    ($type:ident, $remote:literal, [$($option:ident),*], {
+        $($(#[$field_attr:meta])* $field:ident : $field_type:ty),* $(,)?
+    }) => {
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                #[derive(serde::Deserialize)]
+                #[serde(remote = $remote, rename_all = "camelCase", $($option,)*)]
+                struct Wire {
+                    $($(#[$field_attr])* $field: $field_type,)*
+                }
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        formatter.write_str("an object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+                        Wire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+pub(crate) use response_object;
+
 #[cfg(test)]
 mod tests {
     use crate::{QueryRequest, ScopeQueryRequest};

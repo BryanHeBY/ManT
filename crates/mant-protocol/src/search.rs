@@ -12,7 +12,7 @@ use crate::{OutlineTrail, coverage::validate_coverage_summary};
 pub const DEFAULT_SEARCH_LIMIT: u32 = 100;
 
 /// Pattern language used for one search.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchSyntax {
     /// Match the pattern as ordinary text.
@@ -23,7 +23,7 @@ pub enum SearchSyntax {
 }
 
 /// Case-folding policy applied when compiling the matcher.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchCase {
     /// Ignore case distinctions.
@@ -36,7 +36,7 @@ pub enum SearchCase {
 }
 
 /// Text representation searched while Markdown remains the coordinate basis.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchScope {
     /// Search the text visible after parsing `ManT`'s generated `CommonMark`.
@@ -47,7 +47,7 @@ pub enum SearchScope {
 }
 
 /// Normalized search configuration echoed in a search response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SearchQuery {
     /// Literal or regular-expression search pattern.
@@ -106,7 +106,7 @@ pub enum MarkdownSchema {
 }
 
 /// Formula representation in the canonical, visible-text coordinate space.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderMath {
     /// Readable formulas preserve the symbols matched by visible-text search.
@@ -114,7 +114,7 @@ pub enum SearchRenderMath {
 }
 
 /// Canonical render format used for search coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderFormat {
     /// Generated `CommonMark` text.
@@ -122,7 +122,7 @@ pub enum SearchRenderFormat {
 }
 
 /// Amount of the query included in the coordinate-bearing render.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderScope {
     /// Complete query document, including optional tldr content.
@@ -130,7 +130,7 @@ pub enum SearchRenderScope {
 }
 
 /// Description of the deterministic document whose Markdown coordinates are reported.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRender {
     /// Formula representation to select when reproducing these coordinates.
@@ -246,7 +246,7 @@ impl TryFrom<QuerySearchUnchecked> for QuerySearch {
 }
 
 /// One rendered line or line span containing one or more exact occurrences.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     /// One-based line-group number in the unpaginated result set.
@@ -273,7 +273,7 @@ pub struct SearchHit {
 }
 
 /// One exact matcher occurrence in the canonical Markdown render.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchOccurrence {
     /// Exact text consumed by the matcher.
@@ -286,7 +286,7 @@ pub struct SearchOccurrence {
 }
 
 /// One exact occurrence fragment within an anchor-free rendered Markdown line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchLineRange {
     /// One-based line number in the deterministic full Markdown render.
@@ -299,7 +299,7 @@ pub struct SearchLineRange {
 }
 
 /// Half-open byte range plus one-based human coordinates in full Markdown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchMarkdownRange {
     /// Inclusive zero-based UTF-8 byte offset.
@@ -321,7 +321,7 @@ pub struct SearchMarkdownRange {
 }
 
 /// One rendered Markdown line surrounding a match.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchContextLine {
     /// One-based line number in the deterministic Markdown render.
@@ -332,3 +332,36 @@ pub struct SearchContextLine {
     /// Whether this is one of the lines intersecting the match.
     pub matched: bool,
 }
+
+crate::request_wire::response_object!(SearchQuery, "SearchQuery", [deny_unknown_fields], {
+    pattern: String,
+    #[serde(default)] syntax: SearchSyntax,
+    #[serde(default)] case: SearchCase,
+    #[serde(default)] scope: SearchScope,
+    #[serde(default)] word: bool,
+    #[serde(default)] context_lines: u16,
+    #[serde(default = "default_search_limit")] limit: u32,
+    #[serde(default)] offset: u32,
+});
+crate::request_wire::response_object!(SearchRender, "SearchRender", [], {
+    math: SearchRenderMath, schema: MarkdownSchema, format: SearchRenderFormat,
+    scope: SearchRenderScope, line_base: u8, column_base: u8, line_count: u32,
+});
+crate::request_wire::response_object!(SearchHit, "SearchHit", [], {
+    ordinal: u32, outline: OutlineTrail, occurrences: Vec<SearchOccurrence>,
+    occurrence_count: u32, occurrences_truncated: bool, node_source: Option<SourceSpan>,
+    preview: String, #[serde(default)] context: Vec<SearchContextLine>,
+});
+crate::request_wire::response_object!(SearchOccurrence, "SearchOccurrence", [], {
+    matched_text: String, markdown: SearchMarkdownRange, line_ranges: Vec<SearchLineRange>,
+});
+crate::request_wire::response_object!(SearchLineRange, "SearchLineRange", [], {
+    line: u32, start_byte: u32, end_byte: u32,
+});
+crate::request_wire::response_object!(SearchMarkdownRange, "SearchMarkdownRange", [], {
+    start_byte: u64, end_byte: u64, start_line: u32, start_column: u32,
+    end_line: u32, end_column: u32,
+});
+crate::request_wire::response_object!(SearchContextLine, "SearchContextLine", [], {
+    line: u32, text: String, matched: bool,
+});

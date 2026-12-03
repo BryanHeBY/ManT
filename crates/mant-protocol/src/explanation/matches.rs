@@ -14,7 +14,7 @@ pub const MAX_EXPLANATION_FRAGMENTS: usize = 32;
 pub const MAX_EXPLANATION_POSITIONS: usize = 1024;
 
 /// One documented name that actually matched under the owner's case policy.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationNameMatch {
     /// Exact authored spelling, usable even when entry metadata is absent.
@@ -24,7 +24,7 @@ pub struct ExplanationNameMatch {
 }
 
 /// One complete authored form that actually matched during collection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationFormMatch {
     /// Snapshot-local ordinal in the original owner's forms, not a durable ID
@@ -47,7 +47,7 @@ pub enum ExplanationIdentityField {
 }
 
 /// One ordinary name binding, independent of whether that name matched a query.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationNameBinding {
     /// Index into this response's `entry.names` (never an absent entry).
@@ -58,7 +58,7 @@ pub struct ExplanationNameBinding {
 
 /// One whole occurrence, with independent complete projections per target domain.
 /// An unavailable or omitted domain is empty; a partial name is never retained.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationOccurrence {
     /// Original binding-occurrence ordinal (zero for a complete form match).
@@ -71,7 +71,7 @@ pub struct ExplanationOccurrence {
 }
 
 /// Half-open Unicode scalar offsets in returned `entry.forms[formIndex]`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationFormRange {
     /// Index into the forms actually returned in this entry's metadata.
@@ -119,3 +119,19 @@ pub enum ExplanationContentRange {
         end_char: u32,
     },
 }
+
+crate::request_wire::response_object!(ExplanationNameMatch, "ExplanationNameMatch", [deny_unknown_fields], {
+    name: String, occurrences: Vec<ExplanationOccurrence>,
+});
+crate::request_wire::response_object!(ExplanationFormMatch, "ExplanationFormMatch", [deny_unknown_fields], {
+    source_form_index: u32, text: String, occurrences: Vec<ExplanationOccurrence>,
+});
+crate::request_wire::response_object!(ExplanationNameBinding, "ExplanationNameBinding", [deny_unknown_fields], {
+    name_index: u32, occurrences: Vec<ExplanationOccurrence>,
+});
+crate::request_wire::response_object!(ExplanationOccurrence, "ExplanationOccurrence", [deny_unknown_fields], {
+    source_occurrence_index: u32, forms: Vec<ExplanationFormRange>, content: Vec<ExplanationContentRange>,
+});
+crate::request_wire::response_object!(ExplanationFormRange, "ExplanationFormRange", [deny_unknown_fields], {
+    form_index: u32, start_char: u32, end_char: u32,
+});

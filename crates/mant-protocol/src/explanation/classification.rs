@@ -4,9 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Mutually exclusive owner category, in normative presentation/page order.
 /// This is a source-evidence distinction, not a confidence or relevance score.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum EvidenceClass {
     /// A semantic owner with an exact name, complete form or identity match.
@@ -41,7 +39,7 @@ impl EvidenceClass {
 }
 
 /// Fixed explanation ordering; no legacy/source-only ordering mode exists.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum EvidenceOrder {
     /// Class, resolved-document BFS position, then original IR owner/block order.

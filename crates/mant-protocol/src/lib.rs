@@ -20,6 +20,29 @@ mod search;
 mod selector;
 mod update;
 
+macro_rules! string_enum {
+    ($type:ty, {$($name:literal => $variant:path),+ $(,)?}) => {
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <String as serde::Deserialize>::deserialize(deserializer)?;
+                match value.as_str() {
+                    $($name => Ok($variant),)+
+                    _ => Err(serde::de::Error::unknown_variant(&value, &[$($name),+])),
+                }
+            }
+        }
+    };
+}
+string_enum!(search::SearchSyntax, {"literal" => search::SearchSyntax::Literal, "regex" => search::SearchSyntax::Regex});
+string_enum!(search::SearchCase, {"insensitive" => search::SearchCase::Insensitive, "sensitive" => search::SearchCase::Sensitive, "smart" => search::SearchCase::Smart});
+string_enum!(search::SearchScope, {"visible" => search::SearchScope::Visible, "markdown" => search::SearchScope::Markdown});
+string_enum!(search::SearchRenderMath, {"readable" => search::SearchRenderMath::Readable});
+string_enum!(search::SearchRenderFormat, {"markdown" => search::SearchRenderFormat::Markdown});
+string_enum!(search::SearchRenderScope, {"full" => search::SearchRenderScope::Full});
+string_enum!(explanation::ExplanationOutcome, {"evidence" => explanation::ExplanationOutcome::Evidence, "no-evidence" => explanation::ExplanationOutcome::NoEvidence});
+string_enum!(explanation::EvidenceClass, {"direct-entry" => explanation::EvidenceClass::DirectEntry, "related-entry" => explanation::EvidenceClass::RelatedEntry, "entry-mention" => explanation::EvidenceClass::EntryMention, "context-mention" => explanation::EvidenceClass::ContextMention});
+string_enum!(explanation::EvidenceOrder, {"class-then-source" => explanation::EvidenceOrder::ClassThenSource});
+
 // Serde's default unit-enum decoder also accepts an externally tagged map.
 // These wire identifiers are strings in all published response schemas.
 macro_rules! schema_marker {
