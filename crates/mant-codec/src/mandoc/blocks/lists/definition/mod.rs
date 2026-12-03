@@ -372,7 +372,13 @@ fn conclude_definition_item(
     session: DefinitionSession,
     formatter: &mut crate::mandoc::formatter::FormatterState,
 ) -> LoweredDefinitionItem {
-    let item = finish_definition_item(owner, content, geometry, (flow, closed));
+    let mut item = finish_definition_item(owner, content, geometry, (flow, closed));
+    if owner.2.macro_set == libmandoc_rs::MacroSet::Man && item.description.is_empty() {
+        // post_IP/post_TP(BODY) has already executed term_newln. A later
+        // independently lowered block may be nested under this definition,
+        // but cannot share its finished HEAD row (man_term.c:565-583,650-665).
+        item.head_body_relation = mant_ir::HeadBodyRelation::Separate;
+    }
     session.finish(formatter);
     lowered_definition_result(item, geometry.0, closed, empty_rows, head_must_survive)
 }
