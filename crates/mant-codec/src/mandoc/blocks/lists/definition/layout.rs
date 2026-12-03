@@ -3,6 +3,28 @@
 use super::head::definition_head_target;
 use super::{Block, DefinitionFlow, DefinitionHeadFlow, Inline, Node, source_span};
 
+pub(super) fn apply_clipped_man_head_gap(
+    geometry: &mut crate::mandoc::layout::DefinitionGeometry,
+    gap: Option<u16>,
+    head_closed: bool,
+    observed: &crate::mandoc::formatter::DefinitionBodyObservation,
+) {
+    if let Some(gap) = gap
+        && !observed.placement_breaks()
+        && !head_closed
+    {
+        geometry.gap = gap;
+        geometry.relation_override = Some((
+            if gap == 0 {
+                mant_ir::HeadBodyRelation::joined()
+            } else {
+                mant_ir::HeadBodyRelation::separated()
+            },
+            mant_ir::DefinitionBodyAlignment::AfterTerm,
+        ));
+    }
+}
+
 pub(super) fn apply_executed_definition_body_layout(
     geometry: &mut crate::mandoc::layout::DefinitionGeometry,
     flow: DefinitionFlow,

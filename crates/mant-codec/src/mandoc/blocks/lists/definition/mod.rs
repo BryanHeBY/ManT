@@ -282,20 +282,12 @@ pub(super) fn definition_item(
             carried_head_rows,
         ),
     );
-    if let Some(shift) = moved_head_shift
-        && !closed_head_row
+    if !closed_head_row
         && !finished.definition_field_exited
-        && i64::try_from(indent_columns.physical_basic_units())
-            .unwrap_or(i64::MAX)
-            .saturating_add(i64::from(shift))
-            < 5 * 24
+        && let Some(head_origin) = clipped_head_origin(indent_columns, moved_head_shift)
     {
         // Preserve the device origin before reader clipping. A later BODY
         // print measures its gap against this retained HEAD row.
-        let head_origin = (i64::try_from(indent_columns.physical_basic_units())
-            .unwrap_or(i64::MAX)
-            .saturating_add(i64::from(shift)))
-        .max(0);
         formatter.execution.watch_man_head_gap(head_origin);
     }
     let deferred_head_projection = run_in_execution
@@ -337,21 +329,12 @@ pub(super) fn definition_item(
         (empty_head_rows, carried_head_rows, retired_head_gap),
         &observed,
     );
-    if let Some(gap) = formatter.execution.man_head_gap()
-        && !observed.placement_breaks()
-        && !closed_head_row
-        && !finished.definition_field_exited
-    {
-        geometry.gap = gap;
-        geometry.relation_override = Some((
-            if gap == 0 {
-                mant_ir::HeadBodyRelation::joined()
-            } else {
-                mant_ir::HeadBodyRelation::separated()
-            },
-            mant_ir::DefinitionBodyAlignment::AfterTerm,
-        ));
-    }
+    layout::apply_clipped_man_head_gap(
+        &mut geometry,
+        formatter.execution.man_head_gap(),
+        closed_head_row || finished.definition_field_exited,
+        &observed,
+    );
     let item = finish_definition_item(
         (node, head, context),
         (terms, description),
@@ -372,6 +355,16 @@ pub(super) fn definition_item(
             && empty_head_rows == 0
             && !finished.head_layout_must_survive,
     }
+}
+
+fn clipped_head_origin(
+    indent: crate::mandoc::layout::SourceIndent,
+    shift: Option<i32>,
+) -> Option<i64> {
+    let origin = i64::try_from(indent.physical_basic_units())
+        .unwrap_or(i64::MAX)
+        .saturating_add(i64::from(shift?));
+    (origin < 5 * 24).then_some(origin.max(0))
 }
 
 fn finish_definition_item(

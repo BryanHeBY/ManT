@@ -18,10 +18,10 @@ impl DefinitionSession {
         formatter: &mut crate::mandoc::formatter::FormatterState,
         man: bool,
     ) -> Self {
-        if !man {
-            formatter.execution.enter_native_field_scope();
-        } else {
+        if man {
             formatter.execution.enter_man_head_gap_scope();
+        } else {
+            formatter.execution.enter_native_field_scope();
         }
         Self {
             mdoc: !man,
