@@ -28,6 +28,9 @@ fn signed_aliases_after_a_parameter_keep_their_definition_owner() {
         ),
         ("+name[index]", &[("+name", 0)][..]),
         ("+name[", &[("+name", 0)][..]),
+        (r"\f4[-+]e\fR", &[("-e", 1), ("+e", 1)][..]),
+        (r"\f4+e\fR FILE", &[("+e", 1)][..]),
+        (r"\fI[-+]e\fR FILE", &[("-e", 0), ("+e", 0)][..]),
         (".BI \"-a \" \"ARG, +fake\"", &[("-a", 1), ("+fake", 0)][..]),
         (
             ".BI \"+cookie=\" \"####, +fake\"",
@@ -83,9 +86,11 @@ fn signed_aliases_after_a_parameter_keep_their_definition_owner() {
                 );
                 assert!(
                     facts.forms.iter().any(|form| {
-                        owner
-                            .form(form)
-                            .is_some_and(|value| mant_ir::inline_plain_text(&value).contains(*name))
+                        owner.form(form).is_some_and(|value| {
+                            let visible = mant_ir::inline_plain_text(&value);
+                            visible.contains(*name)
+                                || head.contains("[-+]e") && visible.contains("[-+]e")
+                        })
                     }),
                     "{head}: {name}"
                 );

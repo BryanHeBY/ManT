@@ -45,11 +45,8 @@ pub(super) fn at<'a>(view: &'a HeadView<'_>, start: usize) -> Option<SpecialOpti
             !c.is_whitespace() && !matches!(c, '=' | ',' | '|') && !optional_assignment
         })
         || !view.permits_option_spelling(start..end, false)
-        || (start..end).any(|offset| {
-            view.style(offset).emphasis
-                || view.is_parameter(offset)
-                || view.reference_or_environment(offset)
-        })
+        || (start..end)
+            .any(|offset| view.is_parameter(offset) || view.reference_or_environment(offset))
     {
         return None;
     }
