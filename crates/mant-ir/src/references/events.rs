@@ -88,7 +88,7 @@ impl Default for NavigationScanOptions {
 }
 
 /// Exact destination in an already loaded document, not a readable selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -117,6 +117,48 @@ pub enum ContentReveal {
         /// Snapshot-local inline node position.
         location: ContentLocation,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ContentReveal",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum ContentRevealWire {
+    Document {},
+    Section {
+        sections: Vec<u32>,
+    },
+    Owner {
+        sections: Vec<u32>,
+        blocks: Vec<crate::ContentBlockStep>,
+        item_index: u32,
+    },
+    Inline {
+        location: ContentLocation,
+    },
+}
+
+impl<'de> Deserialize<'de> for ContentReveal {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ContentReveal;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a content reveal object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ContentRevealWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 /// Borrowed counterpart, valid only during a navigation callback.

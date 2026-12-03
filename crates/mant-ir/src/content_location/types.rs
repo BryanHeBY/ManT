@@ -9,9 +9,7 @@ pub const MAX_CONTENT_DEPTH: usize = 256;
 pub const MAX_CONTENT_LOCATION_BYTES: usize = 8 * 1024;
 
 /// A checked transition through block arrays and their containing items/cells.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ContentBlockStep {
     /// One ordinary list item's block array.
@@ -36,6 +34,39 @@ pub enum ContentBlockStep {
         /// Zero-based block index.
         index: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ContentBlockStep",
+    tag = "kind",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum ContentBlockStepWire {
+    ListItem { index: u32 },
+    DefinitionItem { index: u32 },
+    TableCell { row: u32, column: u32 },
+    Block { index: u32 },
+}
+
+impl<'de> Deserialize<'de> for ContentBlockStep {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ContentBlockStep;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a content block step object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ContentBlockStepWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 /// Inline root within the addressed final block.

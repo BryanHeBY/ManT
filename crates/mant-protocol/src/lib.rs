@@ -33,6 +33,7 @@ macro_rules! string_enum {
         }
     };
 }
+string_enum!(update::TldrCacheAction, {"cloned" => update::TldrCacheAction::Cloned, "updated" => update::TldrCacheAction::Updated});
 string_enum!(doctor::DoctorOutcome, {"healthy" => doctor::DoctorOutcome::Healthy, "warning" => doctor::DoctorOutcome::Warning, "error" => doctor::DoctorOutcome::Error});
 string_enum!(doctor::DoctorCheckStatus, {"ok" => doctor::DoctorCheckStatus::Ok, "info" => doctor::DoctorCheckStatus::Info, "warning" => doctor::DoctorCheckStatus::Warning, "error" => doctor::DoctorCheckStatus::Error});
 string_enum!(search::SearchSyntax, {"literal" => search::SearchSyntax::Literal, "regex" => search::SearchSyntax::Regex});

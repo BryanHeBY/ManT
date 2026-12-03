@@ -269,7 +269,7 @@ impl ExplanationEvidence {
 }
 
 /// Original content copied for one evidence owner, not a navigation selection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ExplanationContent {
     /// Physical owner stored once because nested selected contexts also use
@@ -303,6 +303,54 @@ pub enum ExplanationContent {
         /// Original ordinary IR content, without synthetic semantic facts.
         block: mant_ir::Block,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ExplanationContent",
+    tag = "kind",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum ExplanationContentWire {
+    SharedEntry {
+        support: usize,
+        path: Vec<ExplanationBlockStep>,
+        #[serde(rename = "itemIndex")]
+        item_index: usize,
+    },
+    DeclarationMember {
+        support: usize,
+        #[serde(rename = "itemIndex")]
+        item_index: usize,
+    },
+    Entry {
+        block: mant_ir::Block,
+    },
+    Block {
+        block: mant_ir::Block,
+    },
+}
+
+impl<'de> Deserialize<'de> for ExplanationContent {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ExplanationContent;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an explanation content object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ExplanationContentWire::deserialize(serde::de::value::MapAccessDeserializer::new(
+                    map,
+                ))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 /// One readable document's independently collected explanation evidence.

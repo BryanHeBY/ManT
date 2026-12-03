@@ -17,7 +17,7 @@ impl TldrCacheUpdateSchema {
 }
 
 /// How an explicit tldr cache refresh changed local state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum TldrCacheAction {
     /// A cache did not exist and was cloned.
