@@ -328,3 +328,57 @@ fn shared_subsection_prefix_keeps_both_authored_blank_labels() {
         }
     }
 }
+
+#[test]
+fn no_fill_tab_before_subsection_keeps_native_row_count() {
+    use libmandoc_rs::{RenderFormat, Renderer};
+
+    // A TAB-only line can share the next accepted heading pass. An empty
+    // input line cannot. An explicit heading break and paragraph spacing
+    // still contribute their own native rows.
+    for distance in [0, 1] {
+        for break_before in ["", ".br\n"] {
+            for prior in ["", "\t"] {
+                for (prefix, extra_row) in [("", 0), (r"\&\p ", 1)] {
+                    let source = format!(
+                        ".TH P 1\n.SH FIRST\n.PD {distance}\n.nf\nLEFT\n{break_before}{prior}\n.SS {prefix}NEXT\nAFTERMARK\n"
+                    );
+                    let blank_rows = if distance == 1 {
+                        2
+                    } else {
+                        usize::from(prior.is_empty())
+                    } + extra_row;
+                    for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+                        let raw = Renderer::new(format)
+                            .with_width(78)
+                            .render_bytes("subsection-tab.1", source.as_bytes())
+                            .unwrap();
+                        let rows = raw.output.lines().collect::<Vec<_>>();
+                        let left = rows.iter().position(|row| row.trim() == "LEFT").unwrap();
+                        let after = rows
+                            .iter()
+                            .position(|row| row.trim() == "AFTERMARK")
+                            .unwrap();
+                        assert_eq!(after - left, blank_rows + 2, "{source:?} {format:?}");
+                        assert!(
+                            rows[left + 1..after - 1]
+                                .iter()
+                                .all(|row| row.trim().is_empty())
+                        );
+                    }
+                    let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+                    let json = crate::json_roundtrip::json_string_roundtrip(&content);
+                    for content in [&content, &json] {
+                        let rendered = mant_render::render_query_man(content);
+                        let (_, first) = rendered.split_once("\nFIRST\n").unwrap();
+                        let rows = first.lines().map(str::trim).collect::<Vec<_>>();
+                        let mut expected = vec!["LEFT"];
+                        expected.extend(std::iter::repeat_n("", blank_rows));
+                        expected.extend(["NEXT", "AFTERMARK"]);
+                        assert_eq!(rows, expected, "{source:?}");
+                    }
+                }
+            }
+        }
+    }
+}

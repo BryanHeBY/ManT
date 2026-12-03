@@ -112,13 +112,21 @@ impl SectionHandoff {
                 SharedRow::PreviousPadding
             });
         } else if !closes_previous
-            && continues_previous
+            && (continues_previous
+                || self.heading == HeadingKind::ManSubsection
+                    && ends_line
+                    && !printed_row
+                    && previous_is_motion
+                    && buffer.cells()[pass.start..old_end]
+                        .iter()
+                        .any(|cell| matches!(cell, FieldCell::Tab)))
             && pass.end > self.previous_cell_end
             && !has_accepted_ink(buffer, self.previous_cell_end..pass.end, covered)
         {
             // term_field() printed the heading's fixed padding on the
-            // preceding owner's row. A later pass may carry heading ink
-            // or another independent blank row.
+            // preceding owner's row. A TAB-only literal tail can own that
+            // same row without having printed any glyph. The heading's
+            // next independent pass still owns its own rows.
             self.shared_row = Some(if ends_line {
                 SharedRow::HeadingPrefix
             } else {
@@ -209,10 +217,13 @@ impl InlineBuilder {
         let Some(cells) = input.buffer.cells().get(input.buffer.resume_offset()..) else {
             return false;
         };
-        input
-            .output_start
-            .checked_sub(1)
-            .is_some_and(|delimiter| matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. })))
+        let starts_live_row = match input.output_start.checked_sub(1) {
+            Some(delimiter) => matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. })),
+            // An explicit break can detach the old row before the TAB is
+            // staged. The new projection can then begin at index zero.
+            None => !nodes.is_empty() && cells.iter().any(|cell| matches!(cell, FieldCell::Tab)),
+        };
+        starts_live_row
             && execution.definition.is_none()
             && !execution.zero_advance.has_buffered_glyph()
             && section_padding_only(cells)
