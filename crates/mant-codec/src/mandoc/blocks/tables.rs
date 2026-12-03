@@ -171,6 +171,7 @@ pub(super) fn append_table_row(
     }
     // The table starts at the live term origin, while its cells use
     // independent local formatter scopes (CVS tbl_term.c).
+    let saved_offset_shift = formatter.row_presentation.offset_shift;
     let origin = context.offset_indent(
         node,
         indent_columns,
@@ -221,6 +222,10 @@ pub(super) fn append_table_row(
         });
     }
     finish_table_span(formatter);
+    // term_tbl() closes each physical table row, then restores the saved
+    // surrounding offset even though the device endline consumed ti.
+    formatter.execution.finish_native_vertical_rows(1);
+    formatter.row_presentation.offset_shift = saved_offset_shift;
 }
 
 fn finish_table_span(formatter: &mut crate::mandoc::formatter::FormatterState) {
