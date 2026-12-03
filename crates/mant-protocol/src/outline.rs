@@ -70,7 +70,7 @@ impl<'de> Deserialize<'de> for EntryProjection {
     where
         D: Deserializer<'de>,
     {
-        Ok(match ClosedEntryProjection::deserialize(deserializer)? {
+        Ok(match crate::request_wire::object(deserializer)? {
             ClosedEntryProjection::None {} => Self::None,
             ClosedEntryProjection::Summary {} => Self::Summary,
             ClosedEntryProjection::All {} => Self::All,
@@ -494,7 +494,7 @@ impl ExcerptSelection {
 }
 
 /// Complete logical location of one addressable document node.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OutlineTrail {
     /// Ordered ancestors from the document root to the direct parent.
@@ -519,7 +519,7 @@ impl OutlineTrail {
 }
 
 /// Compact ancestor identity attached to an excerpt selection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OutlineReference {
     /// Canonical structural outline path.
@@ -531,7 +531,7 @@ pub struct OutlineReference {
 }
 
 /// Compact typed identity for the terminal node in an [`OutlineTrail`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -581,6 +581,68 @@ pub enum OutlineNodeReference {
         /// Validated selectable names, not an equivalence assertion.
         names: Vec<String>,
     },
+}
+
+crate::request_wire::response_object!(OutlineTrail, "OutlineTrail", [deny_unknown_fields], {
+    #[serde(default)] ancestors: Vec<OutlineReference>, node: OutlineNodeReference,
+});
+crate::request_wire::response_object!(OutlineReference, "OutlineReference", [deny_unknown_fields], {
+    path: NodePath, id: NodeId, title: String,
+});
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "OutlineNodeReference",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum OutlineNodeReferenceWire {
+    Tldr {
+        path: NodePath,
+        id: NodeId,
+        title: String,
+    },
+    DocumentRoot {
+        path: NodePath,
+        id: NodeId,
+        title: String,
+    },
+    DocumentSection {
+        path: NodePath,
+        id: NodeId,
+        title: String,
+    },
+    DocumentEntry {
+        path: NodePath,
+        id: NodeId,
+        title: String,
+        entry_kind: EntryKind,
+        case: NameCase,
+        names: Vec<String>,
+    },
+}
+
+impl<'de> Deserialize<'de> for OutlineNodeReference {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = OutlineNodeReference;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an outline node object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                OutlineNodeReferenceWire::deserialize(serde::de::value::MapAccessDeserializer::new(
+                    map,
+                ))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 impl OutlineNodeReference {
