@@ -241,3 +241,49 @@ fn invalid_uri_paragraph() -> Block {
         source: None,
     }
 }
+
+#[test]
+fn split_external_links_validate_the_same_destination_grammar() {
+    for uri in [
+        "https://example.test/rfc",
+        "",
+        "relative/reference",
+        "https://example.test/a b",
+    ] {
+        let target = LinkTarget::External { uri: uri.into() };
+        let blocks = vec![Block::Paragraph {
+            children: vec![Inline::ExternalLinkContinuation {
+                target: target.clone(),
+                children: vec![Inline::Text {
+                    value: "retained".into(),
+                }],
+            }],
+            inline_layout: crate::InlineLayout::default(),
+            layout: LayoutHint::default(),
+            source: None,
+        }];
+        let document = document(Vec::new(), blocks);
+        let diagnostics = validate_document(&document);
+        assert_eq!(
+            diagnostics
+                .iter()
+                .filter(|diagnostic| {
+                    diagnostic.code.as_deref() == Some("ir.invalid-external-uri")
+                })
+                .count(),
+            usize::from(target.to_uri().is_none()),
+            "{target:?}",
+        );
+        let json = serde_json::to_value(&document).unwrap();
+        assert_eq!(
+            serde_json::from_value::<crate::Document>(json.clone()).is_ok(),
+            target.to_uri().is_some(),
+            "{json}"
+        );
+        assert_eq!(
+            serde_json::from_str::<crate::Document>(&json.to_string()).is_ok(),
+            target.to_uri().is_some(),
+            "{json}"
+        );
+    }
+}

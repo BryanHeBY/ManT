@@ -71,7 +71,7 @@ impl<'de> Deserialize<'de> for Inline {
         if matches!(
             &inline,
             Inline::ExternalLinkContinuation { target, .. }
-                if !matches!(target, LinkTarget::External { .. })
+                if !matches!(target, LinkTarget::External { uri } if crate::is_valid_external_uri(uri))
         ) {
             return Err(serde::de::Error::custom(
                 "a link continuation must target an external URI",

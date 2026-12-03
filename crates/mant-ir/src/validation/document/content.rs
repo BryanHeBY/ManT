@@ -265,10 +265,22 @@ impl<'ir> Visit<'ir> for InvariantCollector {
             Inline::Link {
                 target: LinkTarget::External { uri },
                 ..
+            }
+            | Inline::ExternalLinkContinuation {
+                target: LinkTarget::External { uri },
+                ..
             } if !is_valid_external_uri(uri) => self.diagnostics.push(invariant(
                 "ir.invalid-external-uri",
                 format!("external link target '{uri}' is not an absolute URI"),
             )),
+            Inline::ExternalLinkContinuation { target, .. }
+                if !matches!(target, LinkTarget::External { .. }) =>
+            {
+                self.diagnostics.push(invariant(
+                    "ir.invalid-external-link-continuation",
+                    "a link continuation must target an external URI".to_owned(),
+                ));
+            }
             Inline::Link {
                 target: LinkTarget::Email { address },
                 ..
