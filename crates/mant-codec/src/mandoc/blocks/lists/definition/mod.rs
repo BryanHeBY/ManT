@@ -241,7 +241,6 @@ pub(super) fn definition_item(
     close_pending_definition_prefix(formatter);
     let head = visible_definition_head(node);
     let head_nodes = definition_head_nodes(node, head, context.macro_set, indent_columns);
-    let body = first_part_children(node, NodeKind::Body);
     let man_node = context.macro_set == libmandoc_rs::MacroSet::Man;
     let session = enter_definition_item(node, formatter, man_node, indent_columns);
     let ExecutedDefinitionHead {
@@ -260,50 +259,37 @@ pub(super) fn definition_item(
         &mut geometry,
         formatter,
     );
-    let (mut terms, closed_head_row) = normalize_executed_definition_head(
+    let (mut terms, closed_head_row, empty_head_rows) = prepare_executed_definition_head(
         finished.output,
         &finished.definition_term_breaks,
         node,
         flow,
         &mut geometry,
+        completed_head_rows,
     );
-    let empty_head_rows = transfer_completed_empty_head_rows(&mut terms, completed_head_rows);
     let body_origin = geometry.body_origin(context, node, indent_columns);
-    let suppress_padding_on_shared_head = enter_definition_body(
-        node,
-        formatter,
-        flow,
-        body_origin,
-        context.macro_set,
+    let suppress_padding_on_shared_head = enter_definition_body_and_watch(
+        (node, formatter),
+        (flow, body_origin, context.macro_set),
         &terms,
         (
             !closed_head_row && !finished.definition_field_exited,
             completed_head_rows,
             carried_head_rows,
         ),
+        (indent_columns, moved_head_shift),
     );
-    if !closed_head_row
-        && !finished.definition_field_exited
-        && let Some(head_origin) = clipped_head_origin(indent_columns, moved_head_shift)
-    {
-        // Preserve the device origin before reader clipping. A later BODY
-        // print measures its gap against this retained HEAD row.
-        formatter.execution.watch_man_head_gap(head_origin);
-    }
     let deferred_head_projection = run_in_execution
         .as_ref()
         .and_then(|run_in| run_in.state.deferred_head_projection())
         .inspect(|receiver| receiver.suspend_terms(&mut terms));
-    let spacing_enabled = formatter.spacing_enabled();
-    let mut description = lower_scope(
-        body,
+    let mut description = lower_definition_description(
+        node,
         context,
         paragraph_distance,
         formatter,
-        definition_body_flow(
-            node,
+        (
             body_origin,
-            spacing_enabled,
             flow,
             run_in_execution,
             suppress_padding_on_shared_head,
@@ -335,13 +321,126 @@ pub(super) fn definition_item(
         closed_head_row || finished.definition_field_exited,
         &observed,
     );
-    let item = finish_definition_item(
+    conclude_definition_item(
         (node, head, context),
         (terms, description),
         (geometry, indent_columns, body_origin),
-        (flow, closed_head_row),
+        (
+            flow,
+            closed_head_row,
+            empty_head_rows,
+            finished.head_layout_must_survive,
+        ),
+        session,
+        formatter,
+    )
+}
+
+fn enter_definition_body_and_watch(
+    (node, formatter): (&Node, &mut crate::mandoc::formatter::FormatterState),
+    (flow, body_origin, macro_set): (
+        DefinitionFlow,
+        crate::mandoc::layout::SourceIndent,
+        libmandoc_rs::MacroSet,
+    ),
+    terms: &[Vec<Inline>],
+    (head_open, completed, carried): (bool, u16, u16),
+    (indent, shift): (crate::mandoc::layout::SourceIndent, Option<i32>),
+) -> bool {
+    let suppress = enter_definition_body(
+        node,
+        formatter,
+        flow,
+        body_origin,
+        macro_set,
+        terms,
+        (head_open, completed, carried),
     );
+    watch_clipped_head(formatter, !head_open, indent, shift);
+    suppress
+}
+
+fn conclude_definition_item(
+    owner: (&Node, &[Node], &LoweringContext<'_>),
+    content: (Vec<Vec<Inline>>, Vec<Block>),
+    geometry: (
+        crate::mandoc::layout::DefinitionGeometry,
+        crate::mandoc::layout::SourceIndent,
+        crate::mandoc::layout::SourceIndent,
+    ),
+    (flow, closed, empty_rows, head_must_survive): (DefinitionFlow, bool, u16, bool),
+    session: DefinitionSession,
+    formatter: &mut crate::mandoc::formatter::FormatterState,
+) -> LoweredDefinitionItem {
+    let item = finish_definition_item(owner, content, geometry, (flow, closed));
     session.finish(formatter);
+    lowered_definition_result(item, geometry.0, closed, empty_rows, head_must_survive)
+}
+
+fn lower_definition_description(
+    node: &Node,
+    context: &LoweringContext<'_>,
+    paragraph_distance: &mut u16,
+    formatter: &mut crate::mandoc::formatter::FormatterState,
+    (body_origin, flow, run_in_execution, suppress_padding): (
+        crate::mandoc::layout::SourceIndent,
+        DefinitionFlow,
+        Option<RunInExecution>,
+        bool,
+    ),
+) -> Vec<Block> {
+    let body = first_part_children(node, NodeKind::Body);
+    let spacing = formatter.spacing_enabled();
+    lower_scope(
+        body,
+        context,
+        paragraph_distance,
+        formatter,
+        definition_body_flow(
+            node,
+            body_origin,
+            spacing,
+            flow,
+            run_in_execution,
+            suppress_padding,
+        ),
+    )
+}
+
+fn prepare_executed_definition_head(
+    output: Vec<Inline>,
+    breaks: &[usize],
+    node: &Node,
+    flow: DefinitionFlow,
+    geometry: &mut crate::mandoc::layout::DefinitionGeometry,
+    completed_rows: u16,
+) -> (Vec<Vec<Inline>>, bool, u16) {
+    let (mut terms, closed_row) =
+        normalize_executed_definition_head(output, breaks, node, flow, geometry);
+    let empty_rows = transfer_completed_empty_head_rows(&mut terms, completed_rows);
+    (terms, closed_row, empty_rows)
+}
+
+fn watch_clipped_head(
+    formatter: &mut crate::mandoc::formatter::FormatterState,
+    closed: bool,
+    indent: crate::mandoc::layout::SourceIndent,
+    shift: Option<i32>,
+) {
+    if !closed && let Some(head_origin) = clipped_head_origin(indent, shift) {
+        // Preserve the device origin before reader clipping. A later BODY
+        // print measures its gap against this retained HEAD row.
+        formatter.execution.watch_man_head_gap(head_origin);
+    }
+}
+
+fn lowered_definition_result(
+    item: mant_ir::DefinitionItem,
+    geometry: crate::mandoc::layout::DefinitionGeometry,
+    closed_head_row: bool,
+    empty_head_rows: u16,
+    head_layout_must_survive: bool,
+) -> LoweredDefinitionItem {
     LoweredDefinitionItem {
         accepted_run_in: matches!(
             geometry.placement,
@@ -353,7 +452,7 @@ pub(super) fn definition_item(
         item,
         ordinal_label_can_be_replaced: !closed_head_row
             && empty_head_rows == 0
-            && !finished.head_layout_must_survive,
+            && !head_layout_must_survive,
     }
 }
 
