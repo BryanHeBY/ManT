@@ -2,6 +2,7 @@ use super::{
     Inline, RoffInlineEvent, TextEventState, TextExecutionContext, WordExecution, WordOutput,
     ZeroAdvanceState, append_empty_destination, append_text_event, flush_segment,
 };
+use crate::mandoc::inline::flow::native_slots::ReadingOwnerEntry;
 
 impl WordExecution {
     pub(super) fn new(context: &TextExecutionContext<'_>) -> Self {
@@ -270,7 +271,13 @@ impl WordExecution {
                 self.link.as_deref(),
             );
         }
-        if preserves_advance {
+        // A leading advance following a detached display equation belongs
+        // to the still-open device row, not to the new prose owner's text.
+        // Its native write was recorded above, including BACKBEFORE effects.
+        if preserves_advance
+            && !(context.slot_entry.reading_owner == ReadingOwnerEntry::DetachedEquation
+                && self.content_prefix == super::ContentPrefix::Empty)
+        {
             self.append_glyph(" ", context.zero_advance);
             if self.content_prefix != super::ContentPrefix::Authored
                 && context.zero_advance.leading_motion_origin().is_some()

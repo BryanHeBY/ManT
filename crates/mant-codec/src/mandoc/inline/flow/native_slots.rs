@@ -226,6 +226,13 @@ pub(in crate::mandoc::inline) enum FillMode {
     NoFill,
 }
 
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+pub(in crate::mandoc::inline) enum ReadingOwnerEntry {
+    #[default]
+    Current,
+    DetachedEquation,
+}
+
 #[derive(Default)]
 pub(in crate::mandoc) struct SlotEntry {
     pub(in crate::mandoc::inline) domain: ReplayDomain,
@@ -233,6 +240,9 @@ pub(in crate::mandoc) struct SlotEntry {
     pub(in crate::mandoc::inline) projection_owner: super::field_buffer::FieldProjectionOwner,
     pub(in crate::mandoc::inline) cursor: EntryCursor,
     pub(in crate::mandoc::inline) fill_mode: FillMode,
+    /// The native row is shared with a detached display equation, but this
+    /// word begins a separate reading owner.
+    pub(in crate::mandoc::inline) reading_owner: ReadingOwnerEntry,
     pub(in crate::mandoc::inline) automatic_blanks: usize,
     pub(in crate::mandoc::inline) kept_blanks: bool,
     pub(in crate::mandoc::inline) trailing_tab_reference: bool,

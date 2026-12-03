@@ -1055,6 +1055,11 @@ impl super::InlineExecutionState {
             PrefixExtension::LeadingMarker => true,
         };
         super::native_slots::SlotEntry {
+            reading_owner: if self.boundary == super::PendingBoundary::DetachedEquation {
+                super::native_slots::ReadingOwnerEntry::DetachedEquation
+            } else {
+                super::native_slots::ReadingOwnerEntry::Current
+            },
             cursor: if input.is_empty() {
                 EntryCursor::Empty
             } else if input.writes_at_buffer_end() {

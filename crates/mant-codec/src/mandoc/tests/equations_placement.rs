@@ -96,6 +96,10 @@ fn standalone_equation_does_not_leak_a_separator_into_following_prose() {
         ("After", "After"),
         (r"\h'|0n'Z", "Z"),
         (r"\h'1n'Z", "Z"),
+        (r"\h'2n'Z", "Z"),
+        (r"\h'1n' Z", " Z"),
+        (r"Z\h'1n'Q", "Z Q"),
+        (r"\&\h'1n'Z", "Z"),
         (r"\h'-1n'Z", "Z"),
     ] {
         let source =
@@ -111,6 +115,51 @@ fn standalone_equation_does_not_leak_a_separator_into_following_prose() {
             panic!("standalone equation retains its own block: {suffix}");
         };
         assert_eq!(mant_ir::inline_plain_text(children), expected, "{suffix}");
+    }
+}
+
+#[test]
+fn detached_equation_keeps_the_fresh_paragraph_word_contract() {
+    // Exact sources ran on pinned ASCII and UTF-8. eqn_term.c::term_eqn
+    // leaves the device row open; the prose still owns a separate IR block.
+    // Compare it with the existing fresh-paragraph reading contract, including
+    // invisible words, authored blanks, and a pending zero-advance glyph.
+    for body in [
+        r"\h'1n'Z",
+        r"\h'1n' Z",
+        r"\zA\h'1n'B",
+        "\\&\n\\h'1n'Z",
+        "\\h'1n'\n\\h'1n'Z",
+    ] {
+        let parse = |formula: &str| {
+            let source = format!(".TH P 1\n.SH TEST\n{formula}{body}\n.br\nTAIL\n");
+            let document =
+                parse_manual_bytes(std::path::Path::new("motion.1"), source.as_bytes()).unwrap();
+            let Some(Block::Paragraph { children, .. }) = document.sections[0].blocks.last() else {
+                panic!("missing paragraph: {source}");
+            };
+            mant_ir::inline_plain_text(children)
+        };
+        assert_eq!(parse(".EQ\nx = a + b\n.EN\n"), parse(""), "{body}");
+    }
+}
+
+#[test]
+fn empty_equation_keeps_prose_in_its_existing_owner() {
+    // Pinned ASCII and UTF-8 show that both sources keep Before and Z in
+    // the same device row; an empty/configuration equation creates no block.
+    for formula in [".EQ\n.EN\n", ".EQ\ndelim $$\n.EN\n"] {
+        let source = format!(".TH MATH 1\n.SH DESCRIPTION\nBefore\n{formula}\\h'1n'Z\n");
+        let document =
+            parse_manual_bytes(std::path::Path::new("empty-eqn.1"), source.as_bytes()).unwrap();
+        let [Block::Paragraph { children, .. }] = document.sections[0].blocks.as_slice() else {
+            panic!("empty equation must not split prose: {source}");
+        };
+        assert_eq!(
+            mant_ir::inline_plain_text(children),
+            "Before  Z",
+            "{source}"
+        );
     }
 }
 
