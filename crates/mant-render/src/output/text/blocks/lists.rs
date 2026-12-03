@@ -40,19 +40,15 @@ impl BlockRenderer<'_> {
                     ..
                 },
             ) = item.blocks.first()
-                && let Some(gap) = evidenced_marker_paragraph_gap(
+            {
+                let gap = evidenced_marker_paragraph_gap(
                     marker_origin,
                     marker_width,
                     layout.indent_columns.saturating_sub(marker_offset),
                     inline_layout,
                     item.layout.marker_body_gap_columns,
-                )
-            {
-                // The first paragraph's boundary precedes the whole item,
-                // not the text after its marker. Keep it out of string
-                // prefix tests and preserve subsequent hard-line origins.
-                output.gap(layout.spacing_before_lines);
-                let body = self.render_block(first, body_origin);
+                );
+                let mut body = self.render_block(first, body_origin);
                 let indent = " ".repeat(padding(
                     inline_layout
                         .row_layout(0)
@@ -65,14 +61,20 @@ impl BlockRenderer<'_> {
                         )
                         .first_visual_origin,
                 ));
-                // A roff .br/.ce/.rj closes the marker row before the
-                // following text; do not materialize an unused run-in gap.
-                output.extend(body.prefix_first_row(&indent, &prefix, gap));
-                output.extend(self.block_flow(&item.blocks[1..], body_origin));
-            } else {
-                output.push_text(prefix.trim_end().into());
-                output.extend(self.block_flow(&item.blocks, body_origin));
+                // Clipping can eliminate the horizontal run-in gap without
+                // changing which row a leading hard break closes. Keep
+                // independently spaced paragraphs separate.
+                if (gap.is_some() || layout.spacing_before_lines == 0)
+                    && body.try_prefix_first_row(&indent, &prefix, gap)
+                {
+                    output.gap(layout.spacing_before_lines);
+                    output.extend(body);
+                    output.extend(self.block_flow(&item.blocks[1..], body_origin));
+                    continue;
+                }
             }
+            output.push_text(prefix.trim_end().into());
+            output.extend(self.block_flow(&item.blocks, body_origin));
         }
         output
     }

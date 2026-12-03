@@ -285,54 +285,85 @@ fn mdoc_tag_and_hang_run_in_uses_the_live_body_offset() {
     }
 }
 
+const ENUM_PAGE_OFFSET_CASES: [(&str, &str, &str, &str, &str); 10] = [
+    (
+        "0",
+        "",
+        "",
+        "     1.   BODY\n          TAIL",
+        "1.   BODY\n     TAIL",
+    ),
+    (
+        "-12u",
+        "",
+        "",
+        "    1.   BODY\n         TAIL",
+        "1.   BODY\n    TAIL",
+    ),
+    (
+        "-3n",
+        "",
+        "",
+        "  1.   BODY\n       TAIL",
+        "1.   BODY\n  TAIL",
+    ),
+    (
+        "+3n",
+        "",
+        "",
+        "        1.   BODY\n             TAIL",
+        "   1.   BODY\n        TAIL",
+    ),
+    (
+        "-3n",
+        " -offset 5n",
+        "",
+        "       1.   BODY\n            TAIL",
+        "  1.   BODY\n       TAIL",
+    ),
+    (
+        "-3n",
+        "",
+        ".br\n",
+        "  1.\n       BODY\n       TAIL",
+        // The leading hard break closes the marker row once.
+        "1.\n  BODY\n  TAIL",
+    ),
+    (
+        "-3n",
+        "",
+        ".sp 0\n",
+        "  1.\n       BODY\n       TAIL",
+        "1.\n  BODY\n  TAIL",
+    ),
+    (
+        "-3n",
+        "",
+        ".sp 1\n",
+        "  1.\n\n       BODY\n       TAIL",
+        "1.\n\n  BODY\n  TAIL",
+    ),
+    (
+        "-3n",
+        "",
+        ".br\n.br\n",
+        "  1.\n       BODY\n       TAIL",
+        "1.\n  BODY\n  TAIL",
+    ),
+    (
+        "0",
+        "",
+        ".br\n",
+        "     1.\n          BODY\n          TAIL",
+        "1.\n     BODY\n     TAIL",
+    ),
+];
+
 #[test]
-fn negative_page_offset_keeps_the_native_enum_marker_and_body_on_one_row() {
-    for (offset, list_options, break_before_body, native_rows, reading_rows) in [
-        (
-            "0",
-            "",
-            "",
-            "     1.   BODY\n          TAIL",
-            "1.   BODY\n     TAIL",
-        ),
-        (
-            "-12u",
-            "",
-            "",
-            "    1.   BODY\n         TAIL",
-            "1.   BODY\n    TAIL",
-        ),
-        (
-            "-3n",
-            "",
-            "",
-            "  1.   BODY\n       TAIL",
-            "1.   BODY\n  TAIL",
-        ),
-        (
-            "+3n",
-            "",
-            "",
-            "        1.   BODY\n             TAIL",
-            "   1.   BODY\n        TAIL",
-        ),
-        (
-            "-3n",
-            " -offset 5n",
-            "",
-            "       1.   BODY\n            TAIL",
-            "  1.   BODY\n       TAIL",
-        ),
-        (
-            "-3n",
-            "",
-            ".br\n",
-            "  1.\n       BODY\n       TAIL",
-            // The reading projection already retains a blank for a
-            // leading authored br. Do not reinterpret it as a shared row.
-            "1.\n\n  BODY\n  TAIL",
-        ),
-    ] {
+fn enum_marker_body_preserves_native_row_boundaries_under_page_offsets() {
+    for (offset, list_options, break_before_body, native_rows, reading_rows) in
+        ENUM_PAGE_OFFSET_CASES
+    {
         let source = format!(
             ".Dd December 1, 2026\n.Dt P 1\n.Os\n.Sh NAME\n.Nm P\n.Nd pagination review\n.Sh TEST\n.po {offset}\n.Bl -enum -compact{list_options}\n.It\n{break_before_body}BODY\n.br\nTAIL\n.El\n.Sh NEXT\nAFTER\n"
         );

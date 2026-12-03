@@ -68,25 +68,38 @@ impl Flow {
         }
     }
 
-    /// Put a run-in marker before the first physical row without flattening
-    /// the flow's completed tail or its pending vertical boundaries. Supply
-    /// the run-in gap only to a row that actually carries a same-line body.
-    /// The full marker prefix includes its own separator; a bare row drops it.
-    pub(super) fn prefix_first_row(mut self, removed: &str, prefix: &str, gap: usize) -> Self {
+    /// Put a marker before the first physical row without flattening the
+    /// flow's completed tail. With no run-in gap, only an existing leading
+    /// hard line can close the marker row.
+    pub(super) fn try_prefix_first_row(
+        &mut self,
+        removed: &str,
+        prefix: &str,
+        gap: Option<usize>,
+    ) -> bool {
         if let Some(text) = self.parts.iter_mut().find_map(|part| match part {
             Part::Text(text) | Part::CompletedText(text) | Part::Literal(text) => Some(text),
             Part::Gap(_) | Part::CompleteGap | Part::TableRule(_) => None,
         }) {
-            let body = std::mem::take(text).strip_prefix(removed);
-            *text = if body.visible.is_empty() || body.visible.starts_with('\n') {
-                body.prefixed(prefix.trim_end())
+            let visible = &text.visible;
+            let first_row = visible.strip_prefix(removed).unwrap_or(visible);
+            if first_row.starts_with('\n') || (first_row.is_empty() && gap.is_some()) {
+                *text = std::mem::take(text)
+                    .strip_prefix(removed)
+                    .prefixed(prefix.trim_end());
+            } else if let Some(gap) = gap {
+                *text = std::mem::take(text)
+                    .strip_prefix(removed)
+                    .prefixed(&format!("{prefix}{}", " ".repeat(gap)));
             } else {
-                body.prefixed(&format!("{prefix}{}", " ".repeat(gap)))
-            };
-        } else {
+                return false;
+            }
+        } else if gap.is_some() {
             self.push_text(prefix.trim_end().into());
+        } else {
+            return false;
         }
-        self
+        true
     }
 
     pub(super) fn gap(&mut self, rows: u16) {
