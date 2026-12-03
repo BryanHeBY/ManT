@@ -76,6 +76,7 @@ struct Destinations {
     source_candidates: usize,
     targets: HashMap<String, Destination>,
     published: HashSet<String>,
+    split_sources: HashSet<String>,
     reduced: HashMap<AnnotationKey, Option<SourceSpan>>,
     diagnostics: Vec<mant_ir::Diagnostic>,
 }
@@ -98,7 +99,9 @@ impl Drop for AnnotationTransaction {
         if !self.committed {
             let mut destinations = self.pool.0.borrow_mut();
             for key in self.first..destinations.next {
-                destinations.targets.remove(&markers::target_key(key));
+                let marker = markers::target_key(key);
+                destinations.targets.remove(&marker);
+                destinations.split_sources.remove(&marker);
             }
             destinations.diagnostics.truncate(self.diagnostic_start);
         }
@@ -113,6 +116,9 @@ impl PartialEq for AnnotationPool {
 impl Eq for AnnotationPool {}
 
 impl AnnotationPool {
+    pub(in crate::mandoc::inline) fn retain_split_source(&self, uri: &str) {
+        self.0.borrow_mut().split_sources.insert(uri.to_owned());
+    }
     pub(in crate::mandoc) fn transaction(&self) -> AnnotationTransaction {
         let destinations = self.0.borrow();
         AnnotationTransaction {
@@ -458,7 +464,9 @@ impl AnnotationPool {
                 if foreign.is_some() {
                     destinations.reduced.entry(key).or_insert(None);
                 }
-                if destinations.published.insert(uri.clone()) {
+                if destinations.published.insert(uri.clone())
+                    || has_content && destinations.split_sources.contains(uri)
+                {
                     let DestinationPayload::Link { target, .. } = &destinations
                         .targets
                         .get(uri)

@@ -961,3 +961,61 @@ Done.
         assert!(projected_document_text(value).contains("https://b.c.VWX: https://a.c"));
     }
 }
+
+#[test]
+fn rfc_link_does_not_capture_a_surviving_prior_writer() {
+    // The fixed terminal prints RFCW999 after the rewind. The surviving W
+    // is from the earlier No; mdoc_html.c::mdoc__x_pre links RFC 999 only.
+    let source = br#".Dd November 26, 2026
+.Dt SEL 1
+.Os
+.Sh NAME
+.Nm sel
+.Nd test reading
+.Sh DESCRIPTION
+.No HEAD
+.No ABCDEFGHIJKLMNOPQRSTUVW
+.No "\h'-8n'R"
+.Rs
+.%R "RFC 999"
+.Re
+END
+.Sh ENDTEST
+Done.
+"#;
+    let source = std::str::from_utf8(source).unwrap();
+    for (source, foreign) in [
+        (source.to_owned(), 'W'),
+        (
+            source.replace("ABCDEFGHIJKLMNOPQRSTUVW", "ABCDEFGHIJKLMNOPQRSTUVv"),
+            'v',
+        ),
+    ] {
+        let document =
+            parse_manual_bytes(std::path::Path::new("rfc.1"), source.as_bytes()).unwrap();
+        let wire = serde_json::to_string(&document).unwrap();
+        let restored: mant_ir::Document = serde_json::from_str(&wire).unwrap();
+        for current in [&document, &restored] {
+            let mut links = Links::default();
+            for section in &current.sections {
+                links.visit_section(section);
+            }
+            let rfc = links
+                .0
+                .iter()
+                .filter_map(|(target, children)| match target {
+                    mant_ir::LinkTarget::External { uri }
+                        if uri == "https://www.rfc-editor.org/rfc/rfc999.html" =>
+                    {
+                        Some(mant_ir::inline_plain_text(children))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("");
+            assert!(!rfc.contains(foreign), "prior writer captured: {rfc}");
+            assert!(rfc.contains("RFC") && rfc.contains("999"), "{rfc}");
+            assert!(projected_document_text(current).contains(&format!("RFC{foreign}999")));
+        }
+    }
+}

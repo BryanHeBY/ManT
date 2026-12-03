@@ -115,3 +115,64 @@ fn hard_line_and_filled_tab_keep_the_link_click_and_copy_ranges() {
         }
     }
 }
+
+#[test]
+fn rfc_link_clicks_keep_surviving_prior_writer_outside_the_label() {
+    // mdoc_html.c::mdoc__x_pre links the authored RFC field, while
+    // term.c writes W from the earlier No between RFC and 999.
+    let source = ".Dd November 26, 2026\n.Dt SEL 1\n.Os\n.Sh NAME\n.Nm sel\n.Nd test reading\n.Sh DESCRIPTION\n.No HEAD\n.No ABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'-8n'R\"\n.Rs\n.%R \"RFC 999\"\n.Re\nEND\n.Sh ENDTEST\nDone.\n";
+    let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let roundtrip = json_roundtrip::json_string_roundtrip(&original);
+    for content in [&original, &roundtrip] {
+        for width in [78, 108] {
+            let (mut app, terminal) = paint(content, width);
+            let (column, row) = position(terminal.backend().buffer(), "RFCW999");
+            for offset in [0, 1, 2, 4, 5, 6] {
+                click(&mut app, column + offset, row);
+                assert_eq!(
+                    opened_targets(&mut app),
+                    ["https://www.rfc-editor.org/rfc/rfc999.html"]
+                );
+            }
+            click(&mut app, column + 3, row);
+            assert!(opened_targets(&mut app).is_empty());
+            select_span(&mut app, column, row, column + 6, None);
+            assert_eq!(
+                copied_selections(&mut app, |request| match request {
+                    CopyRequest::Selection { text } => text,
+                    _ => panic!("actual pointer selection"),
+                }),
+                ["RFCW999"]
+            );
+        }
+    }
+}
+
+#[test]
+fn standalone_marker_drag_copies_no_generated_trailing_space() {
+    // termp_it_pre writes the marker, then .br closes its row. The fixed
+    // terminal row ends at the marker, before BODY on the following row.
+    let source = ".Dd November 26, 2026\n.Dt SEL 1\n.Os\n.Sh NAME\n.Nm sel\n.Nd test reading\n.Sh DESCRIPTION\n.Bl -bullet\n.It\n.br\nBODY\n.It\nTAIL\n.El\n.Sh ENDTEST\nDone.\n";
+    let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let markdown = mant_codec::encode::render_markdown(&original);
+    let reread = mant_loader::load_markdown_text(&markdown, None).unwrap();
+    for content in [&original, &reread] {
+        for width in [32, 78, 108] {
+            let (mut app, terminal) = paint(content, width);
+            let buffer = terminal.backend().buffer();
+            let (_, body_row) = position(buffer, "BODY");
+            let (column, row) = positions(buffer, "•")
+                .into_iter()
+                .find(|(_, row)| *row + 1 == body_row)
+                .expect("marker immediately before BODY");
+            select_span(&mut app, column, row, width, None);
+            assert_eq!(
+                copied_selections(&mut app, |request| match request {
+                    CopyRequest::Selection { text } => text,
+                    _ => panic!("actual pointer selection"),
+                }),
+                ["•"]
+            );
+        }
+    }
+}

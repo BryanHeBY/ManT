@@ -242,6 +242,9 @@ pub(super) fn append_reference_field_link(
         append_inline_nodes(builder, children, default_name);
     } else {
         append_external_link(builder, &address, false, |builder| {
+            // mdoc__x_pre wraps the authored field's own children. Ink
+            // from a prior writer can survive between those native slots.
+            builder.zero_advance.mark_source_label_native_receiver();
             append_inline_nodes(builder, children, default_name);
         });
     }
