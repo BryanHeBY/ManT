@@ -69,3 +69,42 @@ pub(super) fn query_fixture() -> serde_json::Value {
         }
     })
 }
+
+#[test]
+fn query_link_targets_require_objects_at_each_inline_depth() {
+    let uri = "https://example.test/spec";
+    let target = json!({"kind":"external", "uri":uri});
+    let primary =
+        json!({"type":"link", "target":target, "children":[{"type":"text", "value":"RFC"}]});
+    for kind in ["link", "external-link-continuation"] {
+        for nested in [false, true] {
+            for valid in [false, true] {
+                let candidate_target = if valid {
+                    target.clone()
+                } else {
+                    json!(["external", uri])
+                };
+                let inline = json!({
+                    "type":kind, "target":candidate_target, "children":[{"type":"text", "value":"999"}],
+                });
+                let inline = if nested {
+                    json!({"type":"emphasis", "children":[inline]})
+                } else {
+                    inline
+                };
+                let mut query = query_fixture();
+                query["document"]["sections"][0]["blocks"][0]["children"] =
+                    json!([primary, {"type":"text", "value":"-"}, inline]);
+
+                let text = serde_json::from_str::<QueryBundle>(&query.to_string());
+                let value = serde_json::from_value::<QueryBundle>(query.clone());
+                assert_eq!(text.is_ok(), valid, "{query}");
+                assert_eq!(value.is_ok(), valid, "{query}");
+                if valid {
+                    assert_eq!(serde_json::to_value(text.unwrap()).unwrap(), query);
+                    assert_eq!(serde_json::to_value(value.unwrap()).unwrap(), query);
+                }
+            }
+        }
+    }
+}

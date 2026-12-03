@@ -2,7 +2,7 @@
 use super::{EquationExpression, SourceSpan};
 use crate::NodeId;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 mod wire;
 
@@ -147,7 +147,7 @@ impl Inline {
 /// This enum records navigation intent, not host resolution state. The query
 /// engine resolves [`LinkTarget::Document`] and [`LinkTarget::Manual`] against
 /// the catalog; consumers must not infer equivalent edges from rendered text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
