@@ -237,14 +237,12 @@ pub(super) fn writes_decorated_graph(writes: &[FieldWrite], font: super::Font) -
 
 fn proves_appended_graph(cell: &FieldCell, font: super::Font) -> bool {
     decorates_at_most_one_column(cell)
-        // term.c::encode1() (900, 915–925) emits a non-ASCII bold scalar,
-        // backspace, and the same scalar before any device width is read.
-        // This is the exact tape NativeSlots expands from a strong append
-        // receipt. Wide display width alone does not prove another font,
-        // glyph kind, drawing, or implicit replacement.
+        // term.c::encode1() (900, 911–925) emits the underline/backspace
+        // or bold scalar/backspace before the wide scalar. The device width
+        // does not change this raw slot sequence.
         || matches!(
             (cell, font),
-            (FieldCell::Graph { text, width: 2 }, super::Font::Strong)
+            (FieldCell::Graph { text, width: 2 }, super::Font::Strong | super::Font::Emphasis)
                 if !text.is_ascii() && !text.is_whitespace() && !text.is_control()
         )
 }
@@ -368,8 +366,8 @@ mod decorated_append_tests {
     use super::*;
 
     #[test]
-    fn decorated_marks_keep_slots_without_admitting_wide_graphs() {
-        for (text, width, proved) in [('a', 1, true), ('\u{301}', 0, true), ('中', 2, false)] {
+    fn decorated_marks_and_wide_graphs_keep_raw_slots() {
+        for (text, width, proved) in [('a', 1, true), ('\u{301}', 0, true), ('中', 2, true)] {
             let writes = [FieldWrite::Cell(FieldCell::Graph { text, width })];
             let mut append = AppendedFonts::default();
             assert_eq!(append.record(&writes, super::super::Font::Emphasis), proved);
