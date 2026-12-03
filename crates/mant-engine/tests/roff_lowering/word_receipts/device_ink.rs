@@ -594,3 +594,39 @@ Done.
     let (body, _) = body.split_once("CASE999CASE").unwrap();
     assert_eq!(body.trim(), "ABCG   X", "{tight}\n{output}");
 }
+
+#[test]
+fn edited_wide_font_copies_preserve_native_ink_order() {
+    use libmandoc_rs::{RenderFormat, Renderer};
+
+    // The UTF-8 oracle prints separate bold copies after X overwrites BS.
+    // In the bold-italic row the remaining BS makes the wide copies
+    // overlap, so only one survives after X in the terminal reading.
+    for (font, glyph, raw, visible) in [
+        (r"\fB", "界", "界X界", "界X界"),
+        (r"\f(BI", "界", "_X界\u{8}界", "_X界"),
+        (r"\fB", "Q", "QXQ", "QXQ"),
+        (r"\fR", "界", "界X", "界X"),
+        (r"\fI", "界", "_X界", "_X界"),
+    ] {
+        let source = format!("{HEADER}.No \"{font}{glyph}\\fP\"\n.No \"\\h'|1n'X\"{END}");
+        let rendered = Renderer::new(RenderFormat::Utf8)
+            .with_width(78)
+            .render_bytes("wide-style.1", source.as_bytes())
+            .unwrap();
+        assert!(
+            rendered.output.lines().any(|line| line.trim() == raw),
+            "{source:?}"
+        );
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let json = json_string_roundtrip(&original);
+        for content in [&original, &json] {
+            let output = mant_render::render_query_man(content);
+            assert_eq!(
+                description_rows(&output, &source).join("\n").trim(),
+                visible,
+                "{source:?}"
+            );
+        }
+    }
+}

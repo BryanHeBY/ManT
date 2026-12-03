@@ -222,27 +222,14 @@ impl FieldBuffer {
                 return None;
             }
             let index = start + offset;
-            match cell {
+            let width = match cell {
+                FieldCell::Graph { width: 2, .. } => 2,
                 FieldCell::Graph { width: 1, .. }
                 | FieldCell::Hyphen
                 | FieldCell::BreakableBlank
                 | FieldCell::NonBreakingBlank
-                // A queued one-column drawn SP has the same width as
-                // an ordinary SP in the admitted row (term.c:389–434).
-                | FieldCell::DrawnSpaces(1) => {}
-                FieldCell::FixedDrawingAdvance(width)
-                    if *width > 0 && cursor.saturating_add(*width) <= row.len() =>
-                {
-                    for _ in 0..*width {
-                        if let Some(previous) = row[cursor].replace(index) {
-                            let owner = owner_at(previous).checked_sub(start)?;
-                            *covered_by.get_mut(owner)? = Some(index);
-                        }
-                        cursor += 1;
-                    }
-                    extent = extent.max(cursor);
-                    continue;
-                }
+                | FieldCell::DrawnSpaces(1) => 1,
+                FieldCell::FixedDrawingAdvance(width) if *width > 0 => *width,
                 FieldCell::BreakMarker
                 | FieldCell::ZeroWidthGraph
                 | FieldCell::Breakpoint
@@ -257,8 +244,8 @@ impl FieldBuffer {
                     continue;
                 }
                 _ => return None,
-            }
-            let column = row.get_mut(cursor)?;
+            };
+            let column = row.get(cursor)?;
             // term_field() emits both the backspace and the stroke
             // (term.c:425–436). An unpaired automatic underline can paint
             // over the existing character without owning its reading.
@@ -270,20 +257,28 @@ impl FieldBuffer {
                 cursor += 1;
                 continue;
             }
-            if let Some(previous) = column.replace(index) {
+            let end = cursor.saturating_add(width);
+            if end > row.len() {
+                return None;
+            }
+            self.write_painted_cells(&mut row, cursor..end, index, |previous| {
                 let owner = owner_at(previous).checked_sub(start)?;
                 *covered_by.get_mut(owner)? = Some(index);
-            }
-            cursor += 1;
+                Some(())
+            })?;
+            cursor = end;
             extent = extent.max(cursor);
         }
         let overhang = self.prove_ink_overhang(&row[..extent], cursor, owner_at);
         let mut ordered = Vec::new();
-        for cell in row.into_iter().flatten() {
-            // Copies overlaying the same column are already collapsed by
-            // the device row. When an edit leaves both copies at different
-            // columns, both are visible in that accepted row.
-            let cell = owner_at(cell);
+        let mut prior_slot = None;
+        for slot in row.into_iter().flatten() {
+            // A wide glyph occupies two columns but represents one stroke.
+            // Separate bold copies still have separate device slot indices.
+            if prior_slot.replace(slot) == Some(slot) {
+                continue;
+            }
+            let cell = owner_at(slot);
             let owner = cell.checked_sub(start)?;
             *covered_by.get_mut(owner)? = None;
             if self.projected_ink(cell) && (keep_distinct_copies || !ordered.contains(&cell)) {
@@ -306,6 +301,31 @@ impl FieldBuffer {
             overhang,
         };
         Some((proof, stepped_left))
+    }
+
+    fn write_painted_cells(
+        &self,
+        row: &mut [Option<usize>],
+        columns: std::ops::Range<usize>,
+        index: usize,
+        mut cover: impl FnMut(usize) -> Option<()>,
+    ) -> Option<()> {
+        for column in columns {
+            if let Some(previous) = row[column].replace(index) {
+                cover(previous)?;
+                // Overwriting either column displaces the whole glyph.
+                // Deferred advances occupy cells independently instead.
+                if matches!(self.cells[previous], FieldCell::Graph { width: 2, .. }) {
+                    if column > 0 && row[column - 1] == Some(previous) {
+                        row[column - 1] = None;
+                    }
+                    if row.get(column + 1) == Some(&Some(previous)) {
+                        row[column + 1] = None;
+                    }
+                }
+            }
+        }
+        Some(())
     }
 
     fn paint_retreat_targets(&self, start: usize, cells: usize) -> Vec<bool> {

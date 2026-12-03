@@ -210,7 +210,7 @@ pub(super) fn proved_decorated_tail(
         match write {
             FieldWrite::CancelBackafter => canceled = true,
             FieldWrite::ArmBackafter if canceled => {}
-            FieldWrite::Cell(cell) if decorates_at_most_one_column(cell) => {
+            FieldWrite::Cell(cell) if proves_appended_graph(cell, font) => {
                 canceled = false;
                 count += 1;
             }
@@ -237,13 +237,15 @@ pub(super) fn writes_decorated_graph(writes: &[FieldWrite], font: super::Font) -
 
 fn proves_appended_graph(cell: &FieldCell, font: super::Font) -> bool {
     decorates_at_most_one_column(cell)
-        // term.c::encode1() (900, 911–925) emits the underline/backspace
-        // or bold scalar/backspace before the wide scalar. The device width
-        // does not change this raw slot sequence.
+        // term.c::encode1() (900, 911–925) emits underline and bold
+        // decoration pairs independently; BI uses both, even when the
+        // glyph spans two device columns rather than one raw slot.
         || matches!(
             (cell, font),
-            (FieldCell::Graph { text, width: 2 }, super::Font::Strong | super::Font::Emphasis)
-                if !text.is_ascii() && !text.is_whitespace() && !text.is_control()
+            (
+                FieldCell::Graph { text, width: 2 },
+                super::Font::Strong | super::Font::Emphasis | super::Font::StrongEmphasis
+            ) if !text.is_ascii() && !text.is_whitespace() && !text.is_control()
         )
 }
 
