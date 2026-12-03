@@ -81,6 +81,12 @@ impl StructuralLowerer<'_, '_, '_> {
         );
         self.output
             .push(equation_block(node, origin, self.formatter));
+        if let Some(equation) = &node.equation {
+            self.formatter
+                .with_output_builder(&mut Vec::new(), |builder| {
+                    builder.execute_display_equation(equation);
+                });
+        }
     }
 
     pub(super) fn push(

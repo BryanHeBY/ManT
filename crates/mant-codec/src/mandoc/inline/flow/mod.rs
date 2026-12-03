@@ -256,6 +256,10 @@ pub(in crate::mandoc) struct InlineExecutionState {
     /// scoped field flags and margin do not (mdoc_term.c:437-439,961-963).
     /// A real plain-row flush consumes this handoff before another owner.
     detached_device_row: Option<DetachedDeviceRow>,
+    // The live native row was represented by a prior output owner when a
+    // display equation detached. It may contain earlier prose even when
+    // the equation itself has no words.
+    detached_equation_row: bool,
     /// Active terminal tab settings persist across output owners and fields.
     tab_stops: Arc<TabStops>,
     last_tab_source_node: Option<u32>,

@@ -161,6 +161,7 @@ impl InlineBuilder {
         // The resulting device separator must remain visible to motion.
         self.execution.native_word_spacing = NativeWordSpacing::Separate;
         self.execution.boundary = PendingBoundary::DetachedEquation;
+        self.execution.detached_equation_row = self.has_formatter_cell();
     }
 
     pub(in crate::mandoc) fn inherit_author_execution(

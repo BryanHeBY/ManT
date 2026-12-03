@@ -50,6 +50,7 @@ impl InlineExecutionState {
             author_execution: None,
             definition: None,
             detached_device_row: None,
+            detached_equation_row: false,
             tab_stops: Arc::new(TabStops::default()),
             last_tab_source_node: None,
             observe_no_fill_source_lines: SourceLineObservation::Disabled,

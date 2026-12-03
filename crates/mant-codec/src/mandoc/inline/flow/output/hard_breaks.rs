@@ -155,6 +155,7 @@ impl InlineBuilder {
             origin,
             boundary == HardBreakBoundary::ManSectionHeading,
         );
+        let represented_equation_row = self.take_represented_equation_row();
         let closes_preceding_printed_row = captured
             .is_some_and(super::super::definition::NativeFieldDevice::closes_preceding_printed_row)
             || plain_flush.closes_represented_row();
@@ -218,7 +219,8 @@ impl InlineBuilder {
                         .take_while(|node| !matches!(node, Inline::LineBreak { .. }))
                         .any(|node| has_rendered_formatter_glyph(std::slice::from_ref(node))));
         let current_row_has_printable = self.trailing_row_has_printable_character();
-        if !closes_preceding_printed_row
+        if !represented_equation_row
+            && !closes_preceding_printed_row
             && (had_native_buffer
                 || self.execution.formatter_column == FormatterColumn::Advanced
                 || (self.execution.word_end_break == WordEndBreak::Pending
@@ -232,7 +234,8 @@ impl InlineBuilder {
                 value: String::new(),
             });
         }
-        if completed_unprinted_row
+        if !represented_equation_row
+            && completed_unprinted_row
             && !fitting_heading_tail
             && (origin != CompletedRowOrigin::LiteralText || !current_row_has_printable)
         {
@@ -265,15 +268,42 @@ impl InlineBuilder {
             } else {
                 matches!(self.nodes.last(), Some(Inline::LineBreak { .. }))
             };
-        let project_delimiter = (exited_discarded_buffer && !exited_definition_row)
-            || !has_projected_end
-            || retiring_rejection && !closes_preceding_printed_row;
+        let project_delimiter = !represented_equation_row
+            && ((exited_discarded_buffer && !exited_definition_row)
+                || !has_projected_end
+                || retiring_rejection && !closes_preceding_printed_row);
         // This path reached the real input/device reset. In particular,
         // an NBRZW-only buffer is consumed even without a projected glyph.
         self.note_native_input_retired();
         self.finish_hard_break_projection(project_delimiter);
         // term_newln() does not clear TERMP_NONEWLINE; the next word does.
         fitting_heading_tail
+    }
+
+    fn take_represented_equation_row(&mut self) -> bool {
+        if !self.execution.detached_equation_row
+            || has_rendered_formatter_glyph(&self.nodes)
+            || self
+                .nodes
+                .iter()
+                .any(|node| matches!(node, Inline::LineBreak { .. }))
+        {
+            return false;
+        }
+        // A rejected following word can leave a row-presentation receipt for
+        // the already-owned row. It cannot become the first line's origin of
+        // the next paragraph.
+        for index in (0..self.nodes.len()).rev() {
+            if super::row_origins::is_layout_carrier(&self.nodes[index]) {
+                self.nodes.remove(index);
+                self.remap_output_positions(super::row_origins::OutputNodeEdit {
+                    start: index,
+                    removed: 1,
+                    inserted: 0,
+                });
+            }
+        }
+        true
     }
 
     fn has_open_exited_definition_row(&self) -> bool {
@@ -395,6 +425,7 @@ impl InlineBuilder {
             .as_ref()
             .map_or(0, |state| state.field_offset_units);
         self.execution.row_presentation.endline_at(offset);
+        self.execution.detached_equation_row = false;
         self.execution.boundary = PendingBoundary::Ordinary;
         self.execution.empty_word = false;
         self.execution.trailing_output = TrailingOutput::None;

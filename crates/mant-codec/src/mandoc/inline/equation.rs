@@ -95,6 +95,15 @@ pub(super) fn append_words(builder: &mut InlineBuilder, equation: &EquationBox) 
     receipt
 }
 
+impl InlineBuilder {
+    pub(in crate::mandoc) fn execute_display_equation(&mut self, equation: &EquationBox) {
+        // Display equations retain their own IR block, but eqn_term.c sends
+        // their words through the same live terminal field as surrounding
+        // input. The caller discards only this temporary phrasing projection.
+        append_words(self, equation);
+    }
+}
+
 fn append_word(builder: &mut InlineBuilder, source: &str, receipt: &mut WordExecution) {
     receipt.words += 1;
     receipt.complete &= word_input::append_equation_word(builder, source);
