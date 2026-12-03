@@ -315,9 +315,9 @@ pub(super) fn definition_item(
         (empty_head_rows, carried_head_rows, retired_head_gap),
         &observed,
     );
-    layout::apply_clipped_man_head_gap(
+    layout::apply_clipped_head_gap(
         &mut geometry,
-        formatter.execution.man_head_gap(),
+        formatter.execution.clipped_head_gap(),
         closed_head_row || finished.definition_field_exited,
         &observed,
     );
@@ -436,7 +436,7 @@ fn watch_clipped_head(
     if !closed && let Some(head_origin) = clipped_head_origin(indent, shift) {
         // Preserve the device origin before reader clipping. A later BODY
         // print measures its gap against this retained HEAD row.
-        formatter.execution.watch_man_head_gap(head_origin);
+        formatter.execution.watch_clipped_man_head_gap(head_origin);
     }
 }
 

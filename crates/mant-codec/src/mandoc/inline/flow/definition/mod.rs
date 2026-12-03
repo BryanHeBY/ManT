@@ -27,32 +27,52 @@ pub(in crate::mandoc) use state::PreservedDefinitionField;
 pub(super) use state::{DefinitionFieldState, PendingFieldGapOrigin};
 
 #[derive(Clone, Copy)]
-pub(super) enum ManHeadGap {
+pub(super) enum ClippedHeadGap {
     Inactive,
-    Pending(i64),
+    Man(i64),
+    Mdoc,
     Printed(u16),
 }
 
 impl super::InlineExecutionState {
-    pub(in crate::mandoc) fn enter_man_head_gap_scope(&mut self) {
-        self.man_head_gaps.push(ManHeadGap::Inactive);
+    pub(in crate::mandoc) fn enter_clipped_head_gap_scope(&mut self) {
+        self.clipped_head_gaps
+            .push(if self.macro_set == libmandoc_rs::MacroSet::Mdoc {
+                ClippedHeadGap::Mdoc
+            } else {
+                ClippedHeadGap::Inactive
+            });
     }
 
-    pub(in crate::mandoc) fn watch_man_head_gap(&mut self, head_origin: i64) {
-        if let Some(gap) = self.man_head_gaps.last_mut() {
-            *gap = ManHeadGap::Pending(head_origin);
+    pub(in crate::mandoc) fn watch_clipped_man_head_gap(&mut self, head_origin: i64) {
+        if self.macro_set == libmandoc_rs::MacroSet::Man
+            && let Some(gap) = self.clipped_head_gaps.last_mut()
+        {
+            *gap = ClippedHeadGap::Man(head_origin);
         }
     }
 
-    pub(in crate::mandoc) fn man_head_gap(&self) -> Option<u16> {
-        match self.man_head_gaps.last() {
-            Some(ManHeadGap::Printed(gap)) => Some(*gap),
+    pub(in crate::mandoc) fn clipped_head_gap(&self) -> Option<u16> {
+        match self.clipped_head_gaps.last() {
+            Some(ClippedHeadGap::Printed(gap)) => Some(*gap),
             _ => None,
         }
     }
 
-    pub(in crate::mandoc) fn exit_man_head_gap_scope(&mut self) {
-        self.man_head_gaps.pop();
+    pub(super) fn watches_mdoc_head_gap(&self) -> bool {
+        matches!(self.clipped_head_gaps.last(), Some(ClippedHeadGap::Mdoc))
+    }
+
+    pub(super) fn record_mdoc_head_gap(&mut self, gap: u16) {
+        if self.watches_mdoc_head_gap()
+            && let Some(watch) = self.clipped_head_gaps.last_mut()
+        {
+            *watch = ClippedHeadGap::Printed(gap);
+        }
+    }
+
+    pub(in crate::mandoc) fn exit_clipped_head_gap_scope(&mut self) {
+        self.clipped_head_gaps.pop();
     }
     pub(in crate::mandoc) fn take_covered_head_ink(&mut self) -> Option<(String, usize, usize)> {
         let row = &mut self.definition.as_mut()?.hang_row;

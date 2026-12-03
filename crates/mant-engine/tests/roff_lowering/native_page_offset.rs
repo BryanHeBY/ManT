@@ -405,3 +405,44 @@ fn empty_and_broken_ordered_siblings_do_not_inherit_native_body_evidence() {
         [None, Some(3), None],
     );
 }
+
+#[test]
+fn clipped_definition_head_keeps_the_native_gap_without_moving_the_tail() {
+    // The pinned ASCII/UTF-8 device leaves four blanks between the
+    // two pieces of ink even when the reader clips the page's margin.
+    for kind in ["tag", "hang"] {
+        for (offset, lead, tail) in [("-3n", 0, 6), ("0", 0, 9), ("+3n", 3, 12)] {
+            for after_bl in [false, true] {
+                let request = format!(".po {offset}\n");
+                let (outer, inner) = if after_bl {
+                    ("", request.as_str())
+                } else {
+                    (request.as_str(), "")
+                };
+                let source = format!(
+                    ".Dd December 3, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd sample\n.Sh TEST\n{outer}.Bl -{kind} -width 7n -compact\n{inner}.It LABEL\nBODY\n.br\nTAIL\n.El\n.Sh NEXT\nAFTER\n"
+                );
+                let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+                let json = serde_json::to_string(&QueryBundle::from(&content)).unwrap();
+                let restored: ResolvedContent =
+                    serde_json::from_str::<QueryBundle>(&json).unwrap().into();
+                let expected = format!(
+                    "{}LABEL    BODY\n{}TAIL",
+                    " ".repeat(lead),
+                    " ".repeat(tail)
+                );
+                for content in [&content, &restored] {
+                    let output =
+                        mant_render::render_query_man_at_width(content, WIDTH - BODY_GUTTER);
+                    let (_, body) = output.split_once("TEST\n").unwrap();
+                    let (rows, _) = body.split_once("\nNEXT\n").unwrap();
+                    assert_eq!(
+                        rows.trim_end_matches('\n'),
+                        expected,
+                        "{kind} {offset} after_bl={after_bl}"
+                    );
+                }
+            }
+        }
+    }
+}

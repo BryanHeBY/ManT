@@ -294,6 +294,52 @@ impl InlineBuilder {
         Some(automatic)
     }
 
+    fn record_native_run_in_gap(
+        &self,
+        state: &super::super::state::DefinitionFieldState,
+        sweep: &mut NativeFieldSweep,
+        print: &NativeFieldPrint,
+    ) {
+        let scope = self.execution.native_field_scope_depth;
+        let structural_marker = state.hang_row.structural_marker_body_depth == Some((scope, true));
+        let clipped_head = self.execution.watches_mdoc_head_gap()
+            && state
+                .shared_body_page_entry
+                .is_some_and(|(depth, _, shift)| depth == scope && shift < 0);
+        if !structural_marker && !clipped_head {
+            return;
+        }
+        if self.execution.text_alignment != mant_ir::TextAlignment::Left
+            || !matches!(
+                state.field_buffer.cells()[print.start..print.end]
+                    .iter()
+                    .find(|cell| !matches!(
+                        cell,
+                        FieldCell::ZeroWidthGraph
+                            | FieldCell::BreakMarker
+                            | FieldCell::Breakpoint
+                            | FieldCell::BreakableBlank
+                            | FieldCell::Tab
+                            | FieldCell::TabReference
+                    )),
+                Some(FieldCell::Graph { .. } | FieldCell::Hyphen)
+            )
+        {
+            return;
+        }
+        // ascii_advance prints at most 256 cells and rounds only beyond
+        // half a cell. Use the accepted advance before reader clipping.
+        let cell = crate::mandoc::layout::Distance::cells(1).nonnegative_basic_units();
+        let units = print.padding_units.min(256 * cell);
+        let columns = u16::try_from((units + (cell - 1) / 2) / cell).expect("bounded advance");
+        if structural_marker {
+            sweep.structural_marker_body_gap = std::num::NonZeroU16::new(columns);
+        }
+        if clipped_head {
+            sweep.clipped_head_gap = Some(columns);
+        }
+    }
+
     /// Observe the accepted interval's actual print in native order.
     /// Acceptance and loop endline remain in the caller (term.c:143-230).
     pub(super) fn print_native_field_pass(
@@ -325,37 +371,7 @@ impl InlineBuilder {
             // term_field() only emits its advance once there is accepted
             // ink on the inherited physical row (term.c:389–434).
             sweep.inherited_row_advance = printed;
-            if self.execution.text_alignment == mant_ir::TextAlignment::Left
-                && state.hang_row.structural_marker_body_depth
-                    == Some((self.execution.native_field_scope_depth, true))
-                && matches!(
-                    state.field_buffer.cells()[print.start..print.end]
-                        .iter()
-                        .find(|cell| !matches!(
-                            cell,
-                            FieldCell::ZeroWidthGraph
-                                | FieldCell::BreakMarker
-                                | FieldCell::Breakpoint
-                                | FieldCell::BreakableBlank
-                                | FieldCell::Tab
-                                | FieldCell::TabReference
-                        )),
-                    Some(FieldCell::Graph { .. } | FieldCell::Hyphen)
-                )
-            {
-                // Only a first accepted BODY graph on the still occupied
-                // marker row proves a shared row. The printer's padding
-                // measures the actual inter-ink gap, before reader clipping.
-                // term_ascii.c::ascii_advance caps one advance at 256
-                // spaces and prints only once it exceeds half a cell.
-                // Marker HEAD leaves minbl=1 (mdoc_term.c::termp_it_pre).
-                let cell = crate::mandoc::layout::Distance::cells(1).nonnegative_basic_units();
-                let units = print.padding_units.min(256 * cell);
-                let columns = (units + (cell - 1) / 2) / cell;
-                sweep.structural_marker_body_gap = u16::try_from(columns)
-                    .ok()
-                    .and_then(std::num::NonZeroU16::new);
-            }
+            self.record_native_run_in_gap(state, sweep, print);
         }
         if print.first {
             sweep.separator_retention = if sweep.printed_row.is_none() {

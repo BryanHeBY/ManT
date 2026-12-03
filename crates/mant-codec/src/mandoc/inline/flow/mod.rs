@@ -11,7 +11,7 @@ pub(in crate::mandoc) use definition::{
 };
 mod execution;
 pub(in crate::mandoc) mod field_buffer;
-use definition::{DefinitionFieldState, ManHeadGap};
+use definition::{ClippedHeadGap, DefinitionFieldState};
 mod lifecycle;
 mod native_field;
 pub(in crate::mandoc::inline) mod native_slots;
@@ -294,7 +294,7 @@ pub(in crate::mandoc) struct InlineExecutionState {
     pub(in crate::mandoc) native_word_owner: Option<String>,
     native_owner_serial: u64,
     pub(in crate::mandoc) structural_marker_body_gap: Option<std::num::NonZeroU16>,
-    man_head_gaps: Vec<ManHeadGap>,
+    clipped_head_gaps: Vec<ClippedHeadGap>,
     /// The next native word receipt consumes this exact publication serial.
     navigation_target_word: Option<u64>,
     pub(in crate::mandoc) concat_next_word: bool,

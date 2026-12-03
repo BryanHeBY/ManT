@@ -176,3 +176,27 @@ fn standalone_marker_drag_copies_no_generated_trailing_space() {
         }
     }
 }
+
+#[test]
+fn clipped_mdoc_definition_keeps_the_gap_in_the_tui() {
+    for kind in ["tag", "hang"] {
+        // A five-cell shift puts HEAD at the TUI's left edge. CVS keeps
+        // four blanks to BODY; the next source line is independent.
+        let source = format!(
+            ".Dd December 3, 2026\n.Dt PROBE 1\n.Os\n.Sh NAME\n.Nm probe\n.Nd sample\n.Sh DESCRIPTION\n.po -5n\n.Bl -{kind} -width 7n -compact\n.It LABEL\nBODY\n.br\nTAIL\n.El\n.Sh ENDTEST\nDone.\n"
+        );
+        let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let restored = json_roundtrip::json_string_roundtrip(&original);
+        for width in [32, 78, 108] {
+            for content in [&original, &restored] {
+                let (_, terminal) = paint(content, width);
+                let buffer = terminal.backend().buffer();
+                let (head_x, head_y) = position(buffer, "LABEL");
+                let (body_x, body_y) = position(buffer, "BODY");
+                let (_, tail_y) = position(buffer, "TAIL");
+                assert_eq!((body_x, body_y), (head_x + 9, head_y), "{kind} {width}");
+                assert_eq!(tail_y, body_y + 1, "{kind} {width}");
+            }
+        }
+    }
+}

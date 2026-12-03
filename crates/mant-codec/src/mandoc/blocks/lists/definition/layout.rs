@@ -3,7 +3,7 @@
 use super::head::definition_head_target;
 use super::{Block, DefinitionFlow, DefinitionHeadFlow, Inline, Node, source_span};
 
-pub(super) fn apply_clipped_man_head_gap(
+pub(super) fn apply_clipped_head_gap(
     geometry: &mut crate::mandoc::layout::DefinitionGeometry,
     gap: Option<u16>,
     head_closed: bool,

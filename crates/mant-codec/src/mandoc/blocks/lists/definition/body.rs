@@ -18,9 +18,8 @@ impl DefinitionSession {
         formatter: &mut crate::mandoc::formatter::FormatterState,
         man: bool,
     ) -> Self {
-        if man {
-            formatter.execution.enter_man_head_gap_scope();
-        } else {
+        formatter.execution.enter_clipped_head_gap_scope();
+        if !man {
             formatter.execution.enter_native_field_scope();
         }
         Self {
@@ -44,9 +43,8 @@ impl DefinitionSession {
         self.restore_head(formatter);
         if self.mdoc {
             formatter.execution.exit_native_field_scope();
-        } else {
-            formatter.execution.exit_man_head_gap_scope();
         }
+        formatter.execution.exit_clipped_head_gap_scope();
     }
 }
 

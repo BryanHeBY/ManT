@@ -47,6 +47,7 @@ struct NativeFieldSweep {
     emission: NativeFieldEmission,
     inherited_row_advance: usize,
     structural_marker_body_gap: Option<std::num::NonZeroU16>,
+    clipped_head_gap: Option<u16>,
     separator_retention: Option<usize>,
     row_origins: Vec<(String, usize, i32, bool)>,
     field_padding: Vec<(String, usize, usize, bool)>,
@@ -152,6 +153,7 @@ impl NativeFieldSweep {
             emission: self.emission,
             inherited_row_advance: self.inherited_row_advance,
             structural_marker_body_gap: self.structural_marker_body_gap,
+            clipped_head_gap: self.clipped_head_gap,
             separator_retention: self.separator_retention,
             separator_field,
             row_origins: self.row_origins,
@@ -200,6 +202,8 @@ pub(in crate::mandoc) struct NativeFieldDevice {
     pub(super) emission: NativeFieldEmission,
     pub(super) inherited_row_advance: usize,
     pub(super) structural_marker_body_gap: Option<std::num::NonZeroU16>,
+    /// Device advance before accepted BODY ink on a clipped HEAD's row.
+    pub(super) clipped_head_gap: Option<u16>,
     /// Printed next-field cells left after the accepted row's public origin
     /// already represents its device padding. The automatic native word
     /// blank is separate from that positioning (term.c:113-116,389-427).

@@ -49,25 +49,7 @@ impl InlineBuilder {
         let accepted = receipt.accepted_passes().unwrap_or_default();
         let loop_ends = accepted.with_remaining_field().len();
         let row = &state.hang_row;
-        let mut sweep = NativeFieldSweep {
-            presentation: self.execution.row_presentation,
-            partial_alignment: false,
-            cleared_alignment: None,
-            row_presentations: Vec::new(),
-            viscol: row.viscol,
-            printed_row: row.native_row_occupied().then_some(row.viscol),
-            emission: NativeFieldEmission::Unprinted,
-            inherited_row_advance: 0,
-            structural_marker_body_gap: None,
-            separator_retention: None,
-            row_origins: Vec::new(),
-            field_padding: Vec::new(),
-            tab_spaces: Vec::new(),
-            pass_paint_origins: Vec::new(),
-            unprojected_origin_units: row.unprojected_origin_units,
-            loop_row_end: LoopRowEnd::Open,
-            loop_rows: Vec::new(),
-        };
+        let mut sweep = self.begin_native_sweep(state);
         let mut row_origin_units = self.native_first_field_origin();
         let mut placement = sweep.presentation.field_placement_signed(
             row_origin_units,
@@ -152,6 +134,30 @@ impl InlineBuilder {
             width_units,
             tab_offset,
             vfield,
+        }
+    }
+
+    fn begin_native_sweep(&self, state: &DefinitionFieldState) -> NativeFieldSweep {
+        let row = &state.hang_row;
+        NativeFieldSweep {
+            presentation: self.execution.row_presentation,
+            partial_alignment: false,
+            cleared_alignment: None,
+            row_presentations: Vec::new(),
+            viscol: row.viscol,
+            printed_row: row.native_row_occupied().then_some(row.viscol),
+            emission: NativeFieldEmission::Unprinted,
+            inherited_row_advance: 0,
+            structural_marker_body_gap: None,
+            clipped_head_gap: None,
+            separator_retention: None,
+            row_origins: Vec::new(),
+            field_padding: Vec::new(),
+            tab_spaces: Vec::new(),
+            pass_paint_origins: Vec::new(),
+            unprojected_origin_units: row.unprojected_origin_units,
+            loop_row_end: LoopRowEnd::Open,
+            loop_rows: Vec::new(),
         }
     }
 

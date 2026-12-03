@@ -197,8 +197,8 @@ fn record_man_head_gap(
     passes: &[super::field_buffer::FillPass],
     (inherited_printed_row, inherited_minbl): (bool, usize),
 ) {
-    if let Some(super::definition::ManHeadGap::Pending(head_origin)) =
-        execution.man_head_gaps.last().copied()
+    if let Some(super::definition::ClippedHeadGap::Man(head_origin)) =
+        execution.clipped_head_gaps.last().copied()
     {
         let first_graph = passes.first().and_then(|pass| {
             buffer.cells()[pass.start..pass.end]
@@ -249,10 +249,10 @@ fn record_man_head_gap(
         } else {
             None
         };
-        if let Some(watch) = execution.man_head_gaps.last_mut() {
+        if let Some(watch) = execution.clipped_head_gaps.last_mut() {
             *watch = gap.map_or(
-                super::definition::ManHeadGap::Inactive,
-                super::definition::ManHeadGap::Printed,
+                super::definition::ClippedHeadGap::Inactive,
+                super::definition::ClippedHeadGap::Printed,
             );
         }
     }

@@ -27,6 +27,9 @@ impl InlineBuilder {
         &mut self,
         device: &NativeFieldDevice,
     ) -> [row_origins::OutputNodeEdits; 2] {
+        if let Some(gap) = device.clipped_head_gap {
+            self.execution.record_mdoc_head_gap(gap);
+        }
         self.execution.row_presentation = device.presentation;
         self.execution.partial_row_alignment |= device.partial_alignment;
         let presentations: Vec<_> = device
