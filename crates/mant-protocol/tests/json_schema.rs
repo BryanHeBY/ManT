@@ -97,8 +97,10 @@ fn response_schemas_follow_the_serialized_wire_shapes() {
     assert!(encoded_query.contains("EntryContentSlice"));
     assert!(encoded_query.contains("LinkTarget"));
     assert!(encoded_query.contains("byteRange"));
-    assert!(!encoded_query.contains("external-link"));
-    assert!(!encoded_query.contains("manual-reference"));
+    // Match complete legacy wire tags, not substrings of a current tag
+    // such as external-link-continuation.
+    assert!(!encoded_query.contains("\"external-link\""));
+    assert!(!encoded_query.contains("\"manual-reference\""));
     assert!(encoded_query.contains("\"variable\""));
     assert!(encoded_query.contains("\"environment-variable\""));
     assert!(encoded_query.contains("\"man\""));
@@ -198,5 +200,20 @@ fn schema_catalog_exposes_every_public_query_contract() {
             "search",
             "tldr-update"
         ]
+    );
+}
+
+#[test]
+fn continuation_schema_requires_an_external_link_target() {
+    let query = value(query_bundle_json_schema());
+    let continuation = query["$defs"]["Inline"]["oneOf"]
+        .as_array()
+        .expect("inline variants")
+        .iter()
+        .find(|variant| variant["properties"]["type"]["const"] == "external-link-continuation")
+        .expect("external link continuation schema");
+    assert_eq!(
+        continuation["properties"]["target"]["properties"]["kind"]["const"],
+        "external"
     );
 }
