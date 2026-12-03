@@ -14,7 +14,7 @@ pub enum DoctorSchema {
 }
 
 /// Aggregate health derived from every doctor check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum DoctorOutcome {
     /// No warning or error was detected.
@@ -26,7 +26,7 @@ pub enum DoctorOutcome {
 }
 
 /// Severity of one stable doctor check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum DoctorCheckStatus {
     /// The checked capability is available and healthy.
@@ -40,7 +40,7 @@ pub enum DoctorCheckStatus {
 }
 
 /// Effective local paths and host identity inspected by `mant --doctor`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorEnvironment {
     /// Rust host operating-system family.
@@ -87,7 +87,7 @@ pub struct DoctorCheck {
 }
 
 /// Stable counts for one complete doctor run.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorSummary {
     /// Successful checks.
@@ -101,7 +101,7 @@ pub struct DoctorSummary {
 }
 
 /// Complete read-only installation health report.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 #[schemars(extend("$id" = "urn:mant:doctor:v1"))]
 pub struct DoctorReport {
@@ -118,6 +118,19 @@ pub struct DoctorReport {
     /// Counts derived from [`Self::checks`].
     pub summary: DoctorSummary,
 }
+
+crate::request_wire::response_object!(DoctorEnvironment, "DoctorEnvironment", [], {
+    os: String, arch: String, data_root: Option<String>, config_path: Option<String>,
+    documents_root: Option<String>, sources_root: Option<String>,
+    manual_roots: Vec<String>, tldr_roots: Vec<String>,
+});
+crate::request_wire::response_object!(DoctorSummary, "DoctorSummary", [], {
+    ok: u32, info: u32, warnings: u32, errors: u32,
+});
+crate::request_wire::response_object!(DoctorReport, "DoctorReport", [], {
+    schema: DoctorSchema, producer: Producer, outcome: DoctorOutcome,
+    environment: DoctorEnvironment, checks: Vec<DoctorCheck>, summary: DoctorSummary,
+});
 
 impl DoctorReport {
     /// Build a report whose summary and aggregate outcome cannot disagree with

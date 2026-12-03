@@ -24,7 +24,7 @@ pub fn is_manual_section(value: &str) -> bool {
 }
 
 /// Storage identity of one registered Markdown document.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -40,8 +40,20 @@ pub enum MarkdownOrigin {
     },
 }
 
+#[derive(Deserialize)]
+#[serde(
+    remote = "MarkdownOrigin",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+enum MarkdownOriginWire {
+    Documents,
+    Source { name: String },
+}
+
 /// Stable selector for one discoverable document candidate.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -63,6 +75,52 @@ pub enum DocumentAddress {
         manual_section: String,
     },
 }
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "DocumentAddress",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+enum DocumentAddressWire {
+    Markdown {
+        path: String,
+        origin: MarkdownOrigin,
+    },
+    Manual {
+        name: String,
+        manual_section: String,
+    },
+}
+
+macro_rules! object_wire {
+    ($type:ty, $wire:ty) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("a document address object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(
+                        self,
+                        map: M,
+                    ) -> Result<Self::Value, M::Error> {
+                        <$wire>::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+object_wire!(MarkdownOrigin, MarkdownOriginWire);
+object_wire!(DocumentAddress, DocumentAddressWire);
 
 impl DocumentAddress {
     /// Parse one complete catalog path into its logical document address.

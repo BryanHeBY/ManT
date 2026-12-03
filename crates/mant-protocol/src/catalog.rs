@@ -81,7 +81,7 @@ impl Default for CatalogQuery {
 }
 
 /// One catalog row identified entirely by logical names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSummary {
     /// Stable logical document identity.
@@ -93,7 +93,7 @@ pub struct DocumentSummary {
 /// `scope_total` is counted after applying the document-family, source, and
 /// manual-section selectors but before applying the name pattern. It lets a
 /// consumer distinguish an empty match set from an unindexed query scope.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogCoverage {
     /// Documents inside the selected scope before name matching.
@@ -105,6 +105,13 @@ pub struct CatalogCoverage {
     /// Whether the personal documents tree currently contributes documents.
     pub personal_documents: bool,
 }
+
+crate::request_wire::response_object!(DocumentSummary, "DocumentSummary", [], {
+    address: DocumentAddress,
+});
+crate::request_wire::response_object!(CatalogCoverage, "CatalogCoverage", [], {
+    scope_total: u32, manual_sections: Vec<String>, markdown_sources: Vec<String>, personal_documents: bool,
+});
 
 impl DocumentSummary {
     /// Derive the stable logical path used by tree and discovery frontends.
