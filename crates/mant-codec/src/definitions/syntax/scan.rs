@@ -754,9 +754,23 @@ impl<'a> Scanner<'a> {
                 });
             let independent_literal_alias =
                 separator && !parameter && self.literal_alias_after_parameter(following);
+            let hash_placeholder_alias = separator
+                && character == ','
+                && following > next_offset
+                && !parameter
+                && special_options::at(self.view, following).is_some()
+                && self.argument_start.as_ref().is_some_and(|argument| {
+                    argument.attached_to_name
+                        && self.view.text[argument.bytes.start..self.cursor]
+                            .strip_prefix('=')
+                            .is_some_and(|value| {
+                                !value.is_empty() && value.chars().all(|c| c == '#')
+                            })
+                });
             let boundary = separator
                 && (self.styled_argument || self.structured_argument || complete_parameter)
                 || independent_assignment_alias
+                || hash_placeholder_alias
                 || (self.view.literal_operand_starts(self.cursor)
                     || self.view.literal_operand_starts(following))
                     && self.separator.is_some()
@@ -787,12 +801,14 @@ impl<'a> Scanner<'a> {
                 self.admission = OwnerAdmission::UnprovedStyleRestart;
             }
             if boundary
-                && self.view.text[restart..].starts_with('-')
+                && (self.view.text[restart..].starts_with('-')
+                    || special_options::at(self.view, restart).is_some())
                 && !self.view.is_parameter(restart)
                 && (role.is_none()
                     || self.structured_argument
                     || complete_parameter
                     || independent_assignment_alias
+                    || hash_placeholder_alias
                     || independent_literal_alias
                     || self.view.literal_operand_starts(restart))
             {

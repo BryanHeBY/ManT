@@ -30,11 +30,20 @@ pub(super) fn at<'a>(view: &'a HeadView<'_>, start: usize) -> Option<SpecialOpti
     let len = tail.find(|c| !option_character(c)).unwrap_or(tail.len());
     let body = &tail[..len];
     let end = start + prefix.len() + len;
+    let optional_assignment = tail[len..]
+        .strip_prefix("[=")
+        .and_then(|suffix| suffix.split_once(']'))
+        .is_some_and(|(value, rest)| {
+            !value.is_empty()
+                && rest
+                    .chars()
+                    .next()
+                    .is_none_or(|c| c.is_whitespace() || matches!(c, ',' | '|'))
+        });
     if !is_option_name_body(body)
-        || tail[len..]
-            .chars()
-            .next()
-            .is_some_and(|c| !c.is_whitespace() && !matches!(c, '=' | ',' | '|'))
+        || tail[len..].chars().next().is_some_and(|c| {
+            !c.is_whitespace() && !matches!(c, '=' | ',' | '|') && !optional_assignment
+        })
         || !view.permits_option_spelling(start..end, false)
         || (start..end).any(|offset| {
             view.style(offset).emphasis
