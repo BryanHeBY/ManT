@@ -142,7 +142,7 @@ pub const fn default_scope_document_limit() -> u32 {
 }
 
 /// Initial documents and the link policy used to expand them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocumentScope {
     /// Ordered initial documents. The first one is the initial TUI page.
@@ -302,7 +302,7 @@ pub struct DocumentEdge {
 }
 
 /// One distinct document in breadth-first traversal order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScopedDocument {
     /// Stable logical document identity.
@@ -331,7 +331,7 @@ pub struct UnresolvedDocument {
 }
 
 /// Logical graph produced before applying a projection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedDocumentScope {
     /// Original normalized scope request.
@@ -543,7 +543,7 @@ impl<'de> Deserialize<'de> for ScopedExplanation {
 }
 
 /// One global evidence record with an explicit source-report reference.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopedExplanationEvidence {
     /// Zero-based index into this explanation's documents, not the scope graph.
@@ -563,7 +563,7 @@ pub struct ScopedQueryFailure {
 }
 
 /// Projection result carried by a scope-query response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -613,7 +613,7 @@ pub struct ScopeExplanation {
 }
 
 /// Complete bounded multi-document response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(extend("$id" = "urn:mant:scope-query:v0.15"))]
 pub struct ScopeQueryResponse {
@@ -623,6 +623,59 @@ pub struct ScopeQueryResponse {
     pub scope: ResolvedDocumentScope,
     /// Requested projection over that graph.
     pub result: ScopeQueryResult,
+}
+
+crate::request_wire::response_object!(DocumentScope, "DocumentScope", [deny_unknown_fields], {
+    #[serde(deserialize_with = "crate::request_wire::objects")] documents: Vec<DocumentSelector>,
+    #[serde(default, deserialize_with = "crate::request_wire::object")] traversal: DocumentTraversal,
+});
+crate::request_wire::response_object!(ScopedDocument, "ScopedDocument", [], {
+    address: DocumentAddress, depth: u16,
+    #[serde(default)] root_indices: Vec<u16>,
+    #[serde(default)] reached_from: Vec<DocumentAddress>,
+});
+crate::request_wire::response_object!(ResolvedDocumentScope, "ResolvedDocumentScope", [], {
+    query: DocumentScope, documents: Vec<ScopedDocument>, edges: Vec<DocumentEdge>,
+    #[serde(default)] frontier: Vec<DocumentFrontier>,
+    #[serde(default)] unresolved: Vec<UnresolvedDocument>,
+    #[serde(default)] reference_limits: Vec<ScopeReferenceLimit>,
+});
+crate::request_wire::response_object!(ScopedExplanationEvidence, "ScopedExplanationEvidence", [deny_unknown_fields], {
+    document_index: usize, evidence: crate::ExplanationEvidence,
+});
+crate::request_wire::response_object!(ScopeQueryResponse, "ScopeQueryResponse", [deny_unknown_fields], {
+    schema: ScopeQuerySchema, scope: ResolvedDocumentScope, result: ScopeQueryResult,
+});
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ScopeQueryResult",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+enum ScopeQueryResultWire {
+    Explain { explanation: ScopeExplanation },
+    Search { search: ScopeSearch },
+}
+
+impl<'de> Deserialize<'de> for ScopeQueryResult {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ScopeQueryResult;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a scope query result object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ScopeQueryResultWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 // Remote derive keeps the public schema closed while validating cross-field
