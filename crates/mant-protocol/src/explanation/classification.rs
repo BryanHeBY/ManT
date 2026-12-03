@@ -48,7 +48,7 @@ pub enum EvidenceOrder {
 }
 
 /// Collected lower-bound total and the count returned on the current page.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EvidenceCount {
     /// Collected owners before pagination (not exhaustive recall).
@@ -58,7 +58,7 @@ pub struct EvidenceCount {
 }
 
 /// Fixed four-class counts. Each column sums to the response total/returned.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EvidenceCounts {
     /// Direct semantic matches.
@@ -70,6 +70,14 @@ pub struct EvidenceCounts {
     /// Ordinary content blocks with literal mentions.
     pub context_mention: EvidenceCount,
 }
+
+crate::request_wire::response_object!(EvidenceCount, "EvidenceCount", [deny_unknown_fields], {
+    total: u32, returned: u32,
+});
+crate::request_wire::response_object!(EvidenceCounts, "EvidenceCounts", [deny_unknown_fields], {
+    direct_entry: EvidenceCount, related_entry: EvidenceCount,
+    entry_mention: EvidenceCount, context_mention: EvidenceCount,
+});
 impl EvidenceCounts {
     /// Inspect a class without deriving it from optional materialized details.
     #[must_use]

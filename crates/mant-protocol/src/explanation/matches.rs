@@ -88,7 +88,7 @@ pub use mant_ir::ContentBlockStep as ExplanationBlockStep;
 
 /// Half-open Unicode scalar offsets rooted in this response's original body.
 /// The path does not reference the full source document or a preview window.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -118,6 +118,50 @@ pub enum ExplanationContentRange {
         /// Exclusive end scalar in the same term.
         end_char: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ExplanationContentRange",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum ExplanationContentRangeWire {
+    BlockText {
+        path: Vec<ExplanationBlockStep>,
+        start_char: u32,
+        end_char: u32,
+    },
+    DefinitionTerm {
+        path: Vec<ExplanationBlockStep>,
+        item_index: u32,
+        term_index: u32,
+        start_char: u32,
+        end_char: u32,
+    },
+}
+
+impl<'de> Deserialize<'de> for ExplanationContentRange {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ExplanationContentRange;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an explanation content range object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ExplanationContentRangeWire::deserialize(
+                    serde::de::value::MapAccessDeserializer::new(map),
+                )
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 crate::request_wire::response_object!(ExplanationNameMatch, "ExplanationNameMatch", [deny_unknown_fields], {

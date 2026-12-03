@@ -170,7 +170,7 @@ enum ClosedEvidenceBasis {
 
 impl<'de> Deserialize<'de> for EvidenceBasis {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match ClosedEvidenceBasis::deserialize(deserializer)? {
+        Ok(match crate::request_wire::object(deserializer)? {
             ClosedEvidenceBasis::Name { matches } => Self::Name { matches },
             ClosedEvidenceBasis::Form { matches } => Self::Form { matches },
             ClosedEvidenceBasis::Literal {} => Self::Literal,
