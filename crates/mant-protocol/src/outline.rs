@@ -438,7 +438,7 @@ impl<'de> Deserialize<'de> for QueryExcerpt {
 }
 
 /// One selected document node together with its location in the complete outline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -478,6 +478,54 @@ pub enum ExcerptSelection {
         /// numbering. Its sole item owns the entry facts; no body is rewritten.
         entry: Block,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    remote = "ExcerptSelection",
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum ExcerptSelectionWire {
+    Tldr {
+        outline: OutlineTrail,
+        document: TldrDocument,
+    },
+    DocumentRoot {
+        outline: OutlineTrail,
+        #[serde(default)]
+        heading: Option<mant_ir::Heading>,
+        blocks: Vec<Block>,
+    },
+    DocumentSection {
+        outline: OutlineTrail,
+        section: Section,
+    },
+    DocumentEntry {
+        outline: OutlineTrail,
+        entry: Block,
+    },
+}
+
+impl<'de> Deserialize<'de> for ExcerptSelection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = ExcerptSelection;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an excerpt selection object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                ExcerptSelectionWire::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor)
+    }
 }
 
 impl ExcerptSelection {

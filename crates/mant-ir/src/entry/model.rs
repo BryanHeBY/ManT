@@ -309,7 +309,7 @@ impl SemanticEntry {
 }
 
 /// Compact coverage metadata for one document scope.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EntrySummary {
     /// Entries directly owned by the scope.
@@ -324,7 +324,7 @@ pub struct EntrySummary {
 }
 
 /// Number of entries belonging to one semantic category.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryKindCount {
     /// Semantic category being counted.
@@ -332,6 +332,51 @@ pub struct EntryKindCount {
     /// Recursive number of matching entries.
     pub count: u32,
 }
+
+#[derive(Deserialize)]
+#[serde(remote = "EntrySummary", rename_all = "camelCase")]
+struct EntrySummaryWire {
+    direct: u32,
+    descendants: u32,
+    forms: u32,
+    #[serde(default)]
+    by_kind: Vec<EntryKindCount>,
+}
+
+#[derive(Deserialize)]
+#[serde(remote = "EntryKindCount", rename_all = "camelCase")]
+struct EntryKindCountWire {
+    kind: EntryKind,
+    count: u32,
+}
+
+macro_rules! object_wire {
+    ($type:ty, $wire:ty) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+                    type Value = $type;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("an entry summary object")
+                    }
+                    fn visit_map<M: serde::de::MapAccess<'de>>(
+                        self,
+                        map: M,
+                    ) -> Result<Self::Value, M::Error> {
+                        <$wire>::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
+}
+object_wire!(EntrySummary, EntrySummaryWire);
+object_wire!(EntryKindCount, EntryKindCountWire);
 
 impl EntrySummary {
     /// Summarize one source-ordered entry slice.
