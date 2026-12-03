@@ -117,6 +117,10 @@ pub struct ListItemLayout {
     /// Zero is not a supported native separator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker_body_gap_columns: Option<std::num::NonZeroU16>,
+    /// Marker origin relative to the containing list, in display columns.
+    /// A missing value uses the list origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker_offset_columns: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -130,6 +134,8 @@ struct ListItemLayoutWire {
     spacing_before_lines: Option<u16>,
     #[serde(default)]
     marker_body_gap_columns: Option<std::num::NonZeroU16>,
+    #[serde(default)]
+    marker_offset_columns: Option<i32>,
 }
 
 impl<'de> Deserialize<'de> for ListItemLayout {
@@ -157,6 +163,8 @@ impl ListItemLayout {
     /// Whether the layout only inherits the containing list's defaults.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.spacing_before_lines.is_none() && self.marker_body_gap_columns.is_none()
+        self.spacing_before_lines.is_none()
+            && self.marker_body_gap_columns.is_none()
+            && self.marker_offset_columns.is_none()
     }
 }

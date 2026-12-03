@@ -26,6 +26,8 @@ impl DocumentBuilder<'_> {
             let marker = list_marker(kind, index);
             let has_marker = !marker.is_empty();
             let marker_width = list_marker_width(kind, index);
+            let marker_offset = item.layout.marker_offset_columns.unwrap_or(0);
+            let marker_origin = compose_origin(indent, marker_offset);
             if has_marker
                 && let Some(Block::Paragraph {
                     inline_layout,
@@ -33,14 +35,21 @@ impl DocumentBuilder<'_> {
                     ..
                 }) = item.blocks.first()
                 && let Some(gap) = evidenced_marker_paragraph_gap(
-                    indent,
+                    marker_origin,
                     marker_width,
-                    layout.indent_columns,
+                    layout.indent_columns.saturating_sub(marker_offset),
                     inline_layout,
                     item.layout.marker_body_gap_columns,
                 )
             {
-                self.run_in_list_paragraph(&item.blocks[0], marker, indent, marker_width, gap);
+                self.run_in_list_paragraph(
+                    &item.blocks[0],
+                    marker,
+                    indent,
+                    marker_origin,
+                    marker_width,
+                    gap,
+                );
                 self.blocks(
                     &item.blocks[1..],
                     compose_origin(indent, coordinate(marker_width)),
@@ -48,7 +57,7 @@ impl DocumentBuilder<'_> {
             } else {
                 if has_marker {
                     let mut line = LogicalLine::plain(
-                        padding(indent),
+                        padding(marker_origin),
                         marker.into_owned(),
                         theme::style(theme::StyleRole::ListMarker),
                     );
@@ -76,6 +85,7 @@ impl DocumentBuilder<'_> {
         paragraph: &Block,
         marker: Cow<'static, str>,
         indent: i32,
+        marker_origin: i32,
         marker_width: usize,
         gap: usize,
     ) {
@@ -131,14 +141,24 @@ impl DocumentBuilder<'_> {
         let prefix_scalars = spans_scalars(&spans);
         spans.extend(first.spans);
         let origins = first_hint.resolve(content_indent, continuation_indent);
-        let base_gap = marker_run_in_gap(indent, marker_width, layout.indent_columns).unwrap_or(0);
-        let mut logical =
-            LogicalLine::hanging(padding(indent), padding(origins.continuation_origin), spans)
-                .with_links(shifted_links(first.links, marker_width.saturating_add(gap)))
-                .with_reference_marks(shifted_reference_marks(
-                    first.reference_marks,
-                    marker_width.saturating_add(gap),
-                ));
+        let base_gap = marker_run_in_gap(
+            marker_origin,
+            marker_width,
+            layout
+                .indent_columns
+                .saturating_sub(marker_origin.saturating_sub(indent)),
+        )
+        .unwrap_or(0);
+        let mut logical = LogicalLine::hanging(
+            padding(marker_origin),
+            padding(origins.continuation_origin),
+            spans,
+        )
+        .with_links(shifted_links(first.links, marker_width.saturating_add(gap)))
+        .with_reference_marks(shifted_reference_marks(
+            first.reference_marks,
+            marker_width.saturating_add(gap),
+        ));
         logical.continuation_layout_padding = logical
             .continuation_indent
             .saturating_sub(padding(continuation_indent));

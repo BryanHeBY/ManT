@@ -398,6 +398,7 @@ impl InlineBuilder {
             // Preserve its signed displacement from the unshifted BODY.
             sweep.row_origins.push(origin);
         } else if sweep.printed_row.is_some()
+            && sweep.structural_marker_body_gap.is_none()
             && let Some(padding) =
                 self.printed_field_padding(print.start, print.end, print.padding_units)
         {

@@ -75,6 +75,7 @@ fn item(name: &str) -> ListItem {
         layout: ListItemLayout {
             spacing_before_lines: Some(2),
             marker_body_gap_columns: std::num::NonZeroU16::new(3),
+            ..ListItemLayout::default()
         },
         source: None,
     }

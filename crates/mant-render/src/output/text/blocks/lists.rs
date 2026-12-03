@@ -25,12 +25,14 @@ impl BlockRenderer<'_> {
             ));
             let marker = list_marker(kind, index);
             let marker_width = list_marker_width(kind, index);
+            let marker_offset = item.layout.marker_offset_columns.unwrap_or(0);
+            let marker_origin = compose_origin(base_indent, marker_offset);
             let body_origin = compose_origin(base_indent, coordinate(marker_width));
             if marker.is_empty() {
                 output.extend(self.block_flow(&item.blocks, body_origin));
                 continue;
             }
-            let prefix = format!("{}{marker}", " ".repeat(padding(base_indent)));
+            let prefix = format!("{}{marker}", " ".repeat(padding(marker_origin)));
             if let Some(
                 first @ Block::Paragraph {
                     layout,
@@ -39,9 +41,9 @@ impl BlockRenderer<'_> {
                 },
             ) = item.blocks.first()
                 && let Some(gap) = evidenced_marker_paragraph_gap(
-                    base_indent,
+                    marker_origin,
                     marker_width,
-                    layout.indent_columns,
+                    layout.indent_columns.saturating_sub(marker_offset),
                     inline_layout,
                     item.layout.marker_body_gap_columns,
                 )

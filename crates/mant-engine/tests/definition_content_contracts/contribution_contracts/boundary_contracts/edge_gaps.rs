@@ -23,6 +23,7 @@ fn container(kind: Container, compact: bool, explicit: Option<u16>, linked: bool
                 layout: ListItemLayout {
                     marker_body_gap_columns: None,
                     spacing_before_lines,
+                    ..ListItemLayout::default()
                 },
                 source: Some(source(12)),
                 entry: None,

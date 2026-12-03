@@ -234,6 +234,8 @@ fn v0_15_changes_only_the_responses_that_carry_blocks() {
             let previous = &old[family]["$defs"]["ListItemLayout"];
             let current = &new[family]["$defs"]["ListItemLayout"];
             assert!(previous["properties"].get("markerBodyGapColumns").is_none());
+            assert!(previous["properties"].get("markerOffsetColumns").is_none());
+            assert!(current["properties"].get("markerOffsetColumns").is_some());
             let gap = &current["properties"]["markerBodyGapColumns"];
             let minimum = gap["minimum"].as_u64().or_else(|| {
                 gap["anyOf"]

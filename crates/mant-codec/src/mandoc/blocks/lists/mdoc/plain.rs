@@ -15,6 +15,23 @@ fn plain_list_kind(node: &Node) -> ListKind {
     }
 }
 
+fn plain_list_width(
+    node: &Node,
+    context: &LoweringContext<'_>,
+    kind: ListKind,
+) -> crate::mandoc::layout::Distance {
+    use crate::mandoc::layout::Distance;
+    node.width.as_deref().map_or(
+        Distance::cells(if kind == ListKind::Plain { 0 } else { 2 }),
+        |width| {
+            context
+                .measured_mdoc_distance(node, width, Distance::default())
+                .add(Distance::cells(2))
+                .0
+        },
+    )
+}
+
 pub(super) fn lower_mdoc_plain_list(
     node: &Node,
     items: Vec<MdocListItem<'_>>,
@@ -26,15 +43,7 @@ pub(super) fn lower_mdoc_plain_list(
 ) -> Block {
     use crate::mandoc::layout::Distance;
     let kind = plain_list_kind(node);
-    let width = node.width.as_deref().map_or(
-        Distance::cells(if kind == ListKind::Plain { 0 } else { 2 }),
-        |width| {
-            context
-                .measured_mdoc_distance(node, width, Distance::default())
-                .add(Distance::cells(2))
-                .0
-        },
-    );
+    let width = plain_list_width(node, context, kind);
     let offset = node
         .offset
         .as_deref()
@@ -49,6 +58,8 @@ pub(super) fn lower_mdoc_plain_list(
             builder.enter_nested_list_scope(false)
         })
     });
+    let list_offset_shift = formatter.row_presentation.offset_shift;
+    let mut marker_scope_shift = None;
     let block = Block::List {
         kind,
         compact: node.compact,
@@ -76,6 +87,16 @@ pub(super) fn lower_mdoc_plain_list(
                     formatter.spacing_enabled(),
                     formatter,
                 );
+                // It post restores the enclosing list geometry. A page-offset
+                // request in an earlier BODY must not move a sibling HEAD.
+                let marker_shift =
+                    *marker_scope_shift.get_or_insert(formatter.row_presentation.offset_shift);
+                let marker_origin = context.offset_indent(
+                    item.node,
+                    list_indent,
+                    Distance::from_basic_units(marker_shift.saturating_sub(list_offset_shift)),
+                );
+                let marker_offset = marker_origin.offset_from(list_indent);
                 let (mut blocks, marker_body_gap_columns) = lower_plain_item_body(
                     item.node,
                     context,
@@ -107,6 +128,7 @@ pub(super) fn lower_mdoc_plain_list(
                 ListItem {
                     layout: mant_ir::ListItemLayout {
                         marker_body_gap_columns,
+                        marker_offset_columns: (marker_offset != 0).then_some(marker_offset),
                         ..mant_ir::ListItemLayout::default()
                     },
                     source: source_span(item.node),
@@ -169,18 +191,15 @@ fn lower_plain_item_body(
     // word, device-row and flag effects survive the change of IR owner.
     lowerer.state.with_active_output_builder(|builder| {
         builder.remember_structural_list_marker(false);
-        let ordered = matches!(geometry.kind, ListKind::Ordered { .. });
         let mut marker_printed = false;
         if let Some(head) = node
             .children
             .iter()
             .find(|part| part.kind == NodeKind::Head)
         {
-            if ordered {
-                // Each It HEAD starts at the Bl origin, not the previous
-                // sibling BODY offset (mdoc_term.c::termp_it_pre).
-                builder.restore_nested_list_geometry(saved);
-            }
+            // print_mdoc_node restores each It node's offset after its BODY;
+            // every subsequent HEAD starts from the enclosing Bl geometry.
+            builder.restore_nested_list_geometry(saved);
             builder.begin_executed_node(head);
             let native_kind = match geometry.kind {
                 ListKind::Plain => NormalizedListKind::Plain,

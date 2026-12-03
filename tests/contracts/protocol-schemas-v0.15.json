@@ -2960,6 +2960,14 @@
             "maximum": 65535,
             "minimum": 1
           },
+          "markerOffsetColumns": {
+            "description": "Marker origin relative to the containing list, in display columns.\nA missing value uses the list origin.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "spacingBeforeLines": {
             "description": "Blank rows before this item; missing/null inherits list compactness.",
             "type": [
@@ -7308,6 +7316,14 @@
             "format": "uint16",
             "maximum": 65535,
             "minimum": 1
+          },
+          "markerOffsetColumns": {
+            "description": "Marker origin relative to the containing list, in display columns.\nA missing value uses the list origin.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "spacingBeforeLines": {
             "description": "Blank rows before this item; missing/null inherits list compactness.",
@@ -12866,6 +12882,14 @@
             "maximum": 65535,
             "minimum": 1
           },
+          "markerOffsetColumns": {
+            "description": "Marker origin relative to the containing list, in display columns.\nA missing value uses the list origin.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "spacingBeforeLines": {
             "description": "Blank rows before this item; missing/null inherits list compactness.",
             "type": [
@@ -17816,6 +17840,14 @@
             "format": "uint16",
             "maximum": 65535,
             "minimum": 1
+          },
+          "markerOffsetColumns": {
+            "description": "Marker origin relative to the containing list, in display columns.\nA missing value uses the list origin.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "spacingBeforeLines": {
             "description": "Blank rows before this item; missing/null inherits list compactness.",
