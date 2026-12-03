@@ -47,11 +47,13 @@ impl DocumentBuilder<'_> {
                 );
             } else {
                 if has_marker {
-                    self.push(LogicalLine::plain(
+                    let mut line = LogicalLine::plain(
                         padding(indent),
-                        marker.trim_end_matches(' ').to_owned(),
+                        marker.into_owned(),
                         theme::style(theme::StyleRole::ListMarker),
-                    ));
+                    );
+                    line.layout_scalars.push(marker_width - 1..marker_width);
+                    self.push(line);
                 }
                 self.blocks(
                     &item.blocks,
@@ -114,15 +116,11 @@ impl DocumentBuilder<'_> {
             .map_or_else(StyledInlineLine::default, std::mem::take);
         // Reference marks can inhabit the marker row without adding body
         // cells. Authored whitespace and hard rows still own their gap.
-        let gap = if first.spans.is_empty() {
+        let empty_first = first.spans.is_empty();
+        let gap = if empty_first && mant_ir::logical_row_count(children) == 1 {
             0
         } else {
             gap
-        };
-        let marker = if first.spans.is_empty() {
-            Cow::Owned(marker.trim_end_matches(' ').to_owned())
-        } else {
-            marker
         };
         let mut spans = vec![Span::styled(
             marker,
@@ -146,7 +144,11 @@ impl DocumentBuilder<'_> {
             .saturating_sub(padding(continuation_indent));
         logical.alignment = first.alignment;
         logical.alignment_prefix_scalars = prefix_scalars;
-        if gap > base_gap {
+        if empty_first {
+            logical
+                .layout_scalars
+                .push(marker_width - 1..prefix_scalars);
+        } else if gap > base_gap {
             logical
                 .layout_scalars
                 .push(marker_width.saturating_add(base_gap)..marker_width.saturating_add(gap));

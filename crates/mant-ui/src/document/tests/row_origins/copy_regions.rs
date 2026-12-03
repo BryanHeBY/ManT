@@ -259,16 +259,20 @@ fn standalone_list_marker_copy_excludes_generated_separator() {
         let markdown = mant_codec::encode::render_markdown(&content);
         let reread = mant_loader::load_markdown_text(&markdown, None).unwrap();
         for (input, expected) in [(&content, expected), (&reread, markdown_expected)] {
-          for width in [32, 78, 108] {
-            let rendered = DocumentView::new(input).render(width);
-            let body = &rendered.search("BODY")[0];
-            let row = body.row - 1;
-            let copy = rendered.selected_text(RenderedSelection {
-                anchor: TextPosition { row, column: 0 },
-                focus: TextPosition { row, column: 79 },
-            });
-            assert_eq!(copy.trim_start_matches(' '), expected, "width={width}, prefix={prefix:?}");
-          }
+            for width in [32, 78, 108] {
+                let rendered = DocumentView::new(input).render(width);
+                let body = &rendered.search("BODY")[0];
+                let row = body.row - 1;
+                let copy = rendered.selected_text(RenderedSelection {
+                    anchor: TextPosition { row, column: 0 },
+                    focus: TextPosition { row, column: 79 },
+                });
+                assert_eq!(
+                    copy.trim_start_matches(' '),
+                    expected,
+                    "width={width}, prefix={prefix:?}"
+                );
+            }
         }
     }
 }

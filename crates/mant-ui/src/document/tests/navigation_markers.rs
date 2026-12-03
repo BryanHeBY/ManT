@@ -329,7 +329,7 @@ fn navigation_only_roots_match_existing_ui_marker_rows_after_json() {
     ] {
         for literal in [false, true] {
             for spacing in [0, 1] {
-                let expected = expected_rows(marker, indent, spacing, "", false);
+                let expected = expected_rows(marker.trim_end(), indent, spacing, "", false);
                 let baseline = content(
                     kind,
                     vec![first(Prefix::Empty, spacing), body(literal)],
@@ -364,8 +364,8 @@ fn navigation_only_roots_match_existing_ui_marker_rows_after_json() {
                     assert_navigation(&content, &view, &rendered, prefix, usize::from(spacing) + 1);
                 }
                 if literal {
-                    // UI preserves its established marker separator cell;
-                    // removing navigation must not migrate that format policy.
+                    // Navigation-only roots and bare literal bodies copy the
+                    // marker without its generated separator.
                     let bare = content(kind, vec![body(true)], Some(spacing));
                     assert_eq!(copied_rows(&DocumentView::new(&bare).render(80)), expected);
                 }
@@ -384,14 +384,24 @@ fn authored_whitespace_hard_rows_and_completed_spacing_remain_copyable() {
             for spacing in [0, 1] {
                 for (prefix, suffix, blank) in [
                     (Prefix::Spaces, "     ", false),
-                    (Prefix::Hard, "   ", false),
-                    (Prefix::Completed, "   ", true),
+                    (Prefix::Hard, "", false),
+                    (Prefix::Completed, "", true),
                 ] {
                     let content = content(kind, vec![first(prefix, spacing), body(literal)], None);
                     let rendered = DocumentView::new(&content).render(80);
                     assert_eq!(
                         copied_rows(&rendered),
-                        expected_rows(marker, indent, spacing, suffix, blank),
+                        expected_rows(
+                            if matches!(prefix, Prefix::Spaces) {
+                                marker
+                            } else {
+                                marker.trim_end()
+                            },
+                            indent,
+                            spacing,
+                            suffix,
+                            blank,
+                        ),
                         "{kind:?}/{prefix:?}/{literal}/{spacing}"
                     );
                     assert_body(
