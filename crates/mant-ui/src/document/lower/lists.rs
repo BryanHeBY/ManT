@@ -49,7 +49,7 @@ impl DocumentBuilder<'_> {
                 if has_marker {
                     self.push(LogicalLine::plain(
                         padding(indent),
-                        marker.into_owned(),
+                        marker.trim_end_matches(' ').to_owned(),
                         theme::style(theme::StyleRole::ListMarker),
                     ));
                 }
@@ -114,10 +114,15 @@ impl DocumentBuilder<'_> {
             .map_or_else(StyledInlineLine::default, std::mem::take);
         // Reference marks can inhabit the marker row without adding body
         // cells. Authored whitespace and hard rows still own their gap.
-        let gap = if first.spans.is_empty() && mant_ir::logical_row_count(children) == 1 {
+        let gap = if first.spans.is_empty() {
             0
         } else {
             gap
+        };
+        let marker = if first.spans.is_empty() {
+            Cow::Owned(marker.trim_end_matches(' ').to_owned())
+        } else {
+            marker
         };
         let mut spans = vec![Span::styled(
             marker,

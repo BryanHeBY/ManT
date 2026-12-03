@@ -244,6 +244,36 @@ fn marker_hint_padding_is_excluded_from_copy_without_touching_body_spaces() {
 }
 
 #[test]
+fn standalone_list_marker_copy_excludes_generated_separator() {
+    // mdoc_term.c::termp_it_pre writes a marker before the BODY. The
+    // pristine UTF-8 device ends its row at the marker when BODY starts
+    // with .br, while an authored NBSP remains on that row.
+    let header = ".Dd November 26, 2026\n.Dt SEL 1\n.Os\n.Sh NAME\n.Nm sel\n.Nd test reading\n.Sh DESCRIPTION\n.Bl -bullet\n.It\n";
+    let tail = "\nBODY\n.It\nTAIL\n.El\n.Sh ENDTEST\nDone.\n";
+    for (prefix, expected, markdown_expected) in [
+        (".br", "•", "•"),
+        (".No \"\\~\"\n.br", "•   \u{a0}", "• \u{a0}"),
+    ] {
+        let source = format!("{header}{prefix}{tail}");
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let markdown = mant_codec::encode::render_markdown(&content);
+        let reread = mant_loader::load_markdown_text(&markdown, None).unwrap();
+        for (input, expected) in [(&content, expected), (&reread, markdown_expected)] {
+          for width in [32, 78, 108] {
+            let rendered = DocumentView::new(input).render(width);
+            let body = &rendered.search("BODY")[0];
+            let row = body.row - 1;
+            let copy = rendered.selected_text(RenderedSelection {
+                anchor: TextPosition { row, column: 0 },
+                focus: TextPosition { row, column: 79 },
+            });
+            assert_eq!(copy.trim_start_matches(' '), expected, "width={width}, prefix={prefix:?}");
+          }
+        }
+    }
+}
+
+#[test]
 fn shared_term_and_body_hints_keep_separate_copy_regions() {
     let mut content = bundle();
     let document = content.document.as_mut().unwrap();
