@@ -91,7 +91,9 @@ impl AcceptedOwners<'_> {
                 }
                 true
             }
-            Inline::Strong { children } | Inline::Emphasis { children } => {
+            Inline::ExternalLinkContinuation { children, .. }
+            | Inline::Strong { children }
+            | Inline::Emphasis { children } => {
                 self.retain(children);
                 !children.is_empty()
             }

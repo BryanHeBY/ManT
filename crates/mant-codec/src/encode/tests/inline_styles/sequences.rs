@@ -47,7 +47,10 @@ fn cells(nodes: &[Inline], style: u8, owner: Option<&mant_ir::LinkTarget>) -> Ve
             Inline::Emphasis { children } => output.extend(cells(children, style | 2, owner)),
             Inline::Link {
                 target, children, ..
-            } => output.extend(cells(children, style, Some(target))),
+            }
+            | Inline::ExternalLinkContinuation { target, children } => {
+                output.extend(cells(children, style, Some(target)));
+            }
             Inline::LineBreak {} => output.push(('\n', 0, None)),
             Inline::Anchor { .. } => {}
         }

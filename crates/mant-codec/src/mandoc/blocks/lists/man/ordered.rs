@@ -150,7 +150,10 @@ fn collect_marker_text(nodes: &[Inline], text: &mut String) -> bool {
         Inline::Anchor { .. } => true,
         // A generated numeral cannot represent an equation, link, or
         // authored hard row, even if flattening happens to look numeric.
-        Inline::Equation { .. } | Inline::Link { .. } | Inline::LineBreak { .. } => false,
+        Inline::Equation { .. }
+        | Inline::ExternalLinkContinuation { .. }
+        | Inline::Link { .. }
+        | Inline::LineBreak { .. } => false,
     })
 }
 

@@ -280,7 +280,7 @@ fn inline_pieces<'source>(
             PhrasingNode::Node(Inline::LineBreak {}) => {
                 pieces.push(InlinePiece::plain("\n".into()));
             }
-            PhrasingNode::Node(Inline::Link { .. }) => {
+            PhrasingNode::Node(Inline::Link { .. } | Inline::ExternalLinkContinuation { .. }) => {
                 unreachable!("phrasing traversal resolves every link wrapper")
             }
         }

@@ -579,6 +579,21 @@ owner. That provenance identifies the paragraph, definition, item, or cell to
 which a zero-width destination belongs even when the anchor is physically
 nested inside a descendant inline sequence.
 
+### Discontiguous external references (unreleased 0.15)
+
+A producer publishes one primary `Inline::Link` per supported authored
+external reference. When independently owned text survives between parts of
+its visible label, the remaining parts are `Inline::ExternalLinkContinuation`
+nodes with the same external destination. They retain text, styling and native
+activation but do not add occurrences to inventory, graph edges or pages.
+Do not infer a continuation from equal URIs: separate source links to the
+same URI are still separate primary nodes.
+
+Portable Markdown has no discontiguous link label. Export the primary link
+and preserve the continuation's visible content and styling without a second
+link wrapper. JSON keeps both activation regions; older released protocol
+snapshots are unchanged.
+
 ## Stability boundary
 
 `TableGrid` places table cells in logical columns without allocating by span

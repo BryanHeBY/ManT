@@ -88,6 +88,7 @@ fn only_hard_rows(nodes: &[Inline]) -> bool {
         }
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => only_hard_rows(children),
         Inline::LineBreak {} | Inline::Anchor { .. } => true,
     })
@@ -100,6 +101,7 @@ fn has_body_scalar(nodes: &[Inline]) -> bool {
         }
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => has_body_scalar(children),
         Inline::LineBreak {} => true,
         Inline::Anchor { .. } => false,

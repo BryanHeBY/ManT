@@ -59,6 +59,15 @@ impl Visit<'_> for Meaning {
                 self.links[index].scalars.end = self.cells.len();
                 self.active_link = previous;
             }
+            Inline::ExternalLinkContinuation { children, .. } => {
+                // This fixture inventories authored wrappers. Ordinary
+                // Markdown exports the noncontiguous tail as plain content.
+                let previous = self.active_link.take();
+                for child in children {
+                    self.visit_inline(child);
+                }
+                self.active_link = previous;
+            }
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 let code = u8::from(matches!(
                     inline,

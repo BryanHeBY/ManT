@@ -231,7 +231,9 @@ fn inline_cells(nodes: &[Inline], style: u8, output: &mut Vec<(char, u8)>) {
         match node {
             Inline::Strong { children } => inline_cells(children, style | 1, output),
             Inline::Emphasis { children } => inline_cells(children, style | 2, output),
-            Inline::Link { children, .. } => inline_cells(children, style, output),
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
+                inline_cells(children, style, output);
+            }
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 output.extend(
                     value

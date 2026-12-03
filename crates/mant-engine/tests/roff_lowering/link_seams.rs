@@ -83,7 +83,9 @@ fn cells(nodes: &[Inline], style: u8, literal_destinations: bool, output: &mut V
             Inline::Emphasis { children } => {
                 cells(children, style | 2, literal_destinations, output);
             }
-            Inline::Link { children, .. } => cells(children, style, literal_destinations, output),
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
+                cells(children, style, literal_destinations, output);
+            }
             Inline::LineBreak { .. } => output.push(('\n', 0)),
             Inline::Anchor {
                 id,

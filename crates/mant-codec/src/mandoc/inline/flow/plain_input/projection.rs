@@ -325,6 +325,7 @@ fn remove_pending_row_hints(nodes: &mut Vec<Inline>) {
         Inline::Text { value } | Inline::Code { value } if value.is_empty() => false,
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => {
             remove_pending_row_hints(children);
             true
@@ -348,6 +349,7 @@ pub(super) fn find_literal_tail_row(nodes: &[Inline], visit: &mut impl FnMut()) 
         }
         Inline::Strong { .. }
         | Inline::Emphasis { .. }
+        | Inline::ExternalLinkContinuation { .. }
         | Inline::Link { .. }
         | Inline::Anchor { .. } => {
             visit();

@@ -233,7 +233,8 @@ pub fn heading_has_local_link(heading: &mant_ir::Heading) -> bool {
                 target: mant_ir::LinkTarget::Section { .. },
                 ..
             } => true,
-            mant_ir::Inline::Link { children, .. }
+            mant_ir::Inline::ExternalLinkContinuation { children, .. }
+            | mant_ir::Inline::Link { children, .. }
             | mant_ir::Inline::Strong { children }
             | mant_ir::Inline::Emphasis { children } => inlines_have_local_link(children),
             mant_ir::Inline::Text { .. }

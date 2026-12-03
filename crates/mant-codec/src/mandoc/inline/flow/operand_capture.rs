@@ -200,6 +200,7 @@ impl HeadOperandCapture {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.visit(children, owner),
                 Inline::Text { value }
                 | Inline::Code { value }

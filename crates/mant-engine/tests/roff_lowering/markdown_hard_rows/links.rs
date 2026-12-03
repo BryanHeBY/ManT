@@ -39,7 +39,9 @@ fn link_ranges(nodes: &[Inline]) -> Vec<LinkRange> {
                     append(children, scalar, output);
                     output[index].3.end = *scalar;
                 }
-                Inline::Strong { children } | Inline::Emphasis { children } => {
+                Inline::Strong { children }
+                | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. } => {
                     append(children, scalar, output);
                 }
                 Inline::Text { value }

@@ -2698,6 +2698,46 @@
             ]
           },
           {
+            "description": "A discontiguous visible part of an already represented external link.\n\nIt activates the same destination, without declaring a second\nauthored reference. A format that cannot carry this distinction may\npreserve the text without repeating the link.",
+            "type": "object",
+            "properties": {
+              "children": {
+                "description": "Visible content that belongs to this part of the link.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Inline"
+                }
+              },
+              "target": {
+                "description": "The authored external destination; only External is valid.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "external"
+                  },
+                  "uri": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "uri"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "const": "external-link-continuation"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "target",
+              "children"
+            ]
+          },
+          {
             "description": "A zero-width, document-local navigation destination such as mdoc `Tg`.\n\nAnchor IDs and section IDs share one namespace within a document.",
             "type": "object",
             "properties": {
@@ -7045,6 +7085,46 @@
               "type": {
                 "type": "string",
                 "const": "link"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "target",
+              "children"
+            ]
+          },
+          {
+            "description": "A discontiguous visible part of an already represented external link.\n\nIt activates the same destination, without declaring a second\nauthored reference. A format that cannot carry this distinction may\npreserve the text without repeating the link.",
+            "type": "object",
+            "properties": {
+              "children": {
+                "description": "Visible content that belongs to this part of the link.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Inline"
+                }
+              },
+              "target": {
+                "description": "The authored external destination; only External is valid.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "external"
+                  },
+                  "uri": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "uri"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "const": "external-link-continuation"
               }
             },
             "additionalProperties": false,
@@ -12620,6 +12700,46 @@
             ]
           },
           {
+            "description": "A discontiguous visible part of an already represented external link.\n\nIt activates the same destination, without declaring a second\nauthored reference. A format that cannot carry this distinction may\npreserve the text without repeating the link.",
+            "type": "object",
+            "properties": {
+              "children": {
+                "description": "Visible content that belongs to this part of the link.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Inline"
+                }
+              },
+              "target": {
+                "description": "The authored external destination; only External is valid.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "external"
+                  },
+                  "uri": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "uri"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "const": "external-link-continuation"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "target",
+              "children"
+            ]
+          },
+          {
             "description": "A zero-width, document-local navigation destination such as mdoc `Tg`.\n\nAnchor IDs and section IDs share one namespace within a document.",
             "type": "object",
             "properties": {
@@ -17569,6 +17689,46 @@
               "type": {
                 "type": "string",
                 "const": "link"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "target",
+              "children"
+            ]
+          },
+          {
+            "description": "A discontiguous visible part of an already represented external link.\n\nIt activates the same destination, without declaring a second\nauthored reference. A format that cannot carry this distinction may\npreserve the text without repeating the link.",
+            "type": "object",
+            "properties": {
+              "children": {
+                "description": "Visible content that belongs to this part of the link.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Inline"
+                }
+              },
+              "target": {
+                "description": "The authored external destination; only External is valid.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "external"
+                  },
+                  "uri": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "uri"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "const": "external-link-continuation"
               }
             },
             "additionalProperties": false,

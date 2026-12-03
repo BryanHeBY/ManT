@@ -371,6 +371,7 @@ fn text_chunks(content: &[Inline]) -> impl Iterator<Item = &str> {
                 Inline::LineBreak {} => return Some("\n"),
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => stack.push(children.iter()),
                 Inline::Anchor { .. } => {}
             }

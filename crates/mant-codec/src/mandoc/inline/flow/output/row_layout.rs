@@ -89,6 +89,7 @@ impl Collector {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.visit(children),
                 Inline::Anchor { .. } => {}
             }

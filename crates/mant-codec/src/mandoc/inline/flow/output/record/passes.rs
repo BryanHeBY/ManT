@@ -405,6 +405,7 @@ fn borrowed_prefix_scalars(nodes: &[Inline], owner: &str) -> usize {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => {
                     if !count(children, owner, scalars) {
                         return false;

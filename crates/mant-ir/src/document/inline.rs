@@ -56,6 +56,18 @@ pub enum Inline {
         /// Visible linked content.
         children: Vec<Inline>,
     },
+    /// A discontiguous visible part of an already represented external link.
+    ///
+    /// It activates the same destination, without declaring a second
+    /// authored reference. A format that cannot carry this distinction may
+    /// preserve the text without repeating the link.
+    ExternalLinkContinuation {
+        /// The authored external destination; only External is valid.
+        #[schemars(schema_with = "external_destination_schema")]
+        target: LinkTarget,
+        /// Visible content that belongs to this part of the link.
+        children: Vec<Inline>,
+    },
     /// A zero-width, document-local navigation destination such as mdoc `Tg`.
     ///
     /// Anchor IDs and section IDs share one namespace within a document.
@@ -75,6 +87,18 @@ pub enum Inline {
     },
     /// An explicit hard line break. Row layout belongs to its content owner.
     LineBreak {},
+}
+
+fn external_destination_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "object",
+        "properties": {
+            "kind": { "const": "external" },
+            "uri": { "type": "string" }
+        },
+        "required": ["kind", "uri"],
+        "additionalProperties": false
+    })
 }
 
 impl Inline {

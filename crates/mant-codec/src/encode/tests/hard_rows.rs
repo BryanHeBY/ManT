@@ -41,7 +41,9 @@ fn styles(children: &[Inline], mask: u8, output: &mut Vec<(char, u8)>) {
             }
             Inline::Strong { children } => styles(children, mask | 1, output),
             Inline::Emphasis { children } => styles(children, mask | 2, output),
-            Inline::Link { children, .. } => styles(children, mask, output),
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
+                styles(children, mask, output);
+            }
             Inline::LineBreak { .. } => output.push(('\n', 0)),
             Inline::Anchor { .. } => {}
             other @ Inline::Equation { .. } => panic!("uncovered style carrier: {other:?}"),

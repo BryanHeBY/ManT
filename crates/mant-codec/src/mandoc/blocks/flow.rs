@@ -390,6 +390,7 @@ pub(super) fn has_run_in_visible_ink(nodes: &[Inline], run_in_id: Option<u64>) -
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => {
                     if scan(children, run_in_id, owned_by_run_in) {
                         return true;
@@ -408,6 +409,7 @@ fn has_formatter_text_cell(nodes: &[Inline]) -> bool {
         Inline::Text { .. } | Inline::Code { .. } | Inline::Equation { .. } => true,
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => has_formatter_text_cell(children),
         Inline::Anchor { .. } | Inline::LineBreak { .. } => false,
     })

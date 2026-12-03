@@ -297,6 +297,7 @@ fn walk_ir_inlines(inlines: &[Inline], owner: Option<usize>, part: Part, census:
         match inline {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => walk_ir_inlines(children, owner, part, census),
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 if let Some(index) = owner {

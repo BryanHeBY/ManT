@@ -72,7 +72,9 @@ fn source_node(node: &Inline, markup: Markup) -> SourceNode<'_> {
                 ..markup
             },
         ),
-        Inline::Link { children, .. } => SourceNode::Container(children, markup),
+        Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
+            SourceNode::Container(children, markup)
+        }
     }
 }
 

@@ -139,6 +139,7 @@ impl HeadRows {
                 Inline::LineBreak { .. } => self.end_row(),
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.observe(children),
                 Inline::Anchor { .. } => {}
             }

@@ -181,6 +181,7 @@ fn has_readable_text(nodes: &[Inline]) -> bool {
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => has_readable_text(children),
             Inline::Anchor { .. } | Inline::LineBreak { .. } => false,
         }
@@ -249,6 +250,7 @@ fn collect_labels(
         match node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => {
                 has_foreign |= collect_labels(children, labels, owned, writer);
             }
@@ -319,6 +321,7 @@ fn resolve_parts(
         match &mut node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => resolve_parts(children, labels, bound),
             _ => {}
         }

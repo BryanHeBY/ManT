@@ -32,6 +32,7 @@ pub fn definition_term_end_padding(nodes: &[Inline]) -> usize {
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => end(children, spaces),
             Inline::Equation { value, .. } => value.chars().next_back(),
             Inline::LineBreak { .. } => Some('\n'),
@@ -69,6 +70,7 @@ pub fn omit_term_end_padding(nodes: &mut Cow<'_, [Inline]>) {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => omit(children, spaces),
                 _ => {}
             }
@@ -118,6 +120,7 @@ fn append(nodes: &[Inline], row: &mut String, present: &mut bool) {
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => append(children, row, present),
             Inline::LineBreak { .. } => {
                 row.clear();

@@ -270,6 +270,7 @@ impl<'a> EntryOwner<'a> {
                     nodes = match node {
                         Inline::Strong { children }
                         | Inline::Emphasis { children }
+                        | Inline::ExternalLinkContinuation { children, .. }
                         | Inline::Link { children, .. } => children,
                         _ => return false,
                     };
@@ -401,6 +402,7 @@ impl<'a> EntryOwner<'a> {
             nodes = match parent {
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => children,
                 _ => return None,
             };
@@ -433,6 +435,12 @@ impl<'a> EntryOwner<'a> {
             selected = match wrapper {
                 Inline::Strong { .. } => Inline::Strong { children },
                 Inline::Emphasis { .. } => Inline::Emphasis { children },
+                Inline::ExternalLinkContinuation { target, .. } => {
+                    Inline::ExternalLinkContinuation {
+                        target: target.clone(),
+                        children,
+                    }
+                }
                 Inline::Link { target, title, .. } => Inline::Link {
                     target: target.clone(),
                     title: title.clone(),
@@ -517,6 +525,7 @@ impl<'a> EntryOwner<'a> {
             let Some(
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. },
             ) = nodes.get(index)
             else {
@@ -580,6 +589,7 @@ fn consume_text(nodes: &[Inline], expected: &mut &str) -> bool {
             Inline::Anchor { .. } => continue,
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => {
                 if !consume_text(children, expected) {
                     return false;

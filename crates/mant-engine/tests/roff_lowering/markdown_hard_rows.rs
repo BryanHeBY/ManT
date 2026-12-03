@@ -84,6 +84,7 @@ fn projection(children: &[Inline]) -> String {
         match child {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => {
                 output.push_str(&projection(children));
             }
@@ -114,7 +115,8 @@ fn styles_for_word(children: &[Inline], word: &str) -> Option<Vec<u8>> {
                 }
                 Inline::Strong { children } => append(children, mask | 1, output),
                 Inline::Emphasis { children } => append(children, mask | 2, output),
-                Inline::Link { children, .. } => {
+                Inline::ExternalLinkContinuation { children, .. }
+                | Inline::Link { children, .. } => {
                     append(children, mask, output);
                 }
                 Inline::LineBreak { .. } => output.push(('\n', 0)),

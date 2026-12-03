@@ -44,6 +44,7 @@ fn restore_plain_output_boundary(nodes: &mut Vec<Inline>, from: usize, marker: &
             Inline::Anchor { id, .. } => id.as_str() == marker,
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => children.iter().any(|child| contains(child, marker)),
             _ => false,
         }
@@ -93,6 +94,7 @@ pub(in crate::mandoc) fn split_output_scope_prefix(
         let children = match &mut node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => Some(std::mem::take(children)),
             _ => None,
         };
@@ -126,6 +128,7 @@ fn replace_scope_children(node: &mut Inline, replacement: Vec<Inline>) {
     match node {
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => *children = replacement,
         _ => unreachable!("only semantic and font containers have scope children"),
     }
@@ -151,7 +154,7 @@ pub(in crate::mandoc) fn retain_inline_identities(inlines: &mut Vec<Inline>) {
             | Inline::Text { .. }
             | Inline::Code { .. }
             | Inline::Equation { .. } => false,
-            Inline::Link { children, .. } => {
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
                 retain_inline_identities(children);
                 !delayed || !children.is_empty()
             }
@@ -177,6 +180,7 @@ pub(in crate::mandoc) fn consume_one_row_ending(nodes: &mut Vec<Inline>) -> bool
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => {
                     if let Some(result) = consume(children) {
                         return Some(result);
@@ -202,6 +206,7 @@ pub(super) fn trim_output_terminators(nodes: &mut Vec<Inline>) -> bool {
                 Inline::LineBreak { .. } => continue,
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => trimming = trim_output_terminators(children),
                 Inline::Text { .. } | Inline::Code { .. } | Inline::Equation { .. } => {
                     trimming = false;
@@ -261,6 +266,7 @@ fn strip_projection_markers(nodes: &mut Vec<Inline>, literal: bool) {
         }
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => {
             strip_projection_markers(children, literal);
             true
@@ -312,6 +318,7 @@ pub(in crate::mandoc::inline) fn trailing_ascii_spaces(nodes: &[Inline]) -> usiz
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => {
                     if !visit(children, count) {
                         return false;
@@ -340,6 +347,7 @@ fn join_authored_links(nodes: &mut Vec<Inline>) {
         match &mut node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => join_authored_links(children),
             _ => {}
         }
@@ -412,7 +420,8 @@ pub(in crate::mandoc) fn trim_trailing_breakable_spaces(nodes: &mut Vec<Inline>,
                     }
                     children.is_empty()
                 }
-                Inline::Link { children, .. } => {
+                Inline::ExternalLinkContinuation { children, .. }
+                | Inline::Link { children, .. } => {
                     // A discarded native field can empty the label, but the
                     // authored destination is still a typed IR fact (CVS
                     // mdoc_html.c keeps its href). Trim label blanks only.
@@ -441,6 +450,7 @@ pub(in crate::mandoc::inline::flow) fn line_break_count(nodes: &[Inline]) -> usi
             Inline::LineBreak { .. } => 1,
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => line_break_count(children),
             Inline::Text { .. }
             | Inline::Code { .. }

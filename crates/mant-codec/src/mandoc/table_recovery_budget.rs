@@ -163,6 +163,10 @@ impl TableRecoveryBudget {
                         && self.charge_optional_output(title.as_deref())
                         && self.charge_inlines(children, text_bytes, annotations, seen)
                 }
+                Inline::ExternalLinkContinuation { target, children } => {
+                    self.charge_annotation_target(target, annotations, seen)
+                        && self.charge_inlines(children, text_bytes, annotations, seen)
+                }
                 Inline::Equation { value, expression } => {
                     *text_bytes = text_bytes.saturating_add(value.len());
                     self.charge_output_text(value) && self.charge_equation(expression)

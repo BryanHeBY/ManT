@@ -178,7 +178,7 @@ fn checked_text(nodes: &[Inline], text: &mut String, budget: &mut usize, depth: 
                 continue;
             }
             // Nested competing targets are not part of this first contract.
-            Inline::Link { .. } => return false,
+            Inline::ExternalLinkContinuation { .. } | Inline::Link { .. } => return false,
             Inline::Strong { children } | Inline::Emphasis { children } => {
                 if !checked_text(children, text, budget, depth - 1) {
                     return false;

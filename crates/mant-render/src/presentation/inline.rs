@@ -108,7 +108,8 @@ fn walk<'a>(
             ),
             Inline::Link {
                 children, target, ..
-            } => {
+            }
+            | Inline::ExternalLinkContinuation { children, target } => {
                 walk(
                     children,
                     InlinePresentation {

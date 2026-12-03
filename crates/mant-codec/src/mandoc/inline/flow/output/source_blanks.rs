@@ -50,6 +50,41 @@ impl<'b> ReverseOwnerCursor<'_, 'b> {
         matched
     }
 
+    fn visit_scalar_text(&mut self, value: &'b mut String, is_code: bool) {
+        let scalars = value.chars().count();
+        let has_ink = self.trailing_only && value.chars().any(|ch| !ch.is_whitespace());
+        if let Some(relative) = self.remaining.checked_sub(self.group)
+            && let Some((byte, scalar)) = value.char_indices().rev().nth(relative)
+            && (!self.trailing_only
+                || !self.crossed_ink
+                    && value[byte + scalar.len_utf8()..]
+                        .chars()
+                        .all(char::is_whitespace))
+        {
+            self.generation += 1;
+            self.projection = self.retain_style.then(|| {
+                let value = scalar.to_string();
+                if is_code {
+                    Inline::Code { value }
+                } else {
+                    Inline::Text { value }
+                }
+            });
+            let ink_before = value[..byte]
+                .chars()
+                .any(|character| !character.is_whitespace());
+            self.candidate = Some(RewindCandidate {
+                value,
+                byte,
+                ink_before,
+            });
+        } else if let Some(candidate) = &mut self.candidate {
+            candidate.ink_before |= value.chars().any(|character| !character.is_whitespace());
+        }
+        self.crossed_ink |= has_ink;
+        self.group += scalars;
+    }
+
     fn visit(&mut self, nodes: &'b mut [Inline]) -> bool {
         for node in nodes.iter_mut().rev() {
             if let Some(marker) = native_word_marker(node) {
@@ -91,40 +126,16 @@ impl<'b> ReverseOwnerCursor<'_, 'b> {
                         return true;
                     }
                 }
-                Inline::Text { value } | Inline::Code { value } => {
-                    let scalars = value.chars().count();
-                    let has_ink = self.trailing_only && value.chars().any(|ch| !ch.is_whitespace());
-                    if let Some(relative) = self.remaining.checked_sub(self.group)
-                        && let Some((byte, scalar)) = value.char_indices().rev().nth(relative)
-                        && (!self.trailing_only
-                            || !self.crossed_ink
-                                && value[byte + scalar.len_utf8()..]
-                                    .chars()
-                                    .all(char::is_whitespace))
-                    {
-                        self.generation += 1;
-                        self.projection = self.retain_style.then(|| {
-                            let value = scalar.to_string();
-                            if is_code {
-                                Inline::Code { value }
-                            } else {
-                                Inline::Text { value }
-                            }
-                        });
-                        let ink_before = value[..byte]
-                            .chars()
-                            .any(|character| !character.is_whitespace());
-                        self.candidate = Some(RewindCandidate {
-                            value,
-                            byte,
-                            ink_before,
-                        });
-                    } else if let Some(candidate) = &mut self.candidate {
-                        candidate.ink_before |=
-                            value.chars().any(|character| !character.is_whitespace());
+                Inline::ExternalLinkContinuation { target, children } => {
+                    if self.wrapped(children, |glyph| Inline::ExternalLinkContinuation {
+                        target: target.clone(),
+                        children: vec![glyph],
+                    }) {
+                        return true;
                     }
-                    self.crossed_ink |= has_ink;
-                    self.group += scalars;
+                }
+                Inline::Text { value } | Inline::Code { value } => {
+                    self.visit_scalar_text(value, is_code);
                 }
                 Inline::Equation { value, .. } => {
                     // Never change the cache of an already published equation.
@@ -271,6 +282,7 @@ pub(super) fn remove_rewound_source_blanks(nodes: &mut [Inline], owner: &str, of
                 match node {
                     Inline::Strong { children }
                     | Inline::Emphasis { children }
+                    | Inline::ExternalLinkContinuation { children, .. }
                     | Inline::Link { children, .. } => self.remove(children),
                     Inline::Text { value } | Inline::Code { value } if self.active => {
                         value.retain(|character| {

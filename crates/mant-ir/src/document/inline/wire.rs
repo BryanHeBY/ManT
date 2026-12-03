@@ -33,6 +33,10 @@ enum InlineWire {
         title: Option<String>,
         children: Vec<Inline>,
     },
+    ExternalLinkContinuation {
+        target: LinkTarget,
+        children: Vec<Inline>,
+    },
     Anchor {
         id: NodeId,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -64,6 +68,34 @@ impl<'de> Deserialize<'de> for Inline {
                 .normalize_readable_cache(value)
                 .map_err(serde::de::Error::custom)?;
         }
+        if matches!(
+            &inline,
+            Inline::ExternalLinkContinuation { target, .. }
+                if !matches!(target, LinkTarget::External { .. })
+        ) {
+            return Err(serde::de::Error::custom(
+                "a link continuation must target an external URI",
+            ));
+        }
         Ok(inline)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn continuation_wire_is_external_only_and_round_trips() {
+        let source = serde_json::json!({
+            "type": "external-link-continuation",
+            "target": {"kind": "external", "uri": "https://example.test/spec"},
+            "children": [{"type": "text", "value": "123"}]
+        });
+        let inline: Inline = serde_json::from_value(source.clone()).unwrap();
+        assert_eq!(serde_json::to_value(inline).unwrap(), source);
+        let mut invalid = source;
+        invalid["target"] = serde_json::json!({"kind": "section", "id": "local"});
+        assert!(serde_json::from_value::<Inline>(invalid).is_err());
     }
 }

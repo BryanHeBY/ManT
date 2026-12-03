@@ -141,7 +141,8 @@ impl Snapshot {
                 ),
                 Inline::Link {
                     target, children, ..
-                } => {
+                }
+                | Inline::ExternalLinkContinuation { target, children } => {
                     let ordinal = self.links.len();
                     let start = self.cells.len();
                     self.links.push(Link {

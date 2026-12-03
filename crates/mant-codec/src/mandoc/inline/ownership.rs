@@ -176,7 +176,8 @@ fn prove_single_native_run(nodes: &[Inline], epoch: u64) -> bool {
                         proof.intervening |= proof.foreign;
                     }
                 }
-                Inline::Link { children, .. }
+                Inline::ExternalLinkContinuation { children, .. }
+                | Inline::Link { children, .. }
                 | Inline::Strong { children }
                 | Inline::Emphasis { children } => {
                     observe(children, epoch, proof);

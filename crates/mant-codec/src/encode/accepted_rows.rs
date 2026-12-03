@@ -123,6 +123,7 @@ impl AcceptedRows {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.append_inlines(children, role),
                 Inline::LineBreak {} => {
                     self.authored = true;

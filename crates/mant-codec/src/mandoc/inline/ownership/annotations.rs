@@ -464,9 +464,8 @@ impl AnnotationPool {
                 if foreign.is_some() {
                     destinations.reduced.entry(key).or_insert(None);
                 }
-                if destinations.published.insert(uri.clone())
-                    || has_content && destinations.split_sources.contains(uri)
-                {
+                let primary = destinations.published.insert(uri.clone());
+                if primary || has_content && destinations.split_sources.contains(uri) {
                     let DestinationPayload::Link { target, .. } = &destinations
                         .targets
                         .get(uri)
@@ -481,15 +480,23 @@ impl AnnotationPool {
                         counts.published += 1;
                         counts.published_bytes += target_bytes(&target);
                     });
-                    output.push(Inline::Link {
-                        target,
-                        title: Self::link_layout_title(
-                            title,
-                            destinations.capture_link_layout,
-                            foreign.is_some(),
-                        ),
-                        children: std::mem::take(children),
-                    });
+                    let children = std::mem::take(children);
+                    // Use the private source identity, not the final URI.
+                    // Another authored link publishes a separate primary.
+                    let node = if !primary && matches!(target, LinkTarget::External { .. }) {
+                        Inline::ExternalLinkContinuation { target, children }
+                    } else {
+                        Inline::Link {
+                            target,
+                            title: Self::link_layout_title(
+                                title,
+                                destinations.capture_link_layout,
+                                foreign.is_some(),
+                            ),
+                            children,
+                        }
+                    };
+                    output.push(node);
                 } else {
                     if has_content {
                         destinations.reduced.entry(key).or_insert(None);

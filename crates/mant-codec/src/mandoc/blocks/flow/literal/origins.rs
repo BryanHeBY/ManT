@@ -83,6 +83,7 @@ impl Origins {
             match &mut node {
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.visit(children),
                 Inline::LineBreak {} => self.advance(),
                 Inline::Text { value }

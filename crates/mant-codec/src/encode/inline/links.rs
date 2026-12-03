@@ -81,6 +81,10 @@ pub(super) fn phrasing_nodes<'source>(
             if omit_styles && let Inline::Strong { children } | Inline::Emphasis { children } = node
             {
                 labels.push(children.iter());
+            } else if let Inline::ExternalLinkContinuation { children, .. } = node {
+                // CommonMark has no single link owning discontiguous text.
+                // Keep its primary link and write the continuation as text.
+                labels.push(children.iter());
             } else if let Inline::Link {
                 target,
                 title,

@@ -41,7 +41,10 @@ impl<'ir> Visit<'ir> for VisibleText {
                 // the source formatter already resolved invisible cell rows.
                 self.0 = !value.is_empty();
             }
-            Inline::Strong { .. } | Inline::Emphasis { .. } | Inline::Link { .. } => {
+            Inline::Strong { .. }
+            | Inline::Emphasis { .. }
+            | Inline::Link { .. }
+            | Inline::ExternalLinkContinuation { .. } => {
                 crate::visit::walk_inline(self, inline);
             }
             Inline::LineBreak { .. } => self.0 = true,

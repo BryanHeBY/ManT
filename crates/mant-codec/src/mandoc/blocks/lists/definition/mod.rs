@@ -673,6 +673,7 @@ fn retire_painted_suffix<'a>(nodes: &mut [Inline], mut suffix: &'a str) -> Optio
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => suffix = retire_painted_suffix(children, suffix)?,
             Inline::Anchor { .. } => {}
             Inline::LineBreak {} | Inline::Equation { .. } => return None,

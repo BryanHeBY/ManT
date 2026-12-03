@@ -184,6 +184,7 @@ fn only_breakable_head_padding(inline: &Inline) -> bool {
         Inline::Text { value } | Inline::Code { value } => value.chars().all(|ch| ch == ' '),
         Inline::Emphasis { children }
         | Inline::Strong { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => children.iter().all(only_breakable_head_padding),
         // Equations and other semantic nodes are not ordinary term_fill()
         // padding cells.
@@ -194,7 +195,7 @@ fn only_breakable_head_padding(inline: &Inline) -> bool {
 fn clear_breakable_head_padding(term: &mut Vec<Inline>) {
     term.retain_mut(|inline| match inline {
         Inline::Anchor { .. } | Inline::LineBreak { .. } => true,
-        Inline::Link { children, .. } => {
+        Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
             // Preserve the typed destination while removing its unprinted
             // whitespace label. Link resolution may later unwrap an unknown
             // section target; an empty child cannot revive the field row.
@@ -227,6 +228,7 @@ fn take_closed_head_row(terms: &mut [Vec<Inline>]) -> bool {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => {
                     if let Some(closed) = take_boundary(children) {
                         return Some(closed);

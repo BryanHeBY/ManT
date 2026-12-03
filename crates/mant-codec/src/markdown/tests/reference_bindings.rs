@@ -30,7 +30,10 @@ impl<'a> Visit<'a> for Reading {
                 title.clone(),
                 mant_ir::inline_plain_text(children),
             )),
-            Inline::Strong { .. } | Inline::Emphasis { .. } | Inline::Anchor { .. } => {}
+            Inline::ExternalLinkContinuation { .. }
+            | Inline::Strong { .. }
+            | Inline::Emphasis { .. }
+            | Inline::Anchor { .. } => {}
         }
         walk_inline(self, inline);
     }

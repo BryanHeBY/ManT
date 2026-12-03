@@ -9,7 +9,8 @@ impl<'a> Visit<'a> for Links {
     fn visit_inline(&mut self, inline: &'a Inline) {
         if let Inline::Link {
             target, children, ..
-        } = inline
+        }
+        | Inline::ExternalLinkContinuation { target, children } = inline
         {
             self.0.push((target.clone(), children.clone()));
         }
@@ -123,7 +124,9 @@ fn styled_scalars(nodes: &[Inline], inherited: u8, output: &mut Vec<(char, u8)>)
             Inline::Code { value } => output.extend(value.chars().map(|ch| (ch, inherited | 4))),
             Inline::Strong { children } => styled_scalars(children, inherited | 1, output),
             Inline::Emphasis { children } => styled_scalars(children, inherited | 2, output),
-            Inline::Link { children, .. } => styled_scalars(children, inherited, output),
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
+                styled_scalars(children, inherited, output);
+            }
             Inline::LineBreak { .. } => output.push(('\n', inherited)),
             Inline::Anchor { .. } => {}
         }

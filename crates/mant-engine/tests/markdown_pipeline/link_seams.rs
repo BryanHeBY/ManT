@@ -50,7 +50,10 @@ fn cells(nodes: &[Inline], style: u8, target: Option<&LinkTarget>, output: &mut 
             Inline::Emphasis { children } => cells(children, style | 2, target, output),
             Inline::Link {
                 target, children, ..
-            } => cells(children, style, Some(target), output),
+            }
+            | Inline::ExternalLinkContinuation { target, children } => {
+                cells(children, style, Some(target), output);
+            }
             Inline::LineBreak { .. } => output.push(Cell {
                 glyph: '\n',
                 style: 0,

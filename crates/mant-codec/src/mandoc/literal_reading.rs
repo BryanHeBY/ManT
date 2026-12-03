@@ -81,6 +81,7 @@ fn remove_body_row_markers(nodes: &mut Vec<Inline>) {
     nodes.retain_mut(|node| match node {
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => {
             remove_body_row_markers(children);
             true
@@ -159,6 +160,7 @@ fn eligible(children: &[Inline]) -> bool {
                     Inline::LineBreak {} => self.text("\n"),
                     Inline::Strong { children }
                     | Inline::Emphasis { children }
+                    | Inline::ExternalLinkContinuation { children, .. }
                     | Inline::Link { children, .. } => self.scan(children),
                     // Math is an atomic projection: never trim its value
                     // independently from the authoritative expression.
@@ -200,6 +202,7 @@ fn remove_first_break(children: &mut Vec<Inline>) -> bool {
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => {
                 if remove_first_break(children) {
                     return true;

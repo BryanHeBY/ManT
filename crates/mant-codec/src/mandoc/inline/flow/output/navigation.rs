@@ -37,6 +37,7 @@ impl Receipts {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => self.observe(children),
                 _ => {}
             }
@@ -72,6 +73,7 @@ fn find_ink(
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => find_ink(children, tracked, ink, owner, ordinal),
             Inline::Text { value } | Inline::Code { value } => {
                 if let Some(word) = *owner
@@ -143,6 +145,7 @@ fn apply(nodes: &mut Vec<Inline>, ordinal: &mut usize, edits: &mut BTreeMap<usiz
         match &mut node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => apply(children, ordinal, edits),
             _ => {}
         }

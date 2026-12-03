@@ -100,7 +100,10 @@ fn append_projection(nodes: &[Inline], output: &mut String) -> bool {
                 complete &= append_projection(children, output);
             }
             Inline::Anchor { id, .. } => complete &= id.as_str().starts_with("\0mant:"),
-            Inline::LineBreak { .. } | Inline::Link { .. } | Inline::Equation { .. } => {
+            Inline::LineBreak { .. }
+            | Inline::ExternalLinkContinuation { .. }
+            | Inline::Link { .. }
+            | Inline::Equation { .. } => {
                 complete = false;
             }
         }
@@ -124,7 +127,9 @@ fn append_accepted_projection(nodes: &[Inline], output: &mut String, ended: &mut
             }
             Inline::Anchor { id, .. } => complete &= id.as_str().starts_with("\0mant:"),
             Inline::LineBreak { .. } => *ended = true,
-            Inline::Link { .. } | Inline::Equation { .. } => complete = false,
+            Inline::ExternalLinkContinuation { .. }
+            | Inline::Link { .. }
+            | Inline::Equation { .. } => complete = false,
         }
     }
     complete

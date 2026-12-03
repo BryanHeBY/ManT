@@ -33,7 +33,8 @@ pub(super) fn protect_source_label_candidates(nodes: &mut [Inline]) {
                         *title = None;
                     }
                 }
-                Inline::Link { children, .. } => protect(children, true),
+                Inline::ExternalLinkContinuation { children, .. }
+                | Inline::Link { children, .. } => protect(children, true),
                 Inline::Strong { children } | Inline::Emphasis { children } => {
                     protect(children, in_link);
                 }
@@ -88,7 +89,7 @@ fn publish_candidates(
                 }
                 continue;
             }
-            Inline::Link { children, .. } => {
+            Inline::ExternalLinkContinuation { children, .. } | Inline::Link { children, .. } => {
                 publish_candidates(children, true, offset, publication);
             }
             Inline::Strong { children } | Inline::Emphasis { children } => {

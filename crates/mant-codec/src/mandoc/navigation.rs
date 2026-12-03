@@ -90,7 +90,10 @@ fn can_annotate_name(nodes: &[Inline]) -> bool {
     nodes.iter().all(|node| match node {
         Inline::Text { .. } | Inline::Code { .. } | Inline::Anchor { .. } => true,
         Inline::Strong { children } | Inline::Emphasis { children } => can_annotate_name(children),
-        Inline::Link { .. } | Inline::Equation { .. } | Inline::LineBreak { .. } => false,
+        Inline::ExternalLinkContinuation { .. }
+        | Inline::Link { .. }
+        | Inline::Equation { .. }
+        | Inline::LineBreak { .. } => false,
     })
 }
 

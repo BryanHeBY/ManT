@@ -106,6 +106,7 @@ fn collect(nodes: &[Inline], path: &mut Vec<usize>, offset: &mut usize, leaves: 
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => collect(children, path, offset, leaves),
             Inline::Anchor { .. } => {}
             Inline::LineBreak { .. } => *offset += 1,

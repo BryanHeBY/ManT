@@ -120,6 +120,7 @@ fn scrub_aliases(nodes: &mut Vec<Inline>) -> bool {
         }
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => {
             let changed = scrub_aliases(children);
             removed |= changed;
@@ -204,7 +205,8 @@ impl SourceCells {
                 }
                 Inline::Link {
                     target, children, ..
-                } => {
+                }
+                | Inline::ExternalLinkContinuation { target, children } => {
                     let Some(owner) = target_owner(target) else {
                         return false;
                     };
@@ -225,6 +227,7 @@ fn has_no_ink_or_break(nodes: &[Inline]) -> bool {
         Inline::Text { value } | Inline::Code { value } => value.is_empty(),
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => has_no_ink_or_break(children),
         _ => false,
     })
@@ -329,7 +332,8 @@ impl<'a> AcceptedInk<'a> {
                 }
                 Inline::Link {
                     target, children, ..
-                } => {
+                }
+                | Inline::ExternalLinkContinuation { target, children } => {
                     // A BODY link can give back a fragment of the same
                     // authored occurrence. Its entire label must move.
                     if link.is_some() {
@@ -403,6 +407,7 @@ fn remove_witnessed_ink(
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => {
                 if remove_witnessed_ink(children, aliases, owned, remaining_rows) {
                     removed = true;

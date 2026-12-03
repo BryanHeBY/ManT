@@ -119,6 +119,7 @@ impl InlineBuilder {
                 }
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
+                | Inline::ExternalLinkContinuation { children, .. }
                 | Inline::Link { children, .. } => contains_glyph(children),
                 Inline::Anchor { .. } | Inline::LineBreak { .. } => false,
             })

@@ -13,7 +13,9 @@ fn append_name_prefix(nodes: &[Inline], output: &mut String) -> bool {
             Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
                 output.push_str(value);
             }
-            Inline::Strong { children } | Inline::Link { children, .. } => {
+            Inline::Strong { children }
+            | Inline::ExternalLinkContinuation { children, .. }
+            | Inline::Link { children, .. } => {
                 if !append_name_prefix(children, output) {
                     return false;
                 }
@@ -149,9 +151,9 @@ fn first_content_is_parameter(term: &[Inline]) -> Option<bool> {
         Inline::Text { value } | Inline::Code { value } | Inline::Equation { value, .. } => {
             (!value.trim().is_empty()).then_some(false)
         }
-        Inline::Strong { children } | Inline::Link { children, .. } => {
-            first_content_is_parameter(children)
-        }
+        Inline::Strong { children }
+        | Inline::ExternalLinkContinuation { children, .. }
+        | Inline::Link { children, .. } => first_content_is_parameter(children),
         Inline::Emphasis { children } => first_content_is_parameter(children).map(|_| true),
     })
 }

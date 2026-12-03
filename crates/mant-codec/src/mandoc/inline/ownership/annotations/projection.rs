@@ -16,6 +16,7 @@ pub(super) fn coalesce(nodes: &mut Vec<Inline>) {
         match &mut node {
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => coalesce(children),
             _ => {}
         }
@@ -464,6 +465,7 @@ pub(super) fn has_scalar(nodes: &[Inline]) -> bool {
             Inline::Anchor { .. } => false,
             Inline::Strong { children }
             | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. }
             | Inline::Link { children, .. } => has_scalar(children),
         }
     })

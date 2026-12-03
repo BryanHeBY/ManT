@@ -28,7 +28,10 @@ fn load(source: &str) -> ResolvedContent {
 }
 
 fn paint(content: &ResolvedContent, width: u16) -> (App, Terminal<TestBackend>) {
-    let mut app = App::new(content);
+    paint_app(App::new(content), width)
+}
+
+fn paint_app(mut app: App, width: u16) -> (App, Terminal<TestBackend>) {
     app.handle_key(KeyEvent::new(KeyCode::Char('B'), KeyModifiers::NONE));
     // Two outer cells and the scrollbar gutter are outside the document.
     let mut terminal = Terminal::new(TestBackend::new(width + 4, 24)).unwrap();
@@ -123,9 +126,21 @@ fn rfc_link_clicks_keep_surviving_prior_writer_outside_the_label() {
     let source = ".Dd November 26, 2026\n.Dt SEL 1\n.Os\n.Sh NAME\n.Nm sel\n.Nd test reading\n.Sh DESCRIPTION\n.No HEAD\n.No ABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'-8n'R\"\n.Rs\n.%R \"RFC 999\"\n.Re\nEND\n.Sh ENDTEST\nDone.\n";
     let original = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
     let roundtrip = json_roundtrip::json_string_roundtrip(&original);
-    for content in [&original, &roundtrip] {
-        for width in [78, 108] {
-            let (mut app, terminal) = paint(content, width);
+    #[cfg(feature = "native-link-layout")]
+    let snapshot = mant_loader::load_roff_bytes_with_link_layout(source.as_bytes()).unwrap();
+    for width in [78, 108] {
+        let apps = vec![App::new(&original), App::new(&roundtrip)];
+        #[cfg(feature = "native-link-layout")]
+        let apps = {
+            let mut apps = apps;
+            apps.push(App::from_native_snapshot(
+                &snapshot,
+                mant_protocol::DocumentCatalog::default(),
+            ));
+            apps
+        };
+        for app in apps {
+            let (mut app, terminal) = paint_app(app, width);
             let (column, row) = position(terminal.backend().buffer(), "RFCW999");
             for offset in [0, 1, 2, 4, 5, 6] {
                 click(&mut app, column + offset, row);

@@ -256,6 +256,7 @@ pub(crate) fn inline_children(node: &Inline) -> Option<&[Inline]> {
     match node {
         Inline::Strong { children }
         | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
         | Inline::Link { children, .. } => Some(children),
         _ => None,
     }

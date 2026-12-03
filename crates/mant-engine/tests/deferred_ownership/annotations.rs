@@ -479,3 +479,52 @@ fn payload_cells<'a>(
         .filter_map(|(at, cell)| (!excluded.contains(&at)).then_some(cell))
         .collect()
 }
+
+#[test]
+fn split_rfc_label_is_one_source_occurrence_not_one_per_visible_fragment() {
+    let original = ".Dd November 26, 2026\n.Dt SEL 1\n.Os\n.Sh NAME\n.Nm sel\n.Nd test reading\n.Sh DESCRIPTION\n.No HEAD\n.No ABCDEFGHIJKLMNOPQRSTUVW\n.No \"\\h'-8n'R\"\n.Rs\n.%R \"RFC 999\"\n.Re\n";
+    for additional in [false, true] {
+        let again = if additional {
+            ".Pp\n.Rs\n.%R \"RFC 999\"\n.Re\n"
+        } else {
+            ""
+        };
+        let source = format!("{original}{again}END\n.Sh ENDTEST\nDone.\n");
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let mut markdown_roundtrip = content.clone();
+        let expected = 1 + u64::from(additional);
+        let check = |content: &ResolvedContent, representation: &str| {
+            let page = ReferenceProjection {
+                limit: 1,
+                target_types: vec![ReferenceTargetType::External],
+                ..policy()
+            };
+            let outline = mant_query::build_outline_with_references(
+                content,
+                EntryProjection::All,
+                None,
+                &page,
+            )
+            .unwrap();
+            assert_eq!(
+                outline.references.occurrences,
+                ReferenceCount::Exact { value: expected },
+                "{representation}: repeated={additional}"
+            );
+            assert_eq!(
+                outline.references.targets,
+                ReferenceCount::Exact { value: 1 }
+            );
+            assert_eq!(outline.references.records.len(), 1);
+            assert_eq!(outline.references.page.next_offset, additional.then_some(1));
+        };
+        check(&content, "native source");
+        check(&json_roundtrip::json_string_roundtrip(&content), "JSON");
+        for round in 1..=2 {
+            let markdown =
+                render_markdown_with_options(&markdown_roundtrip, MarkdownOptions::default());
+            markdown_roundtrip = mant_loader::load_markdown_text(&markdown, None).unwrap();
+            check(&markdown_roundtrip, &format!("Markdown round {round}"));
+        }
+    }
+}

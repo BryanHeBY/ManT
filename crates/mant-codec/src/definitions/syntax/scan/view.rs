@@ -84,7 +84,8 @@ impl<'a> HeadView<'a> {
                         },
                     );
                 }
-                Inline::Link { children, .. } => self.append(children, style),
+                Inline::ExternalLinkContinuation { children, .. }
+                | Inline::Link { children, .. } => self.append(children, style),
                 Inline::LineBreak { .. } => {
                     let start = self.text.len();
                     self.text.push('\n');

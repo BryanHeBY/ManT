@@ -99,6 +99,7 @@ fn trim_code_framing_newline(children: &mut Vec<Inline>) {
         }
         Inline::Strong { .. }
         | Inline::Emphasis { .. }
+        | Inline::ExternalLinkContinuation { .. }
         | Inline::Link { .. }
         | Inline::Anchor { .. } => {}
     }
