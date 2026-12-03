@@ -719,6 +719,16 @@ impl<'a> Scanner<'a> {
             })
     }
 
+    fn hash_placeholder_alias(&self, following: usize) -> bool {
+        special_options::at(self.view, following).is_some()
+            && self.argument_start.as_ref().is_some_and(|argument| {
+                argument.attached_to_name
+                    && self.view.text[argument.bytes.start..self.cursor]
+                        .strip_prefix('=')
+                        .is_some_and(|value| !value.is_empty() && value.chars().all(|c| c == '#'))
+            })
+    }
+
     fn consume_argument(&mut self, character: char) {
         let mut next_offset = self.cursor + character.len_utf8();
         let role = self.view.operand(self.cursor);
@@ -758,15 +768,7 @@ impl<'a> Scanner<'a> {
                 && character == ','
                 && following > next_offset
                 && !parameter
-                && special_options::at(self.view, following).is_some()
-                && self.argument_start.as_ref().is_some_and(|argument| {
-                    argument.attached_to_name
-                        && self.view.text[argument.bytes.start..self.cursor]
-                            .strip_prefix('=')
-                            .is_some_and(|value| {
-                                !value.is_empty() && value.chars().all(|c| c == '#')
-                            })
-                });
+                && self.hash_placeholder_alias(following);
             let boundary = separator
                 && (self.styled_argument || self.structured_argument || complete_parameter)
                 || independent_assignment_alias
