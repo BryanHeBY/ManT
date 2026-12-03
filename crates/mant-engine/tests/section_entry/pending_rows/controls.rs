@@ -3,6 +3,119 @@
 use super::*;
 
 #[test]
+fn tab_before_heading_shares_the_native_row() {
+    // term.c::term_field delays TAB padding until a visible glyph is printed.
+    let source = format!("{HEADER}.nf\nLEFT\n\t\n.SS NEXT\nAFTERMARK\n{FOOTER}");
+    assert_heading_rows(&source, &["LEFT", "NEXT", BODY]);
+}
+
+#[test]
+fn detached_literal_row_is_not_closed_twice_by_the_heading() {
+    // CVS man_term.c::pre_SS and term.c::term_flushln close the
+    // advance/marker row once when the heading consumes the live field.
+    let source = format!("{HEADER}.nf\nLEFT\n\\h'|1n'\\p\n.SS NEXT\nAFTERMARK\n{FOOTER}");
+    assert_heading_rows(&source, &["LEFT", "", "NEXT", BODY]);
+}
+
+fn assert_heading_rows(source: &str, rows: &[&str]) {
+    let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let json = serde_json::to_string(&QueryBundle::from(&content)).unwrap();
+    let roundtrip =
+        mant_loader::ResolvedContent::from(serde_json::from_str::<QueryBundle>(&json).unwrap());
+    for current in [&content, &roundtrip] {
+        let text = mant_render::render_query_man(current);
+        let actual = interval(&text);
+        assert!(
+            actual.iter().any(|row| row.trim() == "NEXT"),
+            "{source}\n{text}"
+        );
+        assert_eq!(
+            actual.iter().map(|row| row.trim()).collect::<Vec<_>>(),
+            rows,
+            "{source}\n{text}"
+        );
+        let section = &current.document.as_ref().unwrap().sections[1].children[0];
+        assert_eq!(section.heading.plain_text().trim(), "NEXT", "{source}");
+        assert_eq!(body_text(section), [BODY], "{source}");
+        let excerpt = mant_query::select_excerpt(current, &[ContentSelector::path("2.1")]).unwrap();
+        assert!(
+            mant_render::render_excerpt_text(&excerpt).contains(BODY),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn rejected_word_in_new_paragraph_never_reaches_reading_output() {
+    // CVS man_term.c::pre_PP/post_HP and term.c::term_flushln reject
+    // the leading empty marker pass before NEXT can be accepted.
+    for request in [".PP", ".P", ".LP"] {
+        let source =
+            format!("{HEADER}.nf\nLEFT\n\\h'0n'\n{request}\n\\p NEXT\nAFTERMARK\n{FOOTER}");
+        assert_rejected_word(&source);
+    }
+}
+
+fn assert_rejected_word(source: &str) {
+    let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+    let json = serde_json::to_string(&QueryBundle::from(&content)).unwrap();
+    let roundtrip =
+        mant_loader::ResolvedContent::from(serde_json::from_str::<QueryBundle>(&json).unwrap());
+    for current in [&content, &roundtrip] {
+        let text = mant_render::render_query_man(current);
+        assert_eq!(interval(&text), ["LEFT", "", BODY], "{source}\n{text}");
+        assert!(!text.contains("NEXT"), "{source}\n{text}");
+        let search = mant_query::search_query(
+            current,
+            &mant_protocol::SearchQuery {
+                pattern: "NEXT".into(),
+                syntax: Default::default(),
+                case: Default::default(),
+                scope: Default::default(),
+                word: false,
+                context_lines: 0,
+                limit: 10,
+                offset: 0,
+            },
+        )
+        .unwrap();
+        assert!(search.matches.is_empty(), "{source}");
+        let excerpt = mant_query::select_excerpt(current, &[ContentSelector::path("2")]).unwrap();
+        assert!(
+            !mant_render::render_excerpt_text(&excerpt).contains("NEXT"),
+            "{source}"
+        );
+    }
+    for preserve_anchors in [false, true] {
+        let mut loaded = content.clone();
+        for _ in 0..2 {
+            let markdown = mant_codec::encode::render_addressable_markdown_with_options(
+                &loaded,
+                mant_codec::encode::MarkdownOptions {
+                    preserve_anchors,
+                    ..Default::default()
+                },
+            )
+            .into_text();
+            assert!(!markdown.contains("NEXT"), "{source}\n{markdown}");
+            loaded = mant_loader::load_markdown_text(&markdown, None).unwrap();
+            assert!(
+                !mant_render::render_query_man(&loaded).contains("NEXT"),
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
+fn rejected_word_in_literal_hanging_paragraph_keeps_its_empty_row() {
+    // man_term.c::post_HP closes the literal BODY after the rejected
+    // native pass. The rejected word never reaches that owner.
+    let source = format!("{HEADER}.nf\nLEFT\n\\h'0n'\n.HP 8n\n\\p NEXT\nAFTERMARK\n{FOOTER}");
+    assert_rejected_word(&source);
+}
+
+#[test]
 fn new_body_runs_its_leading_break_marker_after_the_heading_flush() {
     // Pinned post_SH(HEAD) ends its input; the BODY's own term_fill may
     // reject the first pass or accept it when it contains ASCII_NBRZW.

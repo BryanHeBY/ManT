@@ -243,9 +243,12 @@ impl InlineBuilder {
             // After NODE_LINE settled HEAD, the next term_newln closes
             // the BODY's own buffered row (mdoc_term.c:314-317,
             // term.c:475-481). Retain the proof until reading normalization:
-            // this row is internal to the definition's content.
+            // this row is internal to the definition's content. A rejected
+            // native pass likewise closed a real row before any accepted
+            // scalar in the literal owner (term.c:143-146,250-253).
             if boundary == HardBreakBoundary::DefinitionBodySourceLine
                 && captured.is_some_and(|field| self.has_unprinted_run_in_tail(field))
+                || origin == CompletedRowOrigin::LiteralText && plain_flush.rejected()
             {
                 self.nodes.push(Inline::anchor(
                     crate::mandoc::literal_reading::INDEPENDENT_BODY_ROW,

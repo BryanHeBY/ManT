@@ -86,7 +86,7 @@ impl SectionHandoff {
             || pass.start < old_end && buffer.printed_content_end(pass.start, old_end) > pass.start;
         let previous_is_motion = self.previous_literal
             && pass.start < old_end
-            && motion_padding_only(&buffer.cells()[pass.start..old_end]);
+            && section_padding_only(&buffer.cells()[pass.start..old_end]);
         let shared_padding = if self.heading == HeadingKind::ManSubsection
             && (continues_previous || previous_is_motion)
             && pass.end > self.previous_cell_end
@@ -199,9 +199,8 @@ impl InlineBuilder {
             ) || execution.zero_advance.has_buffered_glyph())
     }
 
-    /// A provisional literal row consisting of real motion and inert
-    /// controls can lend its buffer to SS. HEAD's accepted passes, not
-    /// the old output's shape, decide which row ends at the boundary.
+    /// A provisional literal row consisting of positioning and controls can
+    /// lend its buffer to SS. HEAD's accepted passes decide the row boundary.
     pub(in crate::mandoc) fn has_live_motion_only_section_row(
         execution: &super::super::InlineExecutionState,
         nodes: &[Inline],
@@ -216,7 +215,7 @@ impl InlineBuilder {
             .is_some_and(|delimiter| matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. })))
             && execution.definition.is_none()
             && !execution.zero_advance.has_buffered_glyph()
-            && motion_padding_only(cells)
+            && section_padding_only(cells)
     }
 
     /// An empty section output cannot own indices from a detached literal
@@ -509,14 +508,16 @@ fn has_accepted_ink(buffer: &FieldBuffer, cells: Range<usize>, covered: &[usize]
     })
 }
 
-fn motion_padding_only(cells: &[FieldCell]) -> bool {
+fn section_padding_only(cells: &[FieldCell]) -> bool {
     cells
         .iter()
-        .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..)))
+        .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..) | FieldCell::Tab))
         && cells.iter().all(|cell| {
             matches!(
                 cell,
                 FieldCell::FixedDrawingAdvance(_)
+                    | FieldCell::Tab
+                    | FieldCell::BreakMarker
                     | FieldCell::TabReference
                     | FieldCell::BreakableBlank
                     | FieldCell::ZeroWidthGraph

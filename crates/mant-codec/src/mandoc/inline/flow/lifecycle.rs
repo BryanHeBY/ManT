@@ -129,6 +129,9 @@ impl InlineExecutionState {
     /// Retire only indices into a drained IR owner. The native word, row,
     /// and separator registers continue across an mdoc HEAD/BODY split.
     pub(in crate::mandoc) fn retire_output_owner(&mut self) {
+        // The native cells survive the owner drain, but their anchors and
+        // output cursor address the vector that has just been published.
+        self.plain_input.detach_output_owner();
         // These observations were already projected into the detached HEAD.
         // In particular, an An -split term_newln() cannot become a second
         // leading break before the BODY's first word.
