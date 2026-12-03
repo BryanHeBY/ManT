@@ -418,27 +418,7 @@ fn empty_container_fanout_is_checked_before_renderer_work() {
 
 #[test]
 fn table_reading_never_claims_active_math_and_reports_the_actual_context() {
-    let source = query(vec![Block::Table {
-        rows: vec![mant_ir::TableRow {
-            kind: mant_ir::TableRowKind::Data,
-            column_borders: Vec::new(),
-            cells: vec![mant_ir::TableCell {
-                blocks: vec![paragraph(vec![inline(atom("x"))])],
-                kind: mant_ir::TableCellKind::Text,
-                break_after: false,
-                column_span: 1,
-                row_span: 1,
-                alignment: None,
-                preferred_width_columns: None,
-            }],
-        }],
-        borders: mant_ir::TableBorders::default(),
-        alignment: None,
-        column_count: None,
-        column_preferences: mant_ir::ColumnPreferences::default(),
-        layout: LayoutHint::default(),
-        source: None,
-    }]);
+    let source = query(vec![one_cell_table(vec![inline(atom("x"))])]);
     let artifact =
         render_math_markdown(&source, MarkdownOptions::default(), MathPolicy::BestEffort).unwrap();
     assert_eq!(math_events(artifact.markdown().text()), []);
@@ -614,5 +594,153 @@ fn production_byte_budget_charges_failed_formulas_and_preserves_all_reading() {
             MarkdownMathLimit::InputBytes,
             crate::math::MathLimit::InputBytes,
         );
+    }
+}
+
+fn one_cell_table(children: Vec<Inline>) -> Block {
+    Block::Table {
+        rows: vec![mant_ir::TableRow {
+            kind: mant_ir::TableRowKind::Data,
+            column_borders: Vec::new(),
+            cells: vec![mant_ir::TableCell {
+                blocks: vec![paragraph(children)],
+                kind: mant_ir::TableCellKind::Text,
+                break_after: false,
+                column_span: 1,
+                row_span: 1,
+                alignment: None,
+                preferred_width_columns: None,
+            }],
+        }],
+        borders: mant_ir::TableBorders::default(),
+        alignment: None,
+        column_count: None,
+        column_preferences: mant_ir::ColumnPreferences::default(),
+        layout: LayoutHint::default(),
+        source: None,
+    }
+}
+
+fn split_link(children: Vec<Inline>) -> Vec<Inline> {
+    let target = mant_ir::LinkTarget::External {
+        uri: "https://example.com/bibliography".into(),
+    };
+    vec![
+        Inline::Link {
+            target: target.clone(),
+            title: None,
+            children: vec![Inline::Text {
+                value: "RFC".into(),
+            }],
+        },
+        Inline::ExternalLinkContinuation { target, children },
+    ]
+}
+
+fn literal(children: Vec<Inline>) -> Block {
+    Block::Preformatted {
+        children,
+        language: None,
+        inline_layout: mant_ir::InlineLayout::default(),
+        layout: LayoutHint::default(),
+        source: None,
+    }
+}
+
+#[test]
+fn split_link_formulas_follow_the_literal_and_table_math_contract() {
+    let nodes = || {
+        split_link(vec![Inline::Emphasis {
+            children: vec![inline(atom("x"))],
+        }])
+    };
+    for (block, expected) in [
+        (literal(nodes()), MarkdownMathIssueKind::LiteralContext),
+        (one_cell_table(nodes()), MarkdownMathIssueKind::TableContext),
+    ] {
+        let query = query(vec![block]);
+        assert!(matches!(
+            render_math_markdown(&query, MarkdownOptions::default(), MathPolicy::Strict),
+            Err(MarkdownMathError::UnsupportedContext { kind, .. }) if kind == expected
+        ));
+        let result =
+            render_math_markdown(&query, MarkdownOptions::default(), MathPolicy::BestEffort)
+                .unwrap();
+        let summary = result.summary();
+        assert_eq!(
+            (summary.formulas, summary.fallback_formulas, summary.issues),
+            (1, 1, 1)
+        );
+        assert_eq!(summary.encoded_formulas, 0);
+        assert_eq!(result.issues()[0].kind, expected);
+        assert!(math_events(result.markdown().text()).is_empty());
+    }
+
+    let query = query(vec![paragraph(nodes())]);
+    let result =
+        render_math_markdown(&query, MarkdownOptions::default(), MathPolicy::Strict).unwrap();
+    assert_eq!(result.summary().encoded_formulas, 1);
+}
+
+#[test]
+fn split_link_still_counts_toward_math_preflight_depth() {
+    let mut nodes = vec![inline(atom("x"))];
+    for _ in 0..crate::math::MAX_MATH_DEPTH + 2 {
+        nodes = vec![Inline::Strong { children: nodes }];
+    }
+    let query = query(vec![literal(split_link(nodes))]);
+    assert!(matches!(
+        preflight::check(&query),
+        Err(MarkdownMathError::LimitExceeded {
+            limit: MarkdownMathLimit::Depth
+        })
+    ));
+    assert!(matches!(
+        render_math_markdown(&query, MarkdownOptions::default(), MathPolicy::BestEffort),
+        Err(MarkdownMathError::LimitExceeded {
+            limit: MarkdownMathLimit::Depth
+        })
+    ));
+}
+
+#[test]
+fn addressable_export_keeps_split_link_anchors_in_fences_and_empty_roots() {
+    let anchor = || Inline::Anchor {
+        id: "kept".into(),
+        fragment_aliases: vec!["old-name".into()],
+        owner_source: None,
+    };
+    let linked = || Inline::Link {
+        target: mant_ir::LinkTarget::Section { id: "kept".into() },
+        children: vec![Inline::Text {
+            value: "jump".into(),
+        }],
+        title: None,
+    };
+    let fenced = query(vec![
+        paragraph(vec![linked()]),
+        literal(split_link(vec![
+            anchor(),
+            Inline::Text {
+                value: "NEXT".into(),
+            },
+        ])),
+    ]);
+    let [primary, continuation]: [Inline; 2] = split_link(vec![anchor()]).try_into().unwrap();
+    let zero_width = query(vec![
+        paragraph(vec![primary, linked()]),
+        paragraph(vec![continuation]),
+    ]);
+
+    for (source, fenced) in [(fenced, true), (zero_width, false)] {
+        let markdown = super::super::render_addressable_markdown(&source);
+        let text = markdown.text();
+        for id in ["kept", "old-name"] {
+            assert_eq!(text.matches(&format!("id=\"{id}\"")).count(), 1, "{text}");
+        }
+        assert!(text.contains("[jump](#kept)"), "{text}");
+        if fenced {
+            assert!(text.contains("RFCNEXT"), "{text}");
+        }
     }
 }

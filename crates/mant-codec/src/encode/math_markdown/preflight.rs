@@ -94,9 +94,16 @@ fn append_children<'a>(
         Node::Inline(
             Inline::Strong { children }
             | Inline::Emphasis { children }
-            | Inline::Link { children, .. },
+            | Inline::Link { children, .. }
+            | Inline::ExternalLinkContinuation { children, .. },
         ) => push(pending, children.iter().map(Node::Inline), next, visited)?,
-        Node::Inline(_) => {}
+        Node::Inline(
+            Inline::Text { .. }
+            | Inline::Code { .. }
+            | Inline::Equation { .. }
+            | Inline::Anchor { .. }
+            | Inline::LineBreak {},
+        ) => {}
         Node::Item(item) => push(pending, item.blocks.iter().map(Node::Block), next, visited)?,
         Node::Definition(item) => {
             push(pending, item.terms.iter().map(Node::Term), next, visited)?;

@@ -206,8 +206,14 @@ pub(super) fn preformatted_anchor_markers(
             }
             Inline::Strong { children }
             | Inline::Emphasis { children }
-            | Inline::Link { children, .. } => stack.extend(children.iter().rev()),
-            _ => {}
+            | Inline::Link { children, .. }
+            | Inline::ExternalLinkContinuation { children, .. } => {
+                stack.extend(children.iter().rev());
+            }
+            Inline::Text { .. }
+            | Inline::Code { .. }
+            | Inline::Equation { .. }
+            | Inline::LineBreak {} => {}
         }
     }
     markers.join("\n")

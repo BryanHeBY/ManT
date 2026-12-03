@@ -437,10 +437,14 @@ impl MathContext {
                 Inline::Equation { value, expression } => self.reading(expression, value, kind),
                 Inline::Strong { children }
                 | Inline::Emphasis { children }
-                | Inline::Link { children, .. } => {
+                | Inline::Link { children, .. }
+                | Inline::ExternalLinkContinuation { children, .. } => {
                     self.reading_inlines_depth(children, kind, depth + 1);
                 }
-                _ => {}
+                Inline::Text { .. }
+                | Inline::Code { .. }
+                | Inline::Anchor { .. }
+                | Inline::LineBreak {} => {}
             }
         }
     }

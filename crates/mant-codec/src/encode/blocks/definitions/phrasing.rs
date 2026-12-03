@@ -62,10 +62,15 @@ fn append_destinations<'a>(
                     append_destinations(children, output, options);
                 }
             }
-            Inline::Strong { children } | Inline::Emphasis { children } => {
+            Inline::Strong { children }
+            | Inline::Emphasis { children }
+            | Inline::ExternalLinkContinuation { children, .. } => {
                 append_destinations(children, output, options);
             }
-            _ => {}
+            Inline::Text { .. }
+            | Inline::Code { .. }
+            | Inline::Equation { .. }
+            | Inline::LineBreak {} => {}
         }
     }
 }
