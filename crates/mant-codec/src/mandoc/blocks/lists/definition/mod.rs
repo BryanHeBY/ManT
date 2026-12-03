@@ -64,6 +64,7 @@ struct DefinitionHeadOutcome {
 pub(super) struct LoweredDefinitionItem {
     pub(super) item: DefinitionItem,
     pub(super) ordinal_label_can_be_replaced: bool,
+    pub(super) accepted_run_in: bool,
 }
 
 impl DefinitionHeadOutcome {
@@ -186,8 +187,10 @@ fn execute_definition_head(
     )
     .into_parts();
     let (completed_head_rows, carried_head_rows) = formatter.definition_head_completed_empty_rows();
-    let tp_head_moved_left = node.macro_token.as_ref() == Some(&Man(ManMacro::Tp))
-        && formatter.page_offset_origin_changes() != page_offset_before_head
+    let tp_head_moved_left = matches!(
+        node.macro_token.as_ref(),
+        Some(Man(ManMacro::Tp | ManMacro::Tq))
+    ) && formatter.page_offset_origin_changes() != page_offset_before_head
         && formatter.row_presentation.offset_shift < head_origin_before;
     session.restore_head(formatter);
     // TERMP_NONEWLINE survives the HEAD output drain. It is the execution
@@ -322,6 +325,13 @@ pub(super) fn definition_item(
     );
     session.finish(formatter);
     LoweredDefinitionItem {
+        accepted_run_in: matches!(
+            geometry.placement,
+            crate::mandoc::layout::TermPlacement::RunIn
+        ) && matches!(
+            item.head_body_relation,
+            mant_ir::HeadBodyRelation::Shared { .. }
+        ),
         item,
         ordinal_label_can_be_replaced: !closed_head_row
             && empty_head_rows == 0

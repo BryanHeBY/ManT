@@ -38,6 +38,7 @@ pub(in crate::mandoc::blocks) fn lower_man_definition(
         mut item,
         max_width,
         ordinal_label_can_be_replaced,
+        accepted_run_in,
     } = lower_man_item(
         node,
         context,
@@ -123,6 +124,7 @@ pub(in crate::mandoc::blocks) fn lower_man_definition(
             ordinal,
             merge,
             ip_run,
+            accepted_run_in,
         },
     );
 }
@@ -136,6 +138,7 @@ struct ManDefinitionEmission {
     ordinal: Option<super::ordered::ManOrdinalMarker>,
     merge: DefinitionMerge,
     ip_run: Option<IpRun>,
+    accepted_run_in: bool,
 }
 
 fn emit_man_definition(
@@ -174,6 +177,7 @@ struct LoweredManItem {
     item: DefinitionItem,
     max_width: usize,
     ordinal_label_can_be_replaced: bool,
+    accepted_run_in: bool,
 }
 
 fn lower_man_item(
@@ -196,6 +200,7 @@ fn lower_man_item(
     let super::super::LoweredDefinitionItem {
         item,
         ordinal_label_can_be_replaced,
+        accepted_run_in,
     } = definition_item(
         node,
         context,
@@ -241,6 +246,7 @@ fn lower_man_item(
         item,
         max_width,
         ordinal_label_can_be_replaced,
+        accepted_run_in,
     }
 }
 
@@ -377,6 +383,7 @@ fn append_definition(
         source,
         max_width: max_term_width,
         merge,
+        accepted_run_in,
         ..
     } = emission;
     let block_index = output.len().saturating_sub(1);
@@ -414,7 +421,7 @@ fn append_definition(
                 // this does not assert semantic name equivalence.
                 // Adding earlier TQ heads can tighten width fitting, but
                 // cannot reopen the final head's explicitly closed line.
-                if !terms_fit_inline(&item.terms, max_term_width) {
+                if !accepted_run_in && !terms_fit_inline(&item.terms, max_term_width) {
                     item.head_body_relation = mant_ir::HeadBodyRelation::Separate;
                 }
             }
