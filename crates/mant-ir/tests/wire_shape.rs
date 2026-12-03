@@ -6,16 +6,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 fn check<T: DeserializeOwned>(value: Value, valid: bool) {
-    assert_eq!(
-        serde_json::from_str::<T>(&value.to_string()).is_ok(),
-        valid,
-        "{value}"
-    );
-    assert_eq!(
-        serde_json::from_value::<T>(value.clone()).is_ok(),
-        valid,
-        "{value}"
-    );
+    let raw = value.to_string();
+    assert_eq!(serde_json::from_str::<T>(&raw).is_ok(), valid, "{raw}");
+    assert_eq!(serde_json::from_value::<T>(value).is_ok(), valid, "{raw}");
 }
 
 #[test]

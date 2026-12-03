@@ -9,18 +9,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 fn shape<T: DeserializeOwned>(object: Value, sequence: Value) {
-    for valid in [true, false] {
-        let value = if valid { &object } else { &sequence };
-        assert_eq!(
-            serde_json::from_str::<T>(&value.to_string()).is_ok(),
-            valid,
-            "{value}"
-        );
-        assert_eq!(
-            serde_json::from_value::<T>(value.clone()).is_ok(),
-            valid,
-            "{value}"
-        );
+    for (value, valid) in [(object, true), (sequence, false)] {
+        let raw = value.to_string();
+        assert_eq!(serde_json::from_str::<T>(&raw).is_ok(), valid, "{raw}");
+        assert_eq!(serde_json::from_value::<T>(value).is_ok(), valid, "{raw}");
     }
 }
 
