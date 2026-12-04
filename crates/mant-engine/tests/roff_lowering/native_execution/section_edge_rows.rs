@@ -330,15 +330,15 @@ fn shared_subsection_prefix_keeps_both_authored_blank_labels() {
 }
 
 #[test]
-fn no_fill_tab_before_subsection_keeps_native_row_count() {
+fn no_fill_padding_before_subsection_keeps_native_row_count() {
     use libmandoc_rs::{RenderFormat, Renderer};
 
-    // A TAB-only line can share the next accepted heading pass. An empty
-    // input line cannot. An explicit heading break and paragraph spacing
-    // still contribute their own native rows.
+    // term.c::term_field defers both literal tabs and spaces until it finds
+    // a glyph to print. A truly empty source line, a heading break, and
+    // paragraph distance still contribute their native rows.
     for distance in [0, 1] {
         for break_before in ["", ".br\n"] {
-            for prior in ["", "\t"] {
+            for prior in ["", "\t", " ", "  ", "   "] {
                 for (prefix, extra_row) in [("", 0), (r"\&\p ", 1)] {
                     let source = format!(
                         ".TH P 1\n.SH FIRST\n.PD {distance}\n.nf\nLEFT\n{break_before}{prior}\n.SS {prefix}NEXT\nAFTERMARK\n"

@@ -520,20 +520,24 @@ fn has_accepted_ink(buffer: &FieldBuffer, cells: Range<usize>, covered: &[usize]
 }
 
 fn section_padding_only(cells: &[FieldCell]) -> bool {
-    cells
-        .iter()
-        .any(|cell| matches!(cell, FieldCell::FixedDrawingAdvance(1..) | FieldCell::Tab))
-        && cells.iter().all(|cell| {
-            matches!(
-                cell,
-                FieldCell::FixedDrawingAdvance(_)
-                    | FieldCell::Tab
-                    | FieldCell::BreakMarker
-                    | FieldCell::TabReference
-                    | FieldCell::BreakableBlank
-                    | FieldCell::ZeroWidthGraph
-            )
-        })
+    // term_field defers ordinary spaces just like tabs until a later
+    // glyph accepts their advance. Zero-width controls alone do not.
+    cells.iter().any(|cell| {
+        matches!(
+            cell,
+            FieldCell::FixedDrawingAdvance(1..) | FieldCell::Tab | FieldCell::BreakableBlank
+        )
+    }) && cells.iter().all(|cell| {
+        matches!(
+            cell,
+            FieldCell::FixedDrawingAdvance(_)
+                | FieldCell::Tab
+                | FieldCell::BreakMarker
+                | FieldCell::TabReference
+                | FieldCell::BreakableBlank
+                | FieldCell::ZeroWidthGraph
+        )
+    })
 }
 
 fn fixed_padding(cell: &FieldCell) -> bool {
