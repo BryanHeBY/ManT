@@ -673,7 +673,7 @@ fn split_link_formulas_follow_the_literal_and_table_math_contract() {
         );
         assert_eq!(summary.encoded_formulas, 0);
         assert_eq!(result.issues()[0].kind, expected);
-        assert!(math_events(result.markdown().text()).is_empty());
+        assert_eq!(math_events(result.markdown().text()), []);
     }
 
     let query = query(vec![paragraph(nodes())]);
