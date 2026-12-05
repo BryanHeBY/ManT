@@ -199,3 +199,11 @@ fn paragraph_spacing_keeps_an_independent_accepted_blank_before_its_own_row() {
         ["A", "", "C"]
     );
 }
+
+#[test]
+fn filled_rewind_head_and_body_share_the_completed_row() {
+    // The HEAD flush and BODY word-end marker in mdoc_term.c and term.c
+    // settle just one row before Y on both CVS terminal devices.
+    let source = ".Bl -inset\n.It Em \"\\X'tty: link https://k.test'C\\X'tty: link' D\\p\" Sy \"\\h'-6n'\\&\"\n.No \"\\p\"\n.br\n.No \"\\h'-1n'Y\"\n.El\n";
+    assert_eq!(rows(source), ["C D", "Y"]);
+}
