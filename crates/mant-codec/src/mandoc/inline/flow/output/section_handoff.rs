@@ -302,18 +302,21 @@ impl InlineBuilder {
                 .and_then(|serial| serial.parse::<u64>().ok())
                 .map(|serial| (index, serial))
         });
-        let mut markers = markers.peekable();
-        if markers
-            .peek()
-            .is_none_or(|(_, serial)| *serial > handoff.previous_word_serial)
-        {
+        let mut markers = markers;
+        let Some((start, serial)) = markers.next() else {
+            return;
+        };
+        if serial > handoff.previous_word_serial {
             return;
         }
         let end = markers
             .find(|(_, serial)| *serial > handoff.previous_word_serial)
             .map_or(payload.len(), |(index, _)| index);
         let boundary = self.section_handoff_boundary();
-        self.nodes.splice(boundary..boundary, payload.drain(..end));
+        // An absolute motion can paint HEAD before a relocated old word.
+        // Only that word's marked payload comes from the preceding owner.
+        self.nodes
+            .splice(boundary..boundary, payload.drain(start..end));
     }
 
     fn section_handoff_boundary(&self) -> usize {

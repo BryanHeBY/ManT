@@ -382,3 +382,78 @@ fn no_fill_padding_before_subsection_keeps_native_row_count() {
         }
     }
 }
+
+#[test]
+fn no_fill_subsection_keeps_ink_written_before_the_heading_seam() {
+    use libmandoc_rs::{RenderFormat, Renderer};
+
+    // man_term.c::pre_SS lends the live PD=0 row to HEAD. term.c's
+    // absolute horizontal motion can rewind into that row before encode1
+    // writes bold heading glyphs. Their source owner is still HEAD.
+    for (padding, head, expected) in [
+        (" ".repeat(13), r"\h'|0n'NEXT", "NEXT"),
+        (" ".repeat(4), r"\h'|0n'X", "X"),
+        (format!(r"\&{}", " ".repeat(3)), r"\zA\h'|0n'X", "X A"),
+    ] {
+        let source = format!(
+            ".TH AUDIT 1 \"December 3, 2026\"\n.SH NAME\naudit \\- sample\n.SH FIRST\n.PD 0\n.nf\nLEFT\n{padding}\n.SS {head}\nAFTERMARK\n.SH ENDTEST\nDone.\n"
+        );
+        for width in [32, 78, 108] {
+            for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+                let raw = Renderer::new(format)
+                    .with_width(width)
+                    .render_bytes("subsection-rewind.1", source.as_bytes())
+                    .unwrap();
+                let rows = raw
+                    .output
+                    .lines()
+                    .map(|row| {
+                        let mut plain = String::new();
+                        for ch in row.trim().chars() {
+                            if ch == '\x08' {
+                                plain.pop();
+                            } else {
+                                plain.push(ch);
+                            }
+                        }
+                        plain.split_whitespace().collect::<Vec<_>>().join(" ")
+                    })
+                    .collect::<Vec<_>>();
+                assert!(
+                    rows.windows(3)
+                        .any(|rows| rows == ["LEFT", expected, "AFTERMARK"]),
+                    "{width} {format:?}: {rows:?}"
+                );
+            }
+        }
+        let content = mant_loader::load_roff_bytes(source.as_bytes()).unwrap();
+        let json = crate::json_roundtrip::json_string_roundtrip(&content);
+        for content in [&content, &json] {
+            let rendered = mant_render::render_query_man(content);
+            let rows = rendered
+                .lines()
+                .map(|row| row.split_whitespace().collect::<Vec<_>>().join(" "))
+                .collect::<Vec<_>>();
+            if expected == "X A" {
+                // Check semantic ownership independently of empty-row
+                // accounting: both glyphs must still be on the heading.
+                let rows = rows
+                    .iter()
+                    .filter(|row| !row.is_empty())
+                    .collect::<Vec<_>>();
+                assert!(
+                    rows.windows(3).any(|rows| rows[0] == "LEFT"
+                        && rows[1] == expected
+                        && rows[2] == "AFTERMARK"),
+                    "{rows:?}"
+                );
+            } else {
+                assert!(
+                    rows.windows(3)
+                        .any(|rows| rows == ["LEFT", expected, "AFTERMARK"]),
+                    "{rows:?}"
+                );
+            }
+        }
+    }
+}
