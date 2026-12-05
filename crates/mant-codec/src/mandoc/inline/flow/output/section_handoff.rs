@@ -224,9 +224,13 @@ impl InlineBuilder {
             // tabs and ordinary spaces until following ink prints them.
             None => {
                 !nodes.is_empty()
-                    && cells
-                        .iter()
-                        .any(|cell| matches!(cell, FieldCell::Tab | FieldCell::BreakableBlank))
+                    && (cells.iter().any(|cell| matches!(cell, FieldCell::Tab))
+                        // A pure SP suffix can be pending after .sp 0. Space
+                        // mixed with break controls is not proof of a new
+                        // detached padding row; the old owner keeps those
+                        // authored line endings.
+                        || !cells.is_empty()
+                            && cells.iter().all(|cell| matches!(cell, FieldCell::BreakableBlank)))
             }
         };
         starts_live_row
