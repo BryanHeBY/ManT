@@ -103,6 +103,18 @@ enum FormulaKey {
     Missing(*const Block),
 }
 
+type ExpressionOrigins = HashMap<*const EquationExpression, *const EquationExpression>;
+
+struct RestoreExpressionOrigins<'a> {
+    active: &'a RefCell<ExpressionOrigins>,
+    previous: ExpressionOrigins,
+}
+impl Drop for RestoreExpressionOrigins<'_> {
+    fn drop(&mut self) {
+        self.active.replace(std::mem::take(&mut self.previous));
+    }
+}
+
 struct Formula {
     blocked: bool,
     markup: [Option<String>; 2],
@@ -133,6 +145,9 @@ pub(in crate::encode) struct MathContext {
     policy: MathPolicy,
     recover_errors: bool,
     memoize: bool,
+    // Temporary presentation clones are aliases only while their nodes live.
+    // The cache itself records the address of the original immutable IR.
+    expression_origins: RefCell<ExpressionOrigins>,
     state: RefCell<State>,
 }
 
@@ -143,6 +158,7 @@ impl MathContext {
             policy,
             recover_errors: false,
             memoize: true,
+            expression_origins: RefCell::default(),
             state: RefCell::default(),
         }
     }
@@ -153,6 +169,7 @@ impl MathContext {
             policy: MathPolicy::BestEffort,
             recover_errors: true,
             memoize,
+            expression_origins: RefCell::default(),
             state: RefCell::default(),
         }
     }
@@ -212,8 +229,40 @@ impl MathContext {
         }
     }
 
+    pub(in crate::encode) fn with_projected_expressions<'a, T>(
+        &self,
+        projections: impl Iterator<Item = (&'a [Inline], &'a [Inline])>,
+        render: impl FnOnce() -> T,
+    ) -> T {
+        if !self.memoize {
+            return render();
+        }
+        let mut origins = ExpressionOrigins::new();
+        for (original, projected) in projections {
+            collect_expression_origins(original, projected, &mut origins);
+        }
+        if origins.is_empty() {
+            return render();
+        }
+
+        let restore = RestoreExpressionOrigins {
+            active: &self.expression_origins,
+            previous: self.expression_origins.replace(origins),
+        };
+        let result = render();
+        drop(restore);
+        result
+    }
+
     fn register(&self, expression: &EquationExpression, value: &str) -> Option<usize> {
-        let key = FormulaKey::Expression(std::ptr::from_ref(expression));
+        let address = std::ptr::from_ref(expression);
+        let key = FormulaKey::Expression(
+            self.expression_origins
+                .borrow()
+                .get(&address)
+                .copied()
+                .unwrap_or(address),
+        );
         let mut state = self.state.borrow_mut();
         if self.memoize
             && let Some(&formula) = state.keys.get(&key)
@@ -590,6 +639,50 @@ impl MathContext {
         }
         summary.details_omitted = summary.issues.saturating_sub(issues.len());
         Ok((issues, summary))
+    }
+}
+
+// End-padding projection changes only the values of text/code leaves. It
+// cannot move an Equation or change any wrapper's children.
+fn collect_expression_origins(
+    original: &[Inline],
+    projected: &[Inline],
+    origins: &mut ExpressionOrigins,
+) {
+    debug_assert_eq!(original.len(), projected.len());
+    for (original, projected) in original.iter().zip(projected) {
+        match projected {
+            Inline::Equation { expression, .. } => {
+                let Inline::Equation {
+                    expression: owner, ..
+                } = original
+                else {
+                    unreachable!("end-padding never creates an equation");
+                };
+                origins.insert(std::ptr::from_ref(expression), std::ptr::from_ref(owner));
+            }
+            Inline::Strong { children }
+            | Inline::Emphasis { children }
+            | Inline::Link { children, .. }
+            | Inline::ExternalLinkContinuation { children, .. } => {
+                let (Inline::Strong { children: original }
+                | Inline::Emphasis { children: original }
+                | Inline::Link {
+                    children: original, ..
+                }
+                | Inline::ExternalLinkContinuation {
+                    children: original, ..
+                }) = original
+                else {
+                    unreachable!("end-padding never creates a wrapper");
+                };
+                collect_expression_origins(original, children, origins);
+            }
+            Inline::Text { .. }
+            | Inline::Code { .. }
+            | Inline::Anchor { .. }
+            | Inline::LineBreak {} => {}
+        }
     }
 }
 

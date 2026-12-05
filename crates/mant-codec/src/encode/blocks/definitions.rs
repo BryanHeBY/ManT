@@ -3,7 +3,7 @@ use crate::encode::math_markdown::RenderOptions;
 
 mod body;
 mod phrasing;
-use body::definition_body;
+use body::{definition_body, output_start};
 use phrasing::DefinitionHead;
 pub(super) use phrasing::{InlineRoot, render_roots};
 
@@ -84,7 +84,7 @@ fn definition_content(
     locations: Option<&dyn MarkdownInlineProjection>,
     track: bool,
 ) -> DefinitionContent {
-    let start = item.description_start();
+    let start = output_start(item, options);
     let shared_prose = start.is_some_and(|body| {
         body.can_share(item.head_body_relation) && matches!(body.block, Block::Paragraph { .. })
     });

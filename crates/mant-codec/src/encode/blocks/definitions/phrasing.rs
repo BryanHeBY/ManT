@@ -8,6 +8,7 @@ use std::borrow::Cow;
 
 pub(in crate::encode::blocks) struct InlineRoot<'a> {
     nodes: Cow<'a, [Inline]>,
+    padding_source: Option<&'a [Inline]>,
     pub(in crate::encode::blocks) has_output: bool,
     pub(in crate::encode::blocks) open_row: bool,
     pub(in crate::encode::blocks) hard_rows: bool,
@@ -17,16 +18,30 @@ impl<'a> InlineRoot<'a> {
     pub(in crate::encode::blocks) fn project(
         content: InlineContentRef<'a>,
         locations: Option<&dyn MarkdownInlineProjection>,
+        options: RenderOptions<'_>,
     ) -> Self {
         let nodes = project_inline(content.content, locations);
-        let has_output = has_body_scalar(&nodes);
+        let has_math = options.math.is_some() && has_math_syntax(&nodes);
+        let has_output = has_math || has_body_scalar(&nodes);
         let open_row = mant_ir::last_visible_character(&nodes) == Some('\n');
-        let hard_rows = has_output && only_hard_rows(&nodes);
+        let hard_rows = has_output && !has_math && only_hard_rows(&nodes);
         Self {
             nodes,
+            padding_source: None,
             has_output,
             open_row,
             hard_rows,
+        }
+    }
+
+    fn omit_end_padding(&mut self) {
+        let original = match &self.nodes {
+            Cow::Borrowed(nodes) => Some(*nodes),
+            Cow::Owned(_) => None,
+        };
+        mant_ir::geometry::omit_term_end_padding(&mut self.nodes);
+        if matches!(self.nodes, Cow::Owned(_)) {
+            self.padding_source = original;
         }
     }
 
@@ -80,10 +95,31 @@ pub(in crate::encode::blocks) fn render_roots<'a>(
     options: RenderOptions<'_>,
 ) -> String {
     let mut nodes = Vec::new();
+    let mut projections = Vec::new();
     for root in roots {
         root.append_nodes(&mut nodes, options);
+        if let Some(original) = root.padding_source {
+            projections.push((original, root.nodes.as_ref()));
+        }
     }
-    render_inline_block_refs(&nodes, options)
+    let render = || render_inline_block_refs(&nodes, options);
+    match options.math {
+        Some(math) => math.with_projected_expressions(projections.into_iter(), render),
+        None => render(),
+    }
+}
+
+// A math atom contributes semantic markup even when its readable projection
+// owns no visible glyph. Do not give this property to anchors or empty text.
+pub(super) fn has_math_syntax(nodes: &[Inline]) -> bool {
+    nodes.iter().any(|node| match node {
+        Inline::Equation { .. } => true,
+        Inline::Strong { children }
+        | Inline::Emphasis { children }
+        | Inline::ExternalLinkContinuation { children, .. }
+        | Inline::Link { children, .. } => has_math_syntax(children),
+        _ => false,
+    })
 }
 
 fn only_hard_rows(nodes: &[Inline]) -> bool {
@@ -130,9 +166,9 @@ impl<'a> DefinitionHead<'a> {
             .iter()
             .enumerate()
             .map(|(index, term)| {
-                let mut root = InlineRoot::project(term.inline_content(), locations);
+                let mut root = InlineRoot::project(term.inline_content(), locations, options);
                 if aligned_term == Some(index) {
-                    mant_ir::geometry::omit_term_end_padding(&mut root.nodes);
+                    root.omit_end_padding();
                 }
                 root
             })

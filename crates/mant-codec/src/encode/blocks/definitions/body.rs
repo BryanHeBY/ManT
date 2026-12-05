@@ -1,5 +1,5 @@
 //! Borrow effective BODY content, navigation carriers and resolved boundaries.
-use super::phrasing::{DefinitionHead, InlineRoot, render_roots};
+use super::phrasing::{DefinitionHead, InlineRoot, has_math_syntax, render_roots};
 use crate::encode::math_markdown::RenderOptions;
 use crate::encode::{
     MarkdownInlineProjection,
@@ -56,6 +56,42 @@ impl<'a> DefinitionBody<'a> {
     }
 }
 
+// Geometry selects the first IR block with a physical row. Math Markdown has
+// an additional kind of effective prose: otherwise empty inline mathematics.
+pub(super) fn output_start<'a>(
+    item: &'a DefinitionItem,
+    options: RenderOptions<'_>,
+) -> Option<DefinitionBodyRef<'a>> {
+    let physical = item.description_start();
+    if options.math.is_none() {
+        return physical;
+    }
+    let candidates = physical.map_or(item.description.as_slice(), |body| body.leading_blocks);
+    let mut has_leading_spacing = false;
+    for (block_index, block) in candidates.iter().enumerate() {
+        has_leading_spacing |= mant_ir::geometry::block_gap(block) > 0;
+        if let Block::Paragraph { children, .. } = block
+            && has_math_syntax(children)
+        {
+            return Some(DefinitionBodyRef {
+                block_index,
+                leading_blocks: &candidates[..block_index],
+                block,
+                has_leading_spacing,
+            });
+        }
+    }
+    physical
+}
+
+fn render_prose_roots(roots: &[InlineRoot<'_>], options: RenderOptions<'_>) -> MappedText {
+    let root = roots.last().expect("prose owns an inline root");
+    MappedText::from(render_roots(roots.iter(), options))
+        .syntax_site(BlockSyntax::Phrasing)
+        .tail_grammar(BlockSyntax::Phrasing, root.open_row)
+        .hard_rows(root.hard_rows)
+}
+
 pub(super) fn definition_body<'a>(
     item: &'a DefinitionItem,
     start: Option<DefinitionBodyRef<'a>>,
@@ -89,7 +125,7 @@ pub(super) fn definition_body<'a>(
             // not become an empty fence which changes BODY selection.
             // Structural carriers still render below: no effective inline BODY
             // does not prove that a nested container has no positive boundary.
-            if let Some(root) = inline_body_root(block, locations) {
+            if let Some(root) = inline_body_root(block, locations, options) {
                 destinations.push(root);
                 markers = None;
                 continue;
@@ -111,20 +147,15 @@ pub(super) fn definition_body<'a>(
                     layout: inline_layout,
                 },
                 locations,
+                options,
             );
             let has_output = projected.has_output;
-            let open_row = projected.open_row;
-            let hard_rows = projected.hard_rows;
             destinations.push(projected);
             markers = None;
             if !has_output {
                 continue;
             }
-            let rendered = render_roots(destinations.iter(), options);
-            let mut rendered = MappedText::from(rendered)
-                .syntax_site(BlockSyntax::Phrasing)
-                .tail_grammar(BlockSyntax::Phrasing, open_row)
-                .hard_rows(hard_rows);
+            let mut rendered = render_prose_roots(&destinations, options);
             rendered.contribution.before = std::mem::take(&mut body.pending_space);
             body.push_prose(block, rendered, &mut destinations);
         } else if let Some(mut rendered) = render_block(
@@ -180,6 +211,7 @@ pub(super) fn definition_body<'a>(
 fn inline_body_root<'a>(
     block: &'a Block,
     locations: Option<&dyn MarkdownInlineProjection>,
+    options: RenderOptions<'_>,
 ) -> Option<InlineRoot<'a>> {
     match block {
         Block::Paragraph {
@@ -197,6 +229,7 @@ fn inline_body_root<'a>(
                 layout: inline_layout,
             },
             locations,
+            options,
         )),
         _ => None,
     }

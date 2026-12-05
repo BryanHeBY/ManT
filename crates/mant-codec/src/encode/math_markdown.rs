@@ -182,7 +182,8 @@ impl<'src> MathMarkdownArtifact<'src> {
 ///
 /// This API's formula identities borrow original
 /// immutable IR: the document-artifact route has no presentation projection,
-/// and definition/list root assembly only borrows or moves original roots.
+/// and definition/list root assembly retains original roots. Aligned padding
+/// clones map expressions back to their original owner during presentation.
 /// Code and portable table surfaces retain readable formulas with context issues.
 /// Selecting `MarkdownMath::Readable` delegates to ordinary readable export.
 /// Search coordinates use `MarkdownOptions::READABLE_ADDRESSABLE` separately.

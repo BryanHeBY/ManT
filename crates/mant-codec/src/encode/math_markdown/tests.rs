@@ -744,3 +744,173 @@ fn addressable_export_keeps_split_link_anchors_in_fences_and_empty_roots() {
         }
     }
 }
+
+#[test]
+fn aligned_definition_heads_keep_original_formula_identity() {
+    use mant_ir::{DefinitionBodyAlignment, DefinitionItem, DefinitionLayout, HeadBodyRelation};
+
+    // Same markup in two different HEAD owners must count twice. Conversely,
+    // tentative presentation of one HEAD may not manufacture another owner.
+    let values = ["a", "b", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
+    let items = values
+        .iter()
+        .map(|value| DefinitionItem {
+            source: None,
+            entry: None,
+            terms: vec![vec![inline(atom(value)), Inline::Text { value: "  ".into() }].into()],
+            description: vec![paragraph(vec![Inline::Text {
+                value: "BODY".into(),
+            }])],
+            head_body_relation: HeadBodyRelation::separated(),
+            layout: DefinitionLayout {
+                body_alignment: DefinitionBodyAlignment::Indented,
+                min_term_gap_columns: 1,
+                ..DefinitionLayout::default()
+            },
+        })
+        .collect();
+    let source = query(vec![Block::DefinitionList {
+        declaration_groups: Vec::new(),
+        items,
+        compact: false,
+        layout: LayoutHint::default(),
+        source: None,
+    }]);
+
+    for (mode, policy) in math_export_modes() {
+        let artifact = render_math_markdown(
+            &source,
+            MarkdownOptions {
+                math: mode,
+                ..MarkdownOptions::default()
+            },
+            policy,
+        )
+        .unwrap();
+        let output = artifact.markdown().text();
+        assert_math_values(mode, output, &values);
+        assert_eq!(artifact.summary().formulas, values.len(), "{output}");
+        assert_eq!(
+            artifact.summary().encoded_formulas,
+            values.len(),
+            "{output}"
+        );
+        assert!(artifact.issues().is_empty(), "{output}");
+    }
+}
+
+#[test]
+fn explicit_empty_math_is_not_a_navigation_only_root() {
+    use mant_ir::{DefinitionItem, DefinitionLayout, HeadBodyRelation};
+
+    let before = || {
+        paragraph(vec![Inline::Text {
+            value: "BEFORE".into(),
+        }])
+    };
+    let after = || {
+        paragraph(vec![Inline::Text {
+            value: "AFTER".into(),
+        }])
+    };
+    let wrappers = [
+        inline(atom("")),
+        Inline::Strong {
+            children: vec![inline(atom(""))],
+        },
+        Inline::Emphasis {
+            children: vec![inline(atom(""))],
+        },
+    ];
+    for math in wrappers {
+        let root = paragraph(vec![math.clone()]);
+        let def = |terms, description| Block::DefinitionList {
+            declaration_groups: Vec::new(),
+            items: vec![DefinitionItem {
+                source: None,
+                entry: None,
+                terms,
+                description,
+                head_body_relation: HeadBodyRelation::Separate,
+                layout: DefinitionLayout::default(),
+            }],
+            compact: false,
+            layout: LayoutHint::default(),
+            source: None,
+        };
+        for source in [
+            query(vec![before(), root.clone(), after()]),
+            query(vec![before(), def(vec![vec![math].into()], vec![after()])]),
+            query(vec![before(), def(vec![], vec![root, after()])]),
+        ] {
+            for (mode, policy) in math_export_modes() {
+                let artifact = render_math_markdown(
+                    &source,
+                    MarkdownOptions {
+                        math: mode,
+                        ..MarkdownOptions::default()
+                    },
+                    policy,
+                )
+                .unwrap();
+                let output = artifact.markdown().text();
+                assert_math_values(mode, output, &[""]);
+                assert_eq!(artifact.summary().formulas, 1, "{output}");
+                assert_eq!(artifact.summary().encoded_formulas, 1, "{output}");
+                assert!(artifact.issues().is_empty(), "{output}");
+                let marker = if mode == MarkdownMath::Latex {
+                    "${}$"
+                } else {
+                    "<math "
+                };
+                assert!(
+                    output.find("BEFORE").unwrap() < output.find(marker).unwrap(),
+                    "{output}"
+                );
+                assert!(
+                    output.find(marker).unwrap() < output.find("AFTER").unwrap(),
+                    "{output}"
+                );
+            }
+            let readable = render_math_markdown(
+                &source,
+                MarkdownOptions {
+                    math: MarkdownMath::Readable,
+                    ..MarkdownOptions::default()
+                },
+                MathPolicy::Strict,
+            )
+            .unwrap();
+            assert_eq!(readable.summary().formulas, 0);
+            assert!(!readable.markdown().text().contains("<math"));
+            assert!(!readable.markdown().text().contains("${}$"));
+        }
+    }
+}
+
+fn math_export_modes() -> impl Iterator<Item = (MarkdownMath, MathPolicy)> {
+    [MarkdownMath::Latex, MarkdownMath::Mathml]
+        .into_iter()
+        .flat_map(|mode| [MathPolicy::Strict, MathPolicy::BestEffort].map(|policy| (mode, policy)))
+}
+
+fn assert_math_values(mode: MarkdownMath, source: &str, expected: &[&str]) {
+    if mode == MarkdownMath::Latex {
+        assert_eq!(
+            math_events(source),
+            expected
+                .iter()
+                .map(|value| (false, format!("{{{value}}}")))
+                .collect::<Vec<_>>(),
+            "{source}",
+        );
+    } else {
+        let values = source
+            .split("<mi>")
+            .skip(1)
+            .map(|node| node.split_once("</mi>").unwrap().0)
+            .collect::<Vec<_>>();
+        assert_eq!(source.matches("<math ").count(), expected.len(), "{source}");
+        assert_eq!(values, expected, "{source}");
+    }
+}

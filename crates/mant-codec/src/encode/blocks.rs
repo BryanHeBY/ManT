@@ -224,7 +224,7 @@ fn render_phrasing(
     options: RenderOptions<'_>,
     locations: Option<&dyn MarkdownInlineProjection>,
 ) -> MappedText {
-    let root = InlineRoot::project(content, locations);
+    let root = InlineRoot::project(content, locations, options);
     let mut rendered = MappedText::from(render_roots(std::iter::once(&root), options))
         .syntax_site(BlockSyntax::Phrasing)
         .tail_grammar(BlockSyntax::Phrasing, root.open_row)
