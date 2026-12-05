@@ -313,6 +313,10 @@ impl AnnotationPool {
         self.0.borrow_mut().capture_link_layout = capture;
     }
 
+    pub(in crate::mandoc) fn has_split_sources(&self) -> bool {
+        !self.0.borrow().split_sources.is_empty()
+    }
+
     pub(in crate::mandoc) fn finish(
         &self,
         blocks: &mut [Block],
@@ -483,16 +487,31 @@ impl AnnotationPool {
                     let children = std::mem::take(children);
                     // Use the private source identity, not the final URI.
                     // Another authored link publishes a separate primary.
-                    let node = if !primary && matches!(target, LinkTarget::External { .. }) {
-                        Inline::ExternalLinkContinuation { target, children }
+                    let split = destinations.split_sources.contains(uri)
+                        && matches!(&target, LinkTarget::External { uri } if mant_ir::is_valid_external_uri(uri));
+                    let node = if !primary && split {
+                        Inline::ExternalLinkContinuation {
+                            target,
+                            owner: Some(Box::new(crate::mandoc::link_occurrences::pending_owner(
+                                key.0,
+                            ))),
+                            children,
+                        }
                     } else {
+                        let title = Self::link_layout_title(
+                            title,
+                            destinations.capture_link_layout,
+                            foreign.is_some(),
+                        );
                         Inline::Link {
                             target,
-                            title: Self::link_layout_title(
-                                title,
-                                destinations.capture_link_layout,
-                                foreign.is_some(),
-                            ),
+                            title: if split {
+                                Some(crate::mandoc::link_occurrences::pending_primary(
+                                    key.0, title,
+                                ))
+                            } else {
+                                title
+                            },
                             children,
                         }
                     };

@@ -126,9 +126,14 @@ impl<'b> ReverseOwnerCursor<'_, 'b> {
                         return true;
                     }
                 }
-                Inline::ExternalLinkContinuation { target, children } => {
+                Inline::ExternalLinkContinuation {
+                    target,
+                    children,
+                    owner,
+                } => {
                     if self.wrapped(children, |glyph| Inline::ExternalLinkContinuation {
                         target: target.clone(),
+                        owner: owner.clone(),
                         children: vec![glyph],
                     }) {
                         return true;

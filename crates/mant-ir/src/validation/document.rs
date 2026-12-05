@@ -138,7 +138,10 @@ pub(super) fn validate_with_index(
     }
     diagnostics.extend(index.ambiguous_fragment_diagnostics());
 
-    let mut collector = InvariantCollector::default();
+    let mut collector = InvariantCollector {
+        document: Some(document),
+        ..Default::default()
+    };
     collector.visit_document(document);
     diagnostics.extend(collector.diagnostics);
     for id in collector.section_targets {

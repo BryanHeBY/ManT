@@ -11,6 +11,7 @@ mod formatter;
 pub(crate) mod inline;
 mod layout;
 mod link_layout;
+mod link_occurrences;
 pub use layout::roff_vertical_space_lines;
 mod literal_reading;
 mod navigation;
@@ -250,6 +251,9 @@ fn lower_mandoc_document_with_source(
     };
     equation_wire::bound_wire_structure(&mut document);
     owner_layout::bound_layout_hints(&mut document);
+    if context.annotations.has_split_sources() {
+        link_occurrences::seal(&mut document);
+    }
     if let Some(layout) = link_layout {
         *layout = link_layout::seal(&mut document);
     }

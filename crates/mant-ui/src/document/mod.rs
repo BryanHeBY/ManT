@@ -257,7 +257,10 @@ impl DocumentView {
         Self::build(&bundle, members)
     }
 
-    fn build(bundle: &ResolvedContent, members: link_members::LinkMembers) -> Self {
+    fn build(bundle: &ResolvedContent, mut members: link_members::LinkMembers) -> Self {
+        if let Some(document) = &bundle.document {
+            members.validate_continuations(document);
+        }
         let mut builder = DocumentBuilder::new(bundle.label.clone(), bundle.address.clone());
         builder.link_members = Arc::new(members);
         let mut references = bundle.document.as_ref().map_or_else(

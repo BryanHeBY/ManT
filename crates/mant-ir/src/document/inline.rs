@@ -65,6 +65,12 @@ pub enum Inline {
         /// The authored external destination; only External is valid.
         #[schemars(schema_with = "external_destination_schema")]
         target: LinkTarget,
+        /// Exact authored primary in the original complete document.
+        ///
+        /// Older input may omit it, and an excerpt may not contain it.
+        /// Neither case independently authorizes navigation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        owner: Option<Box<crate::ContentLocation>>,
         /// Visible content that belongs to this part of the link.
         children: Vec<Inline>,
     },
@@ -102,6 +108,31 @@ fn external_destination_schema(_: &mut schemars::SchemaGenerator) -> schemars::S
 }
 
 impl Inline {
+    /// Verify that this continuation belongs to an exact, compatible
+    /// primary occurrence in the complete document.
+    ///
+    /// A standalone fragment cannot use an equally spelled target as proof.
+    #[must_use]
+    pub fn external_link_owner<'a>(&self, document: &'a crate::Document) -> Option<&'a Inline> {
+        let Self::ExternalLinkContinuation {
+            target: target @ LinkTarget::External { uri },
+            owner: Some(owner),
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if !crate::is_valid_external_uri(uri) {
+            return None;
+        }
+        match owner.resolve_link(document)? {
+            link @ Self::Link {
+                target: primary, ..
+            } if primary == target => Some(link),
+            _ => None,
+        }
+    }
+
     /// A pure hard line break, independent of display geometry.
     #[must_use]
     pub const fn line_break() -> Self {

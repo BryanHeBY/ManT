@@ -85,10 +85,15 @@ fn collect_inline_intervals(
                 });
                 continue;
             }
-            Inline::ExternalLinkContinuation { children, target } => {
+            Inline::ExternalLinkContinuation {
+                children,
+                target,
+                owner,
+            } => {
                 collect_wrapped(children, segments, segment_index, offset, |children| {
                     Inline::ExternalLinkContinuation {
                         target: target.clone(),
+                        owner: owner.clone(),
                         children,
                     }
                 });

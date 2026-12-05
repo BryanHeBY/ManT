@@ -90,10 +90,15 @@ fn mark(nodes: &[Inline], cursor: &mut usize, spans: &[Span], strong: bool) -> V
                 target: target.clone(),
                 title: title.clone(),
             }),
-            Inline::ExternalLinkContinuation { children, target } => {
+            Inline::ExternalLinkContinuation {
+                children,
+                target,
+                owner,
+            } => {
                 output.push(Inline::ExternalLinkContinuation {
                     children: mark(children, cursor, spans, strong),
                     target: target.clone(),
+                    owner: owner.clone(),
                 });
             }
             Inline::LineBreak { .. } => {

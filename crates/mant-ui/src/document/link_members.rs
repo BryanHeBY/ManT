@@ -1,7 +1,7 @@
 //! Render-only membership for one validated legacy link occurrence.
-use mant_ir::LinkTarget;
 #[cfg(feature = "native-link-layout")]
-use mant_ir::{Document, Inline, LinkLayoutReceipt};
+use mant_ir::LinkLayoutReceipt;
+use mant_ir::{Document, Inline, LinkTarget};
 use std::{collections::HashMap, ops::Range};
 
 #[derive(Default)]
@@ -136,6 +136,30 @@ impl LinkMembers {
             LinkTarget::Email { .. } => self.restrict_unidentified_email = true,
             _ => {}
         }
+    }
+
+    pub(super) fn validate_continuations(&mut self, document: &Document) {
+        struct Validate<'a> {
+            document: &'a Document,
+            membership: &'a mut HashMap<usize, Vec<Range<usize>>>,
+        }
+        impl<'ir> mant_ir::visit::Visit<'ir> for Validate<'ir> {
+            fn visit_inline(&mut self, inline: &'ir Inline) {
+                if let Inline::ExternalLinkContinuation { target, .. } = inline
+                    && inline.external_link_owner(self.document).is_none()
+                {
+                    self.membership
+                        .insert(std::ptr::from_ref(target).addr(), Vec::new());
+                }
+                mant_ir::visit::walk_inline(self, inline);
+            }
+        }
+        use mant_ir::visit::Visit;
+        Validate {
+            document,
+            membership: &mut self.membership,
+        }
+        .visit_document(document);
     }
 
     pub(super) fn cursor(&self) -> MemberCursor<'_> {
@@ -515,6 +539,77 @@ mod tests {
                 matches!(kind, LinkTarget::Email { .. }),
                 matches!(kind, LinkTarget::External { .. }),
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod continuation_tests {
+    use crate::document::DocumentView;
+    use mant_ir::{Inline, ResolvedContent};
+
+    #[test]
+    fn split_link_hits_require_a_bound_primary_in_the_document() {
+        use mant_ir::{ContentLocation, LinkTarget, visit};
+
+        let source = include_bytes!(
+            "../../../mant-codec/src/mandoc/tests/annotation_ownership/split_rfc_head.1"
+        );
+        let native = mant_loader::load_roff_bytes(source).expect("parse exact split RFC source");
+        let mut document = native.document.clone().expect("document");
+        struct Reject(RejectMode);
+        #[derive(Clone, Copy)]
+        enum RejectMode {
+            Missing,
+            Mismatched,
+            NotFound,
+        }
+        impl visit::VisitMut for Reject {
+            fn visit_inline_mut(&mut self, inline: &mut Inline) {
+                if let Inline::ExternalLinkContinuation { target, owner, .. } = inline {
+                    match self.0 {
+                        RejectMode::Missing => *owner = None,
+                        RejectMode::Mismatched => {
+                            *target = LinkTarget::External {
+                                uri: "https://example.test/unrelated".into(),
+                            }
+                        }
+                        RejectMode::NotFound => {
+                            *owner =
+                                Some(Box::new(ContentLocation::DocumentHeading { path: vec![0] }))
+                        }
+                    }
+                }
+                visit::walk_inline_mut(self, inline);
+            }
+        }
+        fn check(query: &ResolvedContent, active: bool) {
+            let view = DocumentView::new(query);
+            for width in [40, 78, 108] {
+                let rendered = view.render(width);
+                let [part]: [_; 1] = rendered.search("999").try_into().expect("visible text");
+                assert_eq!(
+                    rendered
+                        .link_target_at(part.row, part.start_column)
+                        .is_some(),
+                    active,
+                    "{width} columns: {part:?}"
+                );
+            }
+        }
+
+        check(&native, true);
+        for policy in [
+            RejectMode::Missing,
+            RejectMode::Mismatched,
+            RejectMode::NotFound,
+        ] {
+            use visit::VisitMut;
+            document.clone_from(native.document.as_ref().unwrap());
+            Reject(policy).visit_document_mut(&mut document);
+            let mut supplied = native.clone();
+            supplied.document = Some(document.clone());
+            check(&supplied, false);
         }
     }
 }

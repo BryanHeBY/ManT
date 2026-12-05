@@ -51,7 +51,9 @@ fn cells(nodes: &[Inline], style: u8, target: Option<&LinkTarget>, output: &mut 
             Inline::Link {
                 target, children, ..
             }
-            | Inline::ExternalLinkContinuation { target, children } => {
+            | Inline::ExternalLinkContinuation {
+                target, children, ..
+            } => {
                 cells(children, style, Some(target), output);
             }
             Inline::LineBreak { .. } => output.push(Cell {

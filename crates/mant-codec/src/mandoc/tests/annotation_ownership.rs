@@ -10,7 +10,9 @@ impl<'a> Visit<'a> for Links {
         if let Inline::Link {
             target, children, ..
         }
-        | Inline::ExternalLinkContinuation { target, children } = inline
+        | Inline::ExternalLinkContinuation {
+            target, children, ..
+        } = inline
         {
             self.0.push((target.clone(), children.clone()));
         }
@@ -1031,6 +1033,24 @@ fn split_rfc_in_definition_head_preserves_the_reference_and_body() {
     let wire = serde_json::to_string(&document).unwrap();
     let restored: mant_ir::Document = serde_json::from_str(&wire).unwrap();
     for value in [&document, &restored] {
+        struct Ownership<'a>(&'a mant_ir::Document, usize);
+        impl<'a> mant_ir::visit::Visit<'a> for Ownership<'a> {
+            fn visit_inline(&mut self, inline: &'a Inline) {
+                if matches!(inline, Inline::ExternalLinkContinuation { .. }) {
+                    let owner = inline.external_link_owner(self.0).expect("sealed primary");
+                    let Inline::Link { children, .. } = owner else {
+                        unreachable!()
+                    };
+                    assert_eq!(mant_ir::inline_plain_text(children), "RFC");
+                    self.1 += 1;
+                }
+                mant_ir::visit::walk_inline(self, inline);
+            }
+        }
+        let mut ownership = Ownership(value, 0);
+        ownership.visit_document(value);
+        assert_eq!(ownership.1, 1);
+        assert!(!wire.contains("\\u0000mant:"));
         let mut links = Links::default();
         links.visit_document(value);
         let labels = links

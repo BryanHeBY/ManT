@@ -435,9 +435,10 @@ impl<'a> EntryOwner<'a> {
             selected = match wrapper {
                 Inline::Strong { .. } => Inline::Strong { children },
                 Inline::Emphasis { .. } => Inline::Emphasis { children },
-                Inline::ExternalLinkContinuation { target, .. } => {
+                Inline::ExternalLinkContinuation { target, owner, .. } => {
                     Inline::ExternalLinkContinuation {
                         target: target.clone(),
+                        owner: owner.clone(),
                         children,
                     }
                 }

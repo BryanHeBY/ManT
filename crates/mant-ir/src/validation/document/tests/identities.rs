@@ -253,6 +253,7 @@ fn split_external_links_validate_the_same_destination_grammar() {
         let target = LinkTarget::External { uri: uri.into() };
         let blocks = vec![Block::Paragraph {
             children: vec![Inline::ExternalLinkContinuation {
+                owner: None,
                 target: target.clone(),
                 children: vec![Inline::Text {
                     value: "retained".into(),
@@ -286,4 +287,98 @@ fn split_external_links_validate_the_same_destination_grammar() {
             "{json}"
         );
     }
+}
+
+#[test]
+fn continuations_require_a_precise_matching_primary() {
+    use crate::{ContentBlockStep, ContentInlineRoot, ContentLocation};
+
+    let destination = |name| LinkTarget::External {
+        uri: format!("https://example.test/{name}"),
+    };
+    let owner = |index| ContentLocation::Content {
+        sections: vec![],
+        blocks: vec![ContentBlockStep::Block { index: 0 }],
+        root: ContentInlineRoot::Inlines,
+        path: vec![index],
+    };
+    let text = |value: &str| Inline::Text {
+        value: value.into(),
+    };
+    let children = vec![
+        Inline::Link {
+            target: destination("same"),
+            title: None,
+            children: vec![text("A")],
+        },
+        Inline::Link {
+            target: destination("same"),
+            title: None,
+            children: vec![text("B")],
+        },
+        Inline::ExternalLinkContinuation {
+            target: destination("same"),
+            owner: Some(Box::new(owner(0))),
+            children: vec![text("A2")],
+        },
+        Inline::ExternalLinkContinuation {
+            target: destination("same"),
+            owner: Some(Box::new(owner(1))),
+            children: vec![text("B2")],
+        },
+        Inline::ExternalLinkContinuation {
+            target: destination("different"),
+            owner: Some(Box::new(owner(0))),
+            children: vec![text("mismatch")],
+        },
+        Inline::ExternalLinkContinuation {
+            target: destination("same"),
+            owner: Some(Box::new(owner(9))),
+            children: vec![text("orphan")],
+        },
+        Inline::ExternalLinkContinuation {
+            target: destination("same"),
+            owner: None,
+            children: vec![text("legacy")],
+        },
+    ];
+    let doc = document(
+        vec![],
+        vec![Block::Paragraph {
+            children: children.clone(),
+            inline_layout: crate::InlineLayout::default(),
+            layout: LayoutHint::default(),
+            source: None,
+        }],
+    );
+    for (part, primary) in [(2, 0), (3, 1)] {
+        assert_eq!(
+            children[part].external_link_owner(&doc),
+            Some(&children[primary])
+        );
+    }
+    for part in &children[4..] {
+        assert_eq!(part.external_link_owner(&doc), None);
+    }
+    assert_eq!(
+        validate_document(&doc)
+            .iter()
+            .filter(|diagnostic| {
+                diagnostic.code.as_deref() == Some("ir.unproven-link-continuation")
+            })
+            .count(),
+        3
+    );
+    let wire = serde_json::to_string(&doc).unwrap();
+    let restored: crate::Document = serde_json::from_str(&wire).unwrap();
+    assert_eq!(restored, doc);
+    assert_eq!(
+        serde_json::from_value::<crate::Document>(serde_json::to_value(&doc).unwrap()).unwrap(),
+        doc
+    );
+    let count = crate::scan_references(&restored, crate::ReferenceScanLimits::default(), |_| {
+        std::ops::ControlFlow::Continue(())
+    });
+    assert!(count.complete());
+    assert_eq!(count.occurrences, 2);
 }

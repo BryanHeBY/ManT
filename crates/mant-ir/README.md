@@ -586,6 +586,14 @@ external reference. When independently owned text survives between parts of
 its visible label, the remaining parts are `Inline::ExternalLinkContinuation`
 nodes with the same external destination. They retain text, styling and native
 activation but do not add occurrences to inventory, graph edges or pages.
+A continuation's optional wire `owner` addresses the exact primary in the
+original whole-document snapshot. On the full document, require that position
+to resolve to a primary link with the same valid external target before
+activation. Older unbound fragments or a failed resolution retain visible
+content but are diagnosed as unproven and are not clickable. An excerpt may
+retain the original owner coordinate without including it; do not rebase it or
+treat the excerpt alone as proof.
+
 Do not infer a continuation from equal URIs: separate source links to the
 same URI are still separate primary nodes.
 

@@ -163,7 +163,9 @@ impl TableRecoveryBudget {
                         && self.charge_optional_output(title.as_deref())
                         && self.charge_inlines(children, text_bytes, annotations, seen)
                 }
-                Inline::ExternalLinkContinuation { target, children } => {
+                Inline::ExternalLinkContinuation {
+                    target, children, ..
+                } => {
                     self.charge_annotation_target(target, annotations, seen)
                         && self.charge_inlines(children, text_bytes, annotations, seen)
                 }

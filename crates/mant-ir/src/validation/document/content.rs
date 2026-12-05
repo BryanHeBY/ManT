@@ -11,12 +11,13 @@ use crate::{
 };
 
 #[derive(Default)]
-pub(super) struct InvariantCollector {
+pub(super) struct InvariantCollector<'ir> {
+    pub(super) document: Option<&'ir crate::Document>,
     pub(super) section_targets: Vec<NodeId>,
     pub(super) diagnostics: Vec<Diagnostic>,
 }
 
-impl InvariantCollector {
+impl InvariantCollector<'_> {
     fn validate_equation(&mut self, expression: &crate::EquationExpression, value: &str) {
         if let Err(error) = expression.validate(crate::EquationValidationLimits::default()) {
             self.diagnostics
@@ -153,7 +154,7 @@ impl InvariantCollector {
     }
 }
 
-impl<'ir> Visit<'ir> for InvariantCollector {
+impl<'ir> Visit<'ir> for InvariantCollector<'ir> {
     fn visit_heading(&mut self, heading: &'ir crate::Heading) {
         self.validate_inline_layout(&heading.content, &heading.inline_layout);
         if let Some(source) = heading.source {
@@ -279,6 +280,16 @@ impl<'ir> Visit<'ir> for InvariantCollector {
                 self.diagnostics.push(invariant(
                     "ir.invalid-external-link-continuation",
                     "a link continuation must target an external URI".to_owned(),
+                ));
+            }
+            Inline::ExternalLinkContinuation { .. }
+                if self
+                    .document
+                    .is_some_and(|document| inline.external_link_owner(document).is_none()) =>
+            {
+                self.diagnostics.push(invariant(
+                    "ir.unproven-link-continuation",
+                    "a split link has no matching authored primary in this document; its fragment is not navigable".to_owned(),
                 ));
             }
             Inline::Link {

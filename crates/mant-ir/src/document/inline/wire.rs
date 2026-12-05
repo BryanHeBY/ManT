@@ -35,6 +35,8 @@ enum InlineWire {
     },
     ExternalLinkContinuation {
         target: LinkTarget,
+        #[serde(default)]
+        owner: Option<Box<crate::ContentLocation>>,
         children: Vec<Inline>,
     },
     Anchor {

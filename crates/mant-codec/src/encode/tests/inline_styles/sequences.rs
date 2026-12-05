@@ -48,7 +48,9 @@ fn cells(nodes: &[Inline], style: u8, owner: Option<&mant_ir::LinkTarget>) -> Ve
             Inline::Link {
                 target, children, ..
             }
-            | Inline::ExternalLinkContinuation { target, children } => {
+            | Inline::ExternalLinkContinuation {
+                target, children, ..
+            } => {
                 output.extend(cells(children, style, Some(target)));
             }
             Inline::LineBreak {} => output.push(('\n', 0, None)),

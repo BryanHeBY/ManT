@@ -1170,6 +1170,259 @@
         },
         "additionalProperties": false
       },
+      "ContentBlockStep": {
+        "description": "A checked transition through block arrays and their containing items/cells.",
+        "oneOf": [
+          {
+            "description": "One ordinary list item's block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based item index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "list-item"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          },
+          {
+            "description": "One definition item's description block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based item index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-item"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          },
+          {
+            "description": "One original table cell, independent of visual spans.",
+            "type": "object",
+            "properties": {
+              "column": {
+                "description": "Zero-based original cell.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "table-cell"
+              },
+              "row": {
+                "description": "Zero-based original row.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "row",
+              "column"
+            ]
+          },
+          {
+            "description": "One block in the current block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based block index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "block"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          }
+        ]
+      },
+      "ContentInlineRoot": {
+        "description": "Inline root within the addressed final block.",
+        "oneOf": [
+          {
+            "description": "Paragraph or preformatted content.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "inlines"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "description": "A term in a definition list, whether or not it has semantic facts.",
+            "type": "object",
+            "properties": {
+              "itemIndex": {
+                "description": "Zero-based item in the addressed definition list.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-term"
+              },
+              "termIndex": {
+                "description": "Zero-based term in the selected item.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "itemIndex",
+              "termIndex"
+            ]
+          }
+        ]
+      },
+      "ContentLocation": {
+        "description": "Exact final-IR inline position, valid only in the document being addressed.\n\nAn empty inline path denotes the whole inline root; a link occurrence always\nuses a nonempty path to its actual `Inline::Link`. Source bytes, visible\nscalar ranges and terminal cells are not represented by this type.",
+        "oneOf": [
+          {
+            "description": "Original visible document heading, not native bibliographic metadata.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "document-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ]
+          },
+          {
+            "description": "Original visible heading of a structurally addressed section.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "section-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "sections": {
+                "description": "Zero-based nested section indices, nonempty for a section heading.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "path"
+            ]
+          },
+          {
+            "description": "Content before sections or within one section.",
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "description": "Typed path beginning with a block step.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ContentBlockStep"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "const": "content"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "root": {
+                "description": "Inline container within the addressed block.",
+                "$ref": "#/$defs/ContentInlineRoot"
+              },
+              "sections": {
+                "description": "Zero-based nested section indices; empty selects root content.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "blocks",
+              "root",
+              "path"
+            ]
+          }
+        ]
+      },
       "DeclarationGroup": {
         "description": "A recovered run of consecutive declarations in one definition list.\n\nEarlier members have no readable description; the final member supplies\nthe group's context. This never asserts that the members are aliases or\nthat every sentence applies to every member. The half-open item coordinates\nbelong to the exact containing list, not a durable or cross-document ID.",
         "type": "object",
@@ -2707,6 +2960,17 @@
                 "items": {
                   "$ref": "#/$defs/Inline"
                 }
+              },
+              "owner": {
+                "description": "Exact authored primary in the original complete document.\n\nOlder input may omit it, and an excerpt may not contain it.\nNeither case independently authorizes navigation.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ContentLocation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "target": {
                 "description": "The authored external destination; only External is valid.",
@@ -4751,6 +5015,163 @@
             "required": [
               "kind",
               "index"
+            ]
+          }
+        ]
+      },
+      "ContentInlineRoot": {
+        "description": "Inline root within the addressed final block.",
+        "oneOf": [
+          {
+            "description": "Paragraph or preformatted content.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "inlines"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "description": "A term in a definition list, whether or not it has semantic facts.",
+            "type": "object",
+            "properties": {
+              "itemIndex": {
+                "description": "Zero-based item in the addressed definition list.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-term"
+              },
+              "termIndex": {
+                "description": "Zero-based term in the selected item.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "itemIndex",
+              "termIndex"
+            ]
+          }
+        ]
+      },
+      "ContentLocation": {
+        "description": "Exact final-IR inline position, valid only in the document being addressed.\n\nAn empty inline path denotes the whole inline root; a link occurrence always\nuses a nonempty path to its actual `Inline::Link`. Source bytes, visible\nscalar ranges and terminal cells are not represented by this type.",
+        "oneOf": [
+          {
+            "description": "Original visible document heading, not native bibliographic metadata.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "document-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ]
+          },
+          {
+            "description": "Original visible heading of a structurally addressed section.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "section-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "sections": {
+                "description": "Zero-based nested section indices, nonempty for a section heading.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "path"
+            ]
+          },
+          {
+            "description": "Content before sections or within one section.",
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "description": "Typed path beginning with a block step.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ContentBlockStep"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "const": "content"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "root": {
+                "description": "Inline container within the addressed block.",
+                "$ref": "#/$defs/ContentInlineRoot"
+              },
+              "sections": {
+                "description": "Zero-based nested section indices; empty selects root content.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "blocks",
+              "root",
+              "path"
             ]
           }
         ]
@@ -7104,6 +7525,17 @@
                 "items": {
                   "$ref": "#/$defs/Inline"
                 }
+              },
+              "owner": {
+                "description": "Exact authored primary in the original complete document.\n\nOlder input may omit it, and an excerpt may not contain it.\nNeither case independently authorizes navigation.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ContentLocation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "target": {
                 "description": "The authored external destination; only External is valid.",
@@ -11218,6 +11650,259 @@
         },
         "additionalProperties": false
       },
+      "ContentBlockStep": {
+        "description": "A checked transition through block arrays and their containing items/cells.",
+        "oneOf": [
+          {
+            "description": "One ordinary list item's block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based item index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "list-item"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          },
+          {
+            "description": "One definition item's description block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based item index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-item"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          },
+          {
+            "description": "One original table cell, independent of visual spans.",
+            "type": "object",
+            "properties": {
+              "column": {
+                "description": "Zero-based original cell.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "table-cell"
+              },
+              "row": {
+                "description": "Zero-based original row.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "row",
+              "column"
+            ]
+          },
+          {
+            "description": "One block in the current block array.",
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "Zero-based block index.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "block"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "index"
+            ]
+          }
+        ]
+      },
+      "ContentInlineRoot": {
+        "description": "Inline root within the addressed final block.",
+        "oneOf": [
+          {
+            "description": "Paragraph or preformatted content.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "inlines"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "description": "A term in a definition list, whether or not it has semantic facts.",
+            "type": "object",
+            "properties": {
+              "itemIndex": {
+                "description": "Zero-based item in the addressed definition list.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-term"
+              },
+              "termIndex": {
+                "description": "Zero-based term in the selected item.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "itemIndex",
+              "termIndex"
+            ]
+          }
+        ]
+      },
+      "ContentLocation": {
+        "description": "Exact final-IR inline position, valid only in the document being addressed.\n\nAn empty inline path denotes the whole inline root; a link occurrence always\nuses a nonempty path to its actual `Inline::Link`. Source bytes, visible\nscalar ranges and terminal cells are not represented by this type.",
+        "oneOf": [
+          {
+            "description": "Original visible document heading, not native bibliographic metadata.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "document-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ]
+          },
+          {
+            "description": "Original visible heading of a structurally addressed section.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "section-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "sections": {
+                "description": "Zero-based nested section indices, nonempty for a section heading.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "path"
+            ]
+          },
+          {
+            "description": "Content before sections or within one section.",
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "description": "Typed path beginning with a block step.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ContentBlockStep"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "const": "content"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "root": {
+                "description": "Inline container within the addressed block.",
+                "$ref": "#/$defs/ContentInlineRoot"
+              },
+              "sections": {
+                "description": "Zero-based nested section indices; empty selects root content.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "blocks",
+              "root",
+              "path"
+            ]
+          }
+        ]
+      },
       "DeclarationGroup": {
         "description": "A recovered run of consecutive declarations in one definition list.\n\nEarlier members have no readable description; the final member supplies\nthe group's context. This never asserts that the members are aliases or\nthat every sentence applies to every member. The half-open item coordinates\nbelong to the exact containing list, not a durable or cross-document ID.",
         "type": "object",
@@ -12709,6 +13394,17 @@
                 "items": {
                   "$ref": "#/$defs/Inline"
                 }
+              },
+              "owner": {
+                "description": "Exact authored primary in the original complete document.\n\nOlder input may omit it, and an excerpt may not contain it.\nNeither case independently authorizes navigation.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ContentLocation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "target": {
                 "description": "The authored external destination; only External is valid.",
@@ -15203,6 +15899,163 @@
             "required": [
               "kind",
               "index"
+            ]
+          }
+        ]
+      },
+      "ContentInlineRoot": {
+        "description": "Inline root within the addressed final block.",
+        "oneOf": [
+          {
+            "description": "Paragraph or preformatted content.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "inlines"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "description": "A term in a definition list, whether or not it has semantic facts.",
+            "type": "object",
+            "properties": {
+              "itemIndex": {
+                "description": "Zero-based item in the addressed definition list.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "const": "definition-term"
+              },
+              "termIndex": {
+                "description": "Zero-based term in the selected item.",
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "itemIndex",
+              "termIndex"
+            ]
+          }
+        ]
+      },
+      "ContentLocation": {
+        "description": "Exact final-IR inline position, valid only in the document being addressed.\n\nAn empty inline path denotes the whole inline root; a link occurrence always\nuses a nonempty path to its actual `Inline::Link`. Source bytes, visible\nscalar ranges and terminal cells are not represented by this type.",
+        "oneOf": [
+          {
+            "description": "Original visible document heading, not native bibliographic metadata.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "document-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ]
+          },
+          {
+            "description": "Original visible heading of a structurally addressed section.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "section-heading"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "sections": {
+                "description": "Zero-based nested section indices, nonempty for a section heading.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "path"
+            ]
+          },
+          {
+            "description": "Content before sections or within one section.",
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "description": "Typed path beginning with a block step.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ContentBlockStep"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "const": "content"
+              },
+              "path": {
+                "description": "Zero-based inline child indices.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "root": {
+                "description": "Inline container within the addressed block.",
+                "$ref": "#/$defs/ContentInlineRoot"
+              },
+              "sections": {
+                "description": "Zero-based nested section indices; empty selects root content.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "sections",
+              "blocks",
+              "root",
+              "path"
             ]
           }
         ]
@@ -17708,6 +18561,17 @@
                 "items": {
                   "$ref": "#/$defs/Inline"
                 }
+              },
+              "owner": {
+                "description": "Exact authored primary in the original complete document.\n\nOlder input may omit it, and an excerpt may not contain it.\nNeither case independently authorizes navigation.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ContentLocation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "target": {
                 "description": "The authored external destination; only External is valid.",

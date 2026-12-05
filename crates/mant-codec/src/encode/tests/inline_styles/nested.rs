@@ -57,7 +57,9 @@ impl Meaning {
                     self.links.push((target.clone(), title.clone()));
                     self.visit(children, styles, Some(owner));
                 }
-                Inline::ExternalLinkContinuation { target, children } => {
+                Inline::ExternalLinkContinuation {
+                    target, children, ..
+                } => {
                     let owner = self.links.len();
                     self.links.push((target.clone(), None));
                     self.visit(children, styles, Some(owner));

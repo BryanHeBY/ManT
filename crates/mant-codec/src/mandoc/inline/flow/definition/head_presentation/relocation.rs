@@ -206,7 +206,9 @@ impl SourceCells {
                 Inline::Link {
                     target, children, ..
                 }
-                | Inline::ExternalLinkContinuation { target, children } => {
+                | Inline::ExternalLinkContinuation {
+                    target, children, ..
+                } => {
                     let Some(owner) = target_owner(target) else {
                         return false;
                     };
@@ -333,7 +335,9 @@ impl<'a> AcceptedInk<'a> {
                 Inline::Link {
                     target, children, ..
                 }
-                | Inline::ExternalLinkContinuation { target, children } => {
+                | Inline::ExternalLinkContinuation {
+                    target, children, ..
+                } => {
                     // A BODY link can give back a fragment of the same
                     // authored occurrence. Its entire label must move.
                     if link.is_some() {

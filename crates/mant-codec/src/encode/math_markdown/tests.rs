@@ -633,7 +633,11 @@ fn split_link(children: Vec<Inline>) -> Vec<Inline> {
                 value: "RFC".into(),
             }],
         },
-        Inline::ExternalLinkContinuation { target, children },
+        Inline::ExternalLinkContinuation {
+            target,
+            children,
+            owner: None,
+        },
     ]
 }
 
