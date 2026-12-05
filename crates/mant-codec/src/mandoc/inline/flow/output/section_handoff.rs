@@ -219,9 +219,15 @@ impl InlineBuilder {
         };
         let starts_live_row = match input.output_start.checked_sub(1) {
             Some(delimiter) => matches!(nodes.get(delimiter), Some(Inline::LineBreak { .. })),
-            // An explicit break can detach the old row before the TAB is
-            // staged. The new projection can then begin at index zero.
-            None => !nodes.is_empty() && cells.iter().any(|cell| matches!(cell, FieldCell::Tab)),
+            // An explicit break can detach the old row before pending
+            // padding is staged. term_field (term.c:389-427) delays both
+            // tabs and ordinary spaces until following ink prints them.
+            None => {
+                !nodes.is_empty()
+                    && cells
+                        .iter()
+                        .any(|cell| matches!(cell, FieldCell::Tab | FieldCell::BreakableBlank))
+            }
         };
         starts_live_row
             && execution.definition.is_none()

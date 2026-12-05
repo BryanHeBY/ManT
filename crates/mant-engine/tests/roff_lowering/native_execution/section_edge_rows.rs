@@ -457,3 +457,35 @@ fn no_fill_subsection_keeps_ink_written_before_the_heading_seam() {
         }
     }
 }
+
+#[test]
+fn zero_spacing_request_before_subsection_does_not_duplicate_detached_blank_row() {
+    use libmandoc_rs::{RenderFormat, Renderer};
+
+    // roff_term.c::roff_term_pre_sp still calls pre_br when sp is zero;
+    // term.c::term_field defers the new space until the subsection prints.
+    let source = b".TH AUDIT 1 \"December 3, 2026\"\n.SH NAME\naudit \\- sample\n.SH FIRST\n.PD 0\n.nf\nLEFT\n.sp 0\n \n.SS NEXT\nAFTERMARK\n.SH ENDTEST\nDone.\n";
+    for format in [RenderFormat::Ascii, RenderFormat::Utf8] {
+        let raw = Renderer::new(format)
+            .with_width(78)
+            .render_bytes("detached-blank.1", source)
+            .unwrap();
+        let rows = raw.output.lines().map(str::trim).collect::<Vec<_>>();
+        let left = rows.iter().position(|row| *row == "LEFT").unwrap();
+        assert_eq!(
+            &rows[left..left + 3],
+            ["LEFT", "N\x08NE\x08EX\x08XT\x08T", "AFTERMARK"]
+        );
+    }
+    let content = mant_loader::load_roff_bytes(source).unwrap();
+    let json = crate::json_roundtrip::json_string_roundtrip(&content);
+    for content in [&content, &json] {
+        let rendered = mant_render::render_query_man(content);
+        let rows = rendered.lines().map(str::trim).collect::<Vec<_>>();
+        assert!(
+            rows.windows(3)
+                .any(|rows| rows == ["LEFT", "NEXT", "AFTERMARK"]),
+            "{rows:?}"
+        );
+    }
+}
