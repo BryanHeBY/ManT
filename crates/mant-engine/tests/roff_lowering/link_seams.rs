@@ -548,7 +548,10 @@ fn split_relative_bibliography_destination_round_trips_as_plain_text() {
     assert!(plain.contains("dirJ/index.html"), "{plain}");
     assert!(plain.contains("Done."), "{plain}");
     let wire = mant_render::render_query_json(&query, false).unwrap();
-    assert!(wire.contains("manual.unrepresentable-reference-uri"), "{wire}");
+    assert!(
+        wire.contains("manual.unrepresentable-reference-uri"),
+        "{wire}"
+    );
     assert!(!wire.contains("dir/index.html"), "{wire}");
     let by_string: QueryBundle = serde_json::from_str(&wire).unwrap();
     let value: serde_json::Value = serde_json::from_str(&wire).unwrap();
