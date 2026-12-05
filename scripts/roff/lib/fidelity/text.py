@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from datetime import date as calendar_date
 from typing import Sequence
 
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
@@ -109,6 +110,58 @@ def strip_terminal_formatting(value: str) -> str:
     return value.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _plain_roff_operands(arguments: str) -> list[str] | None:
+    """Parse only unescaped, directly spelled roff request operands."""
+    if "\\" in arguments:
+        return None
+    operands = []
+    pattern = re.compile(r'"([^"]*)"|([^\s"]+)')
+    position = 0
+    for match in pattern.finditer(arguments):
+        separator = arguments[position:match.start()]
+        if separator.strip() or (operands and not separator):
+            return None
+        operands.append(match.group(1) if match.group(1) is not None else match.group(2))
+        position = match.end()
+    return operands if not arguments[position:].strip() else None
+
+
+def _footer_date(value: str) -> str:
+    """Normalize simple English dates as mandoc_normdate does; retain others."""
+    months = ("January", "February", "March", "April", "May", "June", "July",
+              "August", "September", "October", "November", "December")
+    match = re.fullmatch(r"([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})", value)
+    if match:
+        month = next((i for i, name in enumerate(months, 1)
+                      if match.group(1) in (name, name[:3])), None)
+        if month is not None:
+            day, year = int(match.group(2)), int(match.group(3))
+            try:
+                calendar_date(year, month, day)
+            except ValueError:
+                pass
+            else:
+                return f"{months[month - 1]} {day}, {year}"
+    return value
+
+
+def _footer_metadata(source: str | None) -> tuple[str | None, str | None]:
+    """Resolve directly authored metadata without guessing roff expansion."""
+    text = source or ""
+    man = re.search(r"(?m)^[.']TH[ \t]+([^\n]*)$", text)
+    if man:
+        operands = _plain_roff_operands(man.group(1))
+        if operands is not None and len(operands) >= 4:
+            return _footer_date(operands[2]), operands[3]
+        return None, None
+    values = []
+    for name in ("Dd", "Os"):
+        match = re.search(r"(?m)^[.']" + name + r"[ \t]+([^\n]*)$", text)
+        operands = _plain_roff_operands(match.group(1)) if match else None
+        values.append(" ".join(operands) if operands else None)
+    return _footer_date(values[0]) if values[0] else None, values[1]
+
+
 def strip_reference_chrome(value: str, source: str | None = None) -> str:
     """Remove native edge chrome tied to the page identity, not body rows.
 
@@ -140,14 +193,7 @@ def strip_reference_chrome(value: str, source: str | None = None) -> str:
     if last != first:
         # The date and OS are independent fields flushed by print_man_foot /
         # print_mdoc_foot; they can fit together or occupy separate rows.
-        man_meta = re.search(
-            r'''(?im)^[.']TH[ \t]+\S+[ \t]+\S+[ \t]+"([^"\\]+)"[ \t]+"([^"\\]+)"''',
-            source or "",
-        )
-        mdoc_date = re.search(r"(?m)^[.']Dd[ \t]+([^\n\\]+)$", source or "")
-        mdoc_os = re.search(r"(?m)^[.']Os[ \t]+([^\n\\]+)$", source or "")
-        date = man_meta.group(1) if man_meta else mdoc_date.group(1).strip() if mdoc_date else None
-        os_name = man_meta.group(2) if man_meta else mdoc_os.group(1).strip() if mdoc_os else None
+        date, os_name = _footer_metadata(source)
         footer_fields = None
         if date and os_name:
             footer_fields = re.fullmatch(
@@ -577,10 +623,12 @@ def missing_visible_source_urls(source: str | None, reference: str, mine: str) -
     if source is None:
         return []
     candidates = set()
+    explicit = set()
     for line in source.splitlines():
         direct = re.match(r'''^[.'](?:UR|Lk)[ \t]+"?(https?://[^\s"\\]+)''', line)
         if direct:
             candidates.add(direct.group(1))
+            explicit.add(direct.group(1))
             continue
         for match in re.finditer(r"https?://[^\s<>\"'\\]+", line):
             # Only the prefix before ambiguous sentence punctuation is proven
@@ -593,6 +641,21 @@ def missing_visible_source_urls(source: str | None, reference: str, mine: str) -
         value = strip_terminal_formatting(value)
         return unwrap_angle_links(value)
 
+    def bounded(value: str) -> tuple[Counter[str], str]:
+        # Capture complete delimited targets before unwrapping them; otherwise
+        # a longer target can masquerade as an exact source URL prefix.
+        found: Counter[str] = Counter()
+        value = strip_terminal_formatting(value)
+        def remove(match: re.Match[str]) -> str:
+            target = re.sub(r"[ \t]*\n[ \t]*", "", match.group(1))
+            found[target] += 1
+            return " "
+        value = ANGLE_LINK.sub(remove, value)
+        value = COMPACT_ANGLE_LINK.sub(remove, value)
+        return found, value
+
+    reference_bounded, reference_unbounded = bounded(reference)
+    mine_bounded, mine_unbounded = bounded(mine)
     reference, mine = prepare(reference), prepare(mine)
     missing = []
     for url in sorted(candidates):
@@ -603,8 +666,13 @@ def missing_visible_source_urls(source: str | None, reference: str, mine: str) -
         # source characters instead of normalizing the URI's spelling.
         wrapped = r"(?:[ \t]*\n[ \t]*)?".join(map(re.escape, url))
         pattern = re.compile(wrapped + r"(?![\w/~%+?&=#-]|\.(?=\w))")
-        count = len(pattern.findall(reference))
-        if count and len(pattern.findall(mine)) < count:
+        if url in explicit and reference_bounded[url]:
+            count = reference_bounded[url] + len(pattern.findall(reference_unbounded))
+            actual = mine_bounded[url] + len(pattern.findall(mine_unbounded))
+        else:
+            count = len(pattern.findall(reference))
+            actual = len(pattern.findall(mine))
+        if count and actual < count:
             missing.append(url)
     return missing
 
