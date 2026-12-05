@@ -537,3 +537,43 @@ fn actual_native_head_and_both_manual_links_share_joined_context_without_owner_m
         }
     }
 }
+
+#[test]
+fn split_relative_bibliography_destination_round_trips_as_plain_text() {
+    let input = format!(
+        "{HEADER}.No ABCDEFGHIJ\n.No \"\\h'-8n'R\"\n.Rs\n.%U \"dir\\h'1n'/index.html\"\n.Re\nEND\n.Sh ENDTEST\nDone.\n",
+    );
+    let query = mant_loader::load_roff_bytes(input.as_bytes()).unwrap();
+    let plain = mant_render::render_query_man(&query);
+    assert!(plain.contains("dirJ/index.html"), "{plain}");
+    assert!(plain.contains("Done."), "{plain}");
+    let wire = mant_render::render_query_json(&query, false).unwrap();
+    assert!(wire.contains("manual.unrepresentable-reference-uri"), "{wire}");
+    assert!(!wire.contains("dir/index.html"), "{wire}");
+    let by_string: QueryBundle = serde_json::from_str(&wire).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&wire).unwrap();
+    assert_eq!(
+        by_string,
+        serde_json::from_value::<QueryBundle>(value).unwrap()
+    );
+    let restored: ResolvedContent = by_string.into();
+    assert_eq!(plain, mant_render::render_query_man(&restored));
+    let outline = mant_query::build_outline(&restored).unwrap();
+    let section = outline
+        .nodes
+        .iter()
+        .find(|node| node.title() == "DESCRIPTION")
+        .unwrap();
+    let excerpt = mant_query::select_excerpt(
+        &restored,
+        &[mant_protocol::ContentSelector::path(section.path())],
+    )
+    .unwrap();
+    let json = serde_json::to_string(&excerpt).unwrap();
+    let by_text: mant_protocol::QueryExcerpt = serde_json::from_str(&json).unwrap();
+    let by_value: mant_protocol::QueryExcerpt =
+        serde_json::from_value(serde_json::to_value(&excerpt).unwrap()).unwrap();
+    assert_eq!(excerpt, by_text);
+    assert_eq!(excerpt, by_value);
+    assert!(mant_render::render_excerpt_text(&by_text).contains("dirJ/index.html"));
+}

@@ -238,7 +238,22 @@ pub(super) fn append_reference_field_link(
             .map(link_identity_text)
             .unwrap_or_default()
     };
-    if address.is_empty() {
+    if !mant_ir::is_valid_external_uri(&address) {
+        // mandoc HTML may emit a relative href, but the public External
+        // target and its continuations require an absolute URI. With no
+        // proven document target, execute the original words without
+        // attaching a navigation annotation.
+        if !address.is_empty()
+            && let Some(pool) = &builder.zero_advance.annotations
+        {
+            pool.record_diagnostics(vec![mant_ir::Diagnostic {
+                level: mant_ir::DiagnosticLevel::Warning,
+                impact: mant_ir::DiagnosticImpact::SemanticCoverage,
+                code: Some("manual.unrepresentable-reference-uri".into()),
+                message: "a bibliography destination is not an absolute URI; its visible text was retained without a link".into(),
+                source: None,
+            }]);
+        }
         append_inline_nodes(builder, children, default_name);
     } else {
         append_external_link(builder, &address, false, |builder| {
