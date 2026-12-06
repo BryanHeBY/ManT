@@ -470,52 +470,15 @@ impl AnnotationPool {
                 }
                 let primary = destinations.published.insert(uri.clone());
                 if primary || has_content && destinations.split_sources.contains(uri) {
-                    let DestinationPayload::Link { target, .. } = &destinations
-                        .targets
-                        .get(uri)
-                        .expect("live annotation")
-                        .payload
-                    else {
-                        unreachable!("non-link annotations publish separately")
-                    };
-                    let target = target.clone();
-                    #[cfg(test)]
-                    super::metrics::note(|counts| {
-                        counts.published += 1;
-                        counts.published_bytes += target_bytes(&target);
-                    });
-                    let children = std::mem::take(children);
-                    // Use the private source identity, not the final URI.
-                    // Another authored link publishes a separate primary.
-                    let split = destinations.split_sources.contains(uri)
-                        && matches!(&target, LinkTarget::External { uri } if mant_ir::is_valid_external_uri(uri));
-                    let node = if !primary && split {
-                        Inline::ExternalLinkContinuation {
-                            target,
-                            owner: Some(Box::new(crate::mandoc::link_occurrences::pending_owner(
-                                key.0,
-                            ))),
-                            children,
-                        }
-                    } else {
-                        let title = Self::link_layout_title(
-                            title,
-                            destinations.capture_link_layout,
-                            foreign.is_some(),
-                        );
-                        Inline::Link {
-                            target,
-                            title: if split {
-                                Some(crate::mandoc::link_occurrences::pending_primary(
-                                    key.0, title,
-                                ))
-                            } else {
-                                title
-                            },
-                            children,
-                        }
-                    };
-                    output.push(node);
+                    Self::push_published_link(
+                        &mut output,
+                        children,
+                        title,
+                        &destinations,
+                        uri,
+                        primary,
+                        foreign.is_some(),
+                    );
                 } else {
                     if has_content {
                         destinations.reduced.entry(key).or_insert(None);
@@ -536,6 +499,64 @@ impl AnnotationPool {
             output.push(node);
         }
         *nodes = output;
+    }
+
+    fn push_published_link(
+        output: &mut Vec<Inline>,
+        children: &mut Vec<Inline>,
+        title: &mut Option<String>,
+        destinations: &Destinations,
+        uri: &str,
+        primary: bool,
+        cut: bool,
+    ) {
+        let destination = destinations.targets.get(uri).expect("live annotation");
+        let DestinationPayload::Link { target, .. } = &destination.payload else {
+            unreachable!("non-link annotations publish separately")
+        };
+        let split = destinations.split_sources.contains(uri);
+        let owned_split = if split && let LinkTarget::External { uri } = target {
+            if mant_ir::is_valid_external_uri(uri) {
+                Some(destination.key.0)
+            } else {
+                // Keep the single authored malformed target for validation,
+                // but do not invent another link or an activatable fragment.
+                if !primary {
+                    output.append(children);
+                    return;
+                }
+                None
+            }
+        } else {
+            None
+        };
+        #[cfg(test)]
+        super::metrics::note(|counts| {
+            counts.published += 1;
+            counts.published_bytes += target_bytes(target);
+        });
+        let target = target.clone();
+        let children = std::mem::take(children);
+        let node = if !primary && let Some(key) = owned_split {
+            Inline::ExternalLinkContinuation {
+                target,
+                owner: Some(Box::new(crate::mandoc::link_occurrences::pending_owner(
+                    key,
+                ))),
+                children,
+            }
+        } else {
+            let title = Self::link_layout_title(title, destinations.capture_link_layout, cut);
+            Inline::Link {
+                target,
+                title: match owned_split {
+                    Some(key) => Some(crate::mandoc::link_occurrences::pending_primary(key, title)),
+                    None => title,
+                },
+                children,
+            }
+        };
+        output.push(node);
     }
 
     fn link_layout_title(title: &mut Option<String>, capture: bool, cut: bool) -> Option<String> {

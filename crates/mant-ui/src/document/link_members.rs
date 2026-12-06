@@ -552,11 +552,6 @@ mod continuation_tests {
     fn split_link_hits_require_a_bound_primary_in_the_document() {
         use mant_ir::{ContentLocation, LinkTarget, visit};
 
-        let source = include_bytes!(
-            "../../../mant-codec/src/mandoc/tests/annotation_ownership/split_rfc_head.1"
-        );
-        let native = mant_loader::load_roff_bytes(source).expect("parse exact split RFC source");
-        let mut document = native.document.clone().expect("document");
         struct Reject(RejectMode);
         #[derive(Clone, Copy)]
         enum RejectMode {
@@ -576,7 +571,7 @@ mod continuation_tests {
                         }
                         RejectMode::NotFound => {
                             *owner =
-                                Some(Box::new(ContentLocation::DocumentHeading { path: vec![0] }))
+                                Some(Box::new(ContentLocation::DocumentHeading { path: vec![0] }));
                         }
                     }
                 }
@@ -597,6 +592,12 @@ mod continuation_tests {
                 );
             }
         }
+
+        let source = include_bytes!(
+            "../../../mant-codec/src/mandoc/tests/annotation_ownership/split_rfc_head.1"
+        );
+        let native = mant_loader::load_roff_bytes(source).expect("parse exact split RFC source");
+        let mut document = native.document.clone().expect("document");
 
         check(&native, true);
         for policy in [

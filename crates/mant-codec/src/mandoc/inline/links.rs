@@ -238,11 +238,28 @@ pub(super) fn append_reference_field_link(
             .map(link_identity_text)
             .unwrap_or_default()
     };
-    if !mant_ir::is_valid_external_uri(&address) {
-        // mandoc HTML may emit a relative href, but the public External
-        // target and its continuations require an absolute URI. With no
-        // proven document target, execute the original words without
-        // attaching a navigation annotation.
+    // Check only whether the destination has a URI scheme here. As for
+    // .Lk and .UR, retain malformed absolute spellings as typed evidence;
+    // IR validation diagnoses them and navigation does not activate them.
+    let has_scheme = address.split_once(':').is_some_and(|(scheme, _)| {
+        scheme
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphabetic)
+            && scheme
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+    });
+    if has_scheme {
+        append_external_link(builder, &address, false, |builder| {
+            // mdoc__x_pre wraps the authored field's own children. Ink
+            // from a prior writer can survive between those native slots.
+            builder.zero_advance.mark_source_label_native_receiver();
+            append_inline_nodes(builder, children, default_name);
+        });
+    } else {
+        // CVS emits relative hrefs, but these roff links have no proven
+        // document destination in the public IR. Keep their visible text.
         if !address.is_empty()
             && let Some(pool) = &builder.zero_advance.annotations
         {
@@ -255,13 +272,6 @@ pub(super) fn append_reference_field_link(
             }]);
         }
         append_inline_nodes(builder, children, default_name);
-    } else {
-        append_external_link(builder, &address, false, |builder| {
-            // mdoc__x_pre wraps the authored field's own children. Ink
-            // from a prior writer can survive between those native slots.
-            builder.zero_advance.mark_source_label_native_receiver();
-            append_inline_nodes(builder, children, default_name);
-        });
     }
 }
 

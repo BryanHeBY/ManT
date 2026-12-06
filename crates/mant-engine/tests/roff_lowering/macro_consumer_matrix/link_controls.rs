@@ -230,3 +230,33 @@ fn assert_exported_address(source: &str, expected: &str) {
         assert_eq!(search(&query, "LABEL").matches.len(), 1, "{source}");
     }
 }
+
+#[test]
+fn split_bibliography_keeps_one_inactive_malformed_absolute_identity() {
+    // Pinned CVS mdoc__x_pre/html.c preserves the escaped angle brackets
+    // in the href and executes the horizontal motion only in visible text.
+    let source = concat!(
+        ".Dd October 2, 2026\n.Dt TEST 1\n.Os\n.Sh NAME\n.Nm test\n.Nd probe\n",
+        ".Sh DESCRIPTION\n.No ABCDEFGHIJ\n.No \"\\h'-8n'R\"\n.Rs\n",
+        ".%U \"https://e/<>\\h'1n'/index.html\"\n.Re\nEND\n.Sh ENDTEST\nDone.\n",
+    );
+    let query = roundtrip(source);
+    let expected = "https://e/<>/index.html";
+    assert_eq!(link_targets(&query), [expected]);
+    let document = query.document.as_ref().unwrap();
+    assert_eq!(
+        document
+            .diagnostics
+            .iter()
+            .filter(|d| d.code.as_deref() == Some("ir.invalid-external-uri"))
+            .count(),
+        1,
+    );
+    let plain = mant_render::render_query_man(&query);
+    assert!(plain.contains("https://e/<>"), "{plain}");
+    assert!(plain.contains("/index.html"), "{plain}");
+    assert!(plain.contains("Done."), "{plain}");
+    let markdown = mant_codec::encode::render_markdown(&query);
+    let readback = mant_loader::load_markdown_text(&markdown, None).unwrap();
+    assert!(!link_targets(&readback).iter().any(|uri| uri == expected));
+}

@@ -38,6 +38,26 @@ fn primary(title: &str) -> Option<(u32, &str)> {
     Some((key.parse().ok()?, title))
 }
 
+struct Seal<'a>(&'a HashMap<u32, ContentLocation>);
+impl VisitMut for Seal<'_> {
+    fn visit_inline_mut(&mut self, inline: &mut Inline) {
+        match inline {
+            Inline::Link { title, .. } => {
+                if let Some((_, retained)) = title.as_deref().and_then(primary) {
+                    *title = (!retained.is_empty()).then(|| retained.to_owned());
+                }
+            }
+            Inline::ExternalLinkContinuation { owner, .. } => {
+                if let Some(key) = owner.as_deref().and_then(provisional_key) {
+                    *owner = self.0.get(&key).cloned().map(Box::new);
+                }
+            }
+            _ => {}
+        }
+        visit::walk_inline_mut(self, inline);
+    }
+}
+
 pub(super) fn seal(document: &mut Document) {
     #[derive(Default)]
     struct Markers {
@@ -81,7 +101,6 @@ pub(super) fn seal(document: &mut Document) {
                 links: ReferenceLinkFilter::from_types(&[ReferenceTargetType::External]),
                 targets: false,
                 entry_sets: false,
-                ..Default::default()
             },
             |event, _| {
                 if let NavigationEvent::Link(link) = event
@@ -99,24 +118,5 @@ pub(super) fn seal(document: &mut Document) {
         );
     }
 
-    struct Seal<'a>(&'a HashMap<u32, ContentLocation>);
-    impl VisitMut for Seal<'_> {
-        fn visit_inline_mut(&mut self, inline: &mut Inline) {
-            match inline {
-                Inline::Link { title, .. } => {
-                    if let Some((_, retained)) = title.as_deref().and_then(primary) {
-                        *title = (!retained.is_empty()).then(|| retained.to_owned());
-                    }
-                }
-                Inline::ExternalLinkContinuation { owner, .. } => {
-                    if let Some(key) = owner.as_deref().and_then(provisional_key) {
-                        *owner = self.0.get(&key).cloned().map(Box::new);
-                    }
-                }
-                _ => {}
-            }
-            visit::walk_inline_mut(self, inline);
-        }
-    }
     Seal(&positions).visit_document_mut(document);
 }
