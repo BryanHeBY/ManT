@@ -1,5 +1,6 @@
 //! Stable document nodes independent from their source parser.
 use crate::{Heading, NodeId};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -26,7 +27,8 @@ pub use inline::{Inline, LinkTarget};
 pub use source::{DocumentSource, SourceFormat, SourceSpan, TextRange, TextSize};
 
 /// A normalized document ready for interactive or textual rendering.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Document {
     /// Parser provenance retained independently from process-protocol metadata.
@@ -61,7 +63,8 @@ impl Document {
 }
 
 /// Parser implementation that produced this normalized document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ParserInfo {
     /// Stable parser implementation name.
@@ -71,7 +74,8 @@ pub struct ParserInfo {
 }
 
 /// Metadata normalized from TH, Dt, and the validated libmandoc result.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentMeta {
     /// Native bibliographic title; Markdown visible titles belong to `Document.heading`.
@@ -104,7 +108,8 @@ pub struct DocumentMeta {
 ///
 /// This is a content subtree, not the native manual category stored in
 /// [`DocumentMeta::manual_section`]. Depth is derived from tree position.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Section {
     /// Unique within one document; consumers must not treat it as a global ID.

@@ -1,6 +1,7 @@
 //! Stable contracts for bounded queries over a linked set of documents.
 
 use crate::coverage::{content_is_complete, default_content_complete};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -74,25 +75,27 @@ pub fn validate_scope_text(value: &str, maximum: usize) -> Result<(), ScopeTextE
 }
 
 /// One logical document selector before catalog resolution.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocumentSelector {
     /// Unqualified name or complete catalog path.
-    #[schemars(length(min = 1, max = MAX_DOCUMENT_SELECTOR_CHARS))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_DOCUMENT_SELECTOR_CHARS)))]
     pub selector: String,
     /// Optional configured Markdown source for an unqualified selector.
-    #[schemars(length(min = 1, max = MAX_SOURCE_SELECTOR_CHARS))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_SOURCE_SELECTOR_CHARS)))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// Optional exact-first native category query for an unqualified selector;
     /// an absent single-digit main category permits alphabetic extensions.
-    #[schemars(length(min = 1, max = MAX_MANUAL_SECTION_CHARS))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_MANUAL_SECTION_CHARS)))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manual_section: Option<String>,
 }
 
 /// Bounded traversal applied after resolving the initial documents.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocumentTraversal {
     /// Follow typed links to other registered documents.
@@ -103,7 +106,7 @@ pub struct DocumentTraversal {
     /// Omission selects [`DEFAULT_SCOPE_DEPTH`] when [`Self::follow_links`] is
     /// true. The field is invalid when link traversal is disabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(max = 32))]
+    #[cfg_attr(feature = "schema", schemars(range(max = 32)))]
     pub max_depth: Option<u16>,
     /// Optional maximum number of distinct documents, including roots.
     ///
@@ -111,7 +114,7 @@ pub struct DocumentTraversal {
     /// [`Self::follow_links`] is true. The field is invalid when link traversal
     /// is disabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 1, max = 256))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 256)))]
     pub max_documents: Option<u32>,
 }
 
@@ -142,11 +145,12 @@ pub const fn default_scope_document_limit() -> u32 {
 }
 
 /// Initial documents and the link policy used to expand them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocumentScope {
     /// Ordered initial documents. The first one is the initial TUI page.
-    #[schemars(length(min = 1, max = 16))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 16)))]
     #[serde(deserialize_with = "crate::request_wire::objects")]
     pub documents: Vec<DocumentSelector>,
     /// Deterministic outbound-link traversal policy.
@@ -156,7 +160,8 @@ pub struct DocumentScope {
 }
 
 /// Exact schema marker for a scope-query request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ScopeRequestSchema {
     /// Version 0.14 of the pre-stable scope-query request.
     #[serde(rename = "mant.scope-request/v0.14")]
@@ -169,7 +174,8 @@ impl ScopeRequestSchema {
 }
 
 /// Query projection supported over a document set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -180,7 +186,7 @@ pub enum ScopeQueryView {
     /// Collect independent evidence across loaded documents.
     Explain {
         /// Documented name, full form, exact entry ID/path, or bounded literal.
-        #[schemars(length(min = 1, max = MAX_SEMANTIC_ENTRY_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_SEMANTIC_ENTRY_CHARS)))]
         entry: String,
         /// Global result pagination and copied-content budget.
         #[serde(default)]
@@ -190,7 +196,7 @@ pub enum ScopeQueryView {
     /// Search visible or generated-Markdown text over the complete scope.
     Search {
         /// Literal or regular-expression search pattern.
-        #[schemars(length(min = 1, max = MAX_SEARCH_PATTERN_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_SEARCH_PATTERN_CHARS)))]
         pattern: String,
         /// Pattern language.
         #[serde(default)]
@@ -209,11 +215,11 @@ pub enum ScopeQueryView {
         word: bool,
         /// Neighboring rendered lines included around a match.
         #[serde(default)]
-        #[schemars(range(max = 100))]
+        #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
         context_lines: u16,
         /// Global maximum number of matching line groups returned.
         #[serde(default = "default_search_limit")]
-        #[schemars(range(min = 1, max = 10000))]
+        #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 10000)))]
         limit: u32,
         /// Global number of matching line groups skipped.
         #[serde(default)]
@@ -222,9 +228,10 @@ pub enum ScopeQueryView {
 }
 
 /// Native request for a bounded multi-document query.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:scope-request:v0.14"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:scope-request:v0.14")))]
 pub struct ScopeQueryRequest {
     /// Exact request schema discriminator.
     pub schema: ScopeRequestSchema,
@@ -237,7 +244,8 @@ pub struct ScopeQueryRequest {
 crate::request_wire::request_object!(ScopeQueryRequest, ScopeRequestSchema, scope: DocumentScope, ScopeQueryView);
 
 /// Exact schema marker for a resolved scope query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ScopeQuerySchema {
     /// Version 0.14 of the pre-stable scope-query result.
     #[serde(rename = "mant.scope-query/v0.15")]
@@ -250,7 +258,8 @@ impl ScopeQuerySchema {
 }
 
 /// Typed cross-document edge retained in a resolved scope.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DocumentEdgeKind {
     /// A relative Markdown link inside one registered namespace.
@@ -260,7 +269,8 @@ pub enum DocumentEdgeKind {
 }
 
 /// Traversal bound that excluded an outbound logical link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TraversalLimit {
     /// The maximum number of followed link edges was reached.
@@ -276,7 +286,8 @@ pub enum TraversalLimit {
 ///
 /// A frontier retains the logical selector rather than requiring a resolved
 /// address: resolving a target may itself exceed the requested bound.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentFrontier {
     /// Address containing the excluded link.
@@ -290,7 +301,8 @@ pub struct DocumentFrontier {
 }
 
 /// One resolved edge in source order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentEdge {
     /// Address containing the link.
@@ -302,7 +314,8 @@ pub struct DocumentEdge {
 }
 
 /// One distinct document in breadth-first traversal order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ScopedDocument {
     /// Stable logical document identity.
@@ -318,7 +331,8 @@ pub struct ScopedDocument {
 }
 
 /// A seed or typed link that could not be resolved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UnresolvedDocument {
     /// Referring document, omitted for an initial selector.
@@ -331,7 +345,8 @@ pub struct UnresolvedDocument {
 }
 
 /// Logical graph produced before applying a projection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedDocumentScope {
     /// Original normalized scope request.
@@ -353,7 +368,8 @@ pub struct ResolvedDocumentScope {
 }
 
 /// A bounded outbound scan that could not establish the complete edge set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopeReferenceLimit {
     /// Loaded logical source document, never a host filesystem path.
@@ -366,7 +382,8 @@ pub struct ScopeReferenceLimit {
 }
 
 /// One document's search hits inside a globally paginated scope result.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopedSearchDocument {
     /// Stable logical document identity.
@@ -416,7 +433,8 @@ impl<'de> Deserialize<'de> for ScopedSearchDocument {
 }
 
 /// Globally paginated search over a resolved document scope.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopeSearch {
     /// Normalized search configuration.
@@ -470,7 +488,8 @@ impl<'de> Deserialize<'de> for ScopeSearch {
 }
 
 /// One readable document's contribution to the evidence result.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopedExplanation {
     /// Declaration context pool for evidence with this document index.
@@ -543,7 +562,8 @@ impl<'de> Deserialize<'de> for ScopedExplanation {
 }
 
 /// One global evidence record with an explicit source-report reference.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopedExplanationEvidence {
     /// Zero-based index into this explanation's documents, not the scope graph.
@@ -553,7 +573,8 @@ pub struct ScopedExplanationEvidence {
 }
 
 /// One per-document projection failure that does not invalidate other results.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ScopedQueryFailure {
     /// Stable logical document identity.
@@ -563,7 +584,8 @@ pub struct ScopedQueryFailure {
 }
 
 /// Projection result carried by a scope-query response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -584,7 +606,8 @@ pub enum ScopeQueryResult {
 
 /// Global evidence page over a resolved scope. Source loading failures/frontier
 /// remain in `ScopeQueryResponse.scope`, independently of this normal outcome.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopeExplanation {
     /// Normative global category/BFS/source ordering.
@@ -613,9 +636,10 @@ pub struct ScopeExplanation {
 }
 
 /// Complete bounded multi-document response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:scope-query:v0.15"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:scope-query:v0.15")))]
 pub struct ScopeQueryResponse {
     /// Exact response schema discriminator.
     pub schema: ScopeQuerySchema,

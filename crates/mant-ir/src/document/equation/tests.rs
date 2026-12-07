@@ -385,6 +385,7 @@ fn standalone_block_and_inline_decoding_check_cached_projection() {
     assert!(serde_json::from_value::<crate::Inline>(inline).is_ok());
 }
 
+#[cfg(feature = "schema")]
 #[test]
 fn schema_carries_closed_fields_and_local_shape_conditions() {
     let schema = serde_json::to_value(schemars::schema_for!(EquationExpression)).unwrap();

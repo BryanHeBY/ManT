@@ -1,5 +1,6 @@
 //! Optional navigation facts emitted by the same authoritative content walk.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,9 +11,8 @@ use crate::{
 };
 
 /// Kind of the original typed link, before any destination lookup.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReferenceTargetType {
     /// Registered Markdown document reference.
@@ -88,7 +88,8 @@ impl Default for NavigationScanOptions {
 }
 
 /// Exact destination in an already loaded document, not a readable selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",

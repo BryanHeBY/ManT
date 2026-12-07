@@ -11,6 +11,7 @@ use mant_ir::{
     Diagnostic, DocumentAddress, EntryKind, Inline, NameCase, NodeId, SourceSpan, ValueDomain,
 };
 pub use matches::*;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 pub use support::*;
@@ -27,12 +28,13 @@ pub const MAX_EXPLANATION_RELATIONS: usize = 4096;
 pub const MAX_EXPLANATION_RELATION_DEPTH: usize = 32;
 
 /// Request-local semantic pagination and materialization controls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationOptions {
     /// Maximum evidence records on this page (default 50, maximum 256).
     #[serde(default = "default_explanation_limit")]
-    #[schemars(range(min = 1, max = 256))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 256)))]
     pub limit: u32,
     /// Number of owners skipped in global class-then-source order.
     #[serde(default)]
@@ -40,7 +42,7 @@ pub struct ExplanationOptions {
     /// Aggregate JSON byte budget for original facts, match previews and bodies.
     /// Oversized bodies are omitted atomically, with location retained for reads.
     #[serde(default = "default_explanation_content_bytes")]
-    #[schemars(range(min = 1, max = 4_194_304))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 4_194_304)))]
     pub content_bytes: u32,
 }
 impl Default for ExplanationOptions {
@@ -64,11 +66,12 @@ pub const fn default_explanation_content_bytes() -> u32 {
 }
 
 /// A literal evidence request, not executable syntax or a unique selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationQuery {
     /// Documented name, complete form, exact owner coordinate, or bounded literal.
-    #[schemars(length(min = 1, max = 512))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 512)))]
     pub entry: String,
     /// Semantic result and content pagination, independent of MCP character paging.
     #[serde(default)]
@@ -76,7 +79,8 @@ pub struct ExplanationQuery {
 }
 
 /// Exact marker for the independent explanation result contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ExplanationSchema {
     /// v0.14 explanation family.
     #[serde(rename = "mant.explanation/v0.15")]
@@ -88,7 +92,8 @@ impl ExplanationSchema {
 }
 
 /// A normal result outcome, independent of pagination and source coverage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ExplanationOutcome {
     /// At least one supporting owner was found before pagination.
@@ -98,7 +103,8 @@ pub enum ExplanationOutcome {
 }
 
 /// Why this owner is included. Multiple bases do not duplicate its content.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -184,7 +190,8 @@ impl<'de> Deserialize<'de> for EvidenceBasis {
 }
 
 /// Original semantic facts and forms; no executable argument grammar is implied.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationEntry {
     /// Source-neutral role.
@@ -208,7 +215,8 @@ pub struct ExplanationEntry {
 }
 
 /// One independently addressable evidence owner.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 // Independent payload omissions can coexist; they are not exclusive states.
 #[allow(clippy::struct_excessive_bools)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -269,7 +277,8 @@ impl ExplanationEvidence {
 }
 
 /// Original content copied for one evidence owner, not a navigation selection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ExplanationContent {
     /// Physical owner stored once because nested selected contexts also use
@@ -354,9 +363,10 @@ impl<'de> Deserialize<'de> for ExplanationContent {
 }
 
 /// One readable document's independently collected explanation evidence.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:explanation:v0.15"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:explanation:v0.15")))]
 pub struct QueryExplanation {
     /// Source-qualified context shared by the direct owners on this page.
     pub supports: Vec<ExplanationSupport>,
@@ -403,7 +413,8 @@ pub struct QueryExplanation {
 }
 
 /// Independent reasons that a bounded explanation may omit material.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationTruncation {
     /// Collection hit its matching-owner budget.

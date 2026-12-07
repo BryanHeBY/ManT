@@ -1,8 +1,8 @@
 //! Offline process schema presentation, independent of enabled execution capabilities.
 
-use crate::{
-    CLI_PROTOCOL_VERSION, arguments::SchemaContract, error::Failure, presentation::render_json,
-};
+#[cfg(feature = "schema")]
+use crate::arguments::SchemaContract;
+use crate::{CLI_PROTOCOL_VERSION, error::Failure, presentation::render_json};
 use mant_protocol::{
     CatalogSchema, DocumentSchema, ExcerptSchema, OutlineSchema, QuerySchema, RequestSchema,
     ScopeQuerySchema, ScopeRequestSchema, SearchSchema,
@@ -46,6 +46,7 @@ pub(crate) fn render_protocol_description(pretty: bool) -> Result<String, Failur
     )
 }
 
+#[cfg(feature = "schema")]
 pub(crate) fn render_schema(contract: SchemaContract, pretty: bool) -> Result<String, Failure> {
     match contract {
         SchemaContract::Doctor => render_json(&mant_protocol::doctor_report_json_schema(), pretty),

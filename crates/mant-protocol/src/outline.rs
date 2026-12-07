@@ -1,6 +1,7 @@
 //! Stable contracts for lightweight query outlines and selected excerpts.
 
 use crate::coverage::{content_is_complete as is_true, default_content_complete as default_true};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -12,7 +13,8 @@ use mant_ir::{
 use crate::{ContentSelector, NodePath, Producer, coverage::validate_coverage_summary};
 
 /// Exact schema marker for a query outline response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum OutlineSchema {
     /// Version 0.14 of the pre-stable outline protocol.
     #[serde(rename = "mant.outline/v0.14")]
@@ -25,7 +27,8 @@ impl OutlineSchema {
 }
 
 /// Semantic entry material included beneath structural outline nodes.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -43,7 +46,7 @@ pub enum EntryProjection {
     /// Include entries of the selected kinds and the ancestors needed to reach them.
     Kinds {
         /// Semantic categories retained by the projection.
-        #[schemars(length(min = 1, max = 9))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 9)))]
         kinds: Vec<EntryKind>,
     },
 }
@@ -98,9 +101,10 @@ impl From<OutlineDetail> for EntryProjection {
 }
 
 /// A block-free tree used to discover selectable query content.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:outline:v0.14"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:outline:v0.14")))]
 pub struct QueryOutline {
     /// Exact response schema discriminator.
     pub schema: OutlineSchema,
@@ -177,11 +181,12 @@ impl<'de> Deserialize<'de> for QueryOutline {
 }
 
 /// One cross-document reference declared by a semantic entry term.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryDocumentTarget {
     /// Visible term text associated with this destination.
-    #[schemars(length(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub label: String,
     /// Source-authored logical reference.
     pub reference: DocumentReference,
@@ -194,7 +199,8 @@ pub struct EntryDocumentTarget {
 }
 
 /// Resolved value space accepted by one semantic entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -215,13 +221,14 @@ pub enum EntryValueDomain {
         #[serde(skip_serializing_if = "Option::is_none")]
         address: Option<DocumentAddress>,
         /// Accepted semantic categories in the referenced document.
-        #[schemars(length(min = 1, max = 9))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 9)))]
         entry_kinds: Vec<EntryKind>,
     },
 }
 
 /// One uniquely addressable node in a query outline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -354,7 +361,8 @@ impl OutlineNode {
 }
 
 /// Exact schema marker for selected query content.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ExcerptSchema {
     /// Version 0.14 of the pre-stable excerpt protocol.
     #[serde(rename = "mant.excerpt/v0.15")]
@@ -367,9 +375,10 @@ impl ExcerptSchema {
 }
 
 /// One or more independently selected nodes from a complete query.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:excerpt:v0.15"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:excerpt:v0.15")))]
 pub struct QueryExcerpt {
     /// Exact response schema discriminator.
     pub schema: ExcerptSchema,
@@ -438,7 +447,8 @@ impl<'de> Deserialize<'de> for QueryExcerpt {
 }
 
 /// One selected document node together with its location in the complete outline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -542,7 +552,8 @@ impl ExcerptSelection {
 }
 
 /// Complete logical location of one addressable document node.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OutlineTrail {
     /// Ordered ancestors from the document root to the direct parent.
@@ -567,7 +578,8 @@ impl OutlineTrail {
 }
 
 /// Compact ancestor identity attached to an excerpt selection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OutlineReference {
     /// Canonical structural outline path.
@@ -579,7 +591,8 @@ pub struct OutlineReference {
 }
 
 /// Compact typed identity for the terminal node in an [`OutlineTrail`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",

@@ -22,6 +22,7 @@ fn check<T: DeserializeOwned>(valid: &Value, invalid: &Value) {
 
 #[test]
 fn reference_values_follow_published_object_shapes() {
+    #[cfg(feature = "schema")]
     for schema in [
         schemars::schema_for!(ReferenceProjection),
         schemars::schema_for!(ReferenceInventory),

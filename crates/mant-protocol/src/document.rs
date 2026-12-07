@@ -3,11 +3,13 @@
 use mant_ir::{
     Block, Diagnostic, Document as IrDocument, DocumentMeta, DocumentSource, ParserInfo, Section,
 };
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Exact schema marker for a normalized structured document response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum DocumentSchema {
     /// Version 0.14 of the pre-stable structured-document protocol.
     #[serde(rename = "mant.document/v0.15")]
@@ -20,7 +22,8 @@ impl DocumentSchema {
 }
 
 /// Publishing implementation and parser identities recorded in a response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Producer {
     /// Publishing implementation name.
@@ -33,7 +36,8 @@ pub struct Producer {
 }
 
 /// Parser implementation recorded at the process boundary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Engine {
     /// Parser implementation name.
@@ -79,7 +83,8 @@ impl<'de> Deserialize<'de> for Engine {
 }
 
 /// Serializable v0.14 envelope around `ManT`'s protocol-independent document IR.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     rename_all = "camelCase",
     deny_unknown_fields,
@@ -113,7 +118,8 @@ pub struct DocumentResponse {
 // The wire reader checks the equation text compatibility projection before
 // handing a document to any consumer. Its parsed structure remains the only
 // authority even when a JSON producer supplies both fields.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DocumentResponseUnchecked {
     /// Exact response schema discriminator.

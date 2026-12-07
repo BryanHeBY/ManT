@@ -1,4 +1,5 @@
 //! Response-relative matching facts and ordinary display bindings.
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +15,8 @@ pub const MAX_EXPLANATION_FRAGMENTS: usize = 32;
 pub const MAX_EXPLANATION_POSITIONS: usize = 1024;
 
 /// One documented name that actually matched under the owner's case policy.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationNameMatch {
     /// Exact authored spelling, usable even when entry metadata is absent.
@@ -24,7 +26,8 @@ pub struct ExplanationNameMatch {
 }
 
 /// One complete authored form that actually matched during collection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationFormMatch {
     /// Snapshot-local ordinal in the original owner's forms, not a durable ID
@@ -37,7 +40,8 @@ pub struct ExplanationFormMatch {
 }
 
 /// An actual identity match, referencing this evidence's outline fields.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ExplanationIdentityField {
     /// The exact outline node ID matched.
@@ -47,7 +51,8 @@ pub enum ExplanationIdentityField {
 }
 
 /// One ordinary name binding, independent of whether that name matched a query.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationNameBinding {
     /// Index into this response's `entry.names` (never an absent entry).
@@ -58,7 +63,8 @@ pub struct ExplanationNameBinding {
 
 /// One whole occurrence, with independent complete projections per target domain.
 /// An unavailable or omitted domain is empty; a partial name is never retained.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationOccurrence {
     /// Original binding-occurrence ordinal (zero for a complete form match).
@@ -71,7 +77,8 @@ pub struct ExplanationOccurrence {
 }
 
 /// Half-open Unicode scalar offsets in returned `entry.forms[formIndex]`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationFormRange {
     /// Index into the forms actually returned in this entry's metadata.
@@ -88,7 +95,8 @@ pub use mant_ir::ContentBlockStep as ExplanationBlockStep;
 
 /// Half-open Unicode scalar offsets rooted in this response's original body.
 /// The path does not reference the full source document or a preview window.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",

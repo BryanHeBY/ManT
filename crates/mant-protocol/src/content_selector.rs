@@ -3,6 +3,7 @@
 use std::{fmt, str::FromStr};
 
 use mant_ir::{NodeId, OutlinePath, is_normalized_node_id};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -12,19 +13,20 @@ use crate::NodePath;
 ///
 /// Paths are snapshot-relative: after edits a still-valid path can denote a
 /// different owner. Neither variant provides cross-call stale detection.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ContentSelector {
     /// Exact canonical structural path, including `root` and tldr path `0`.
     Path {
         /// A path returned by the selected document's outline.
-        #[schemars(length(min = 1, max = 512))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 512)))]
         path: NodePath,
     },
     /// Exact canonical content ID, not an authored fragment or semantic name.
     Id {
         /// An ID returned by the selected document's outline.
-        #[schemars(length(min = 1, max = 512))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 512)))]
         id: NodeId,
     },
 }

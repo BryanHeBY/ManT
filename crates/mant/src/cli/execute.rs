@@ -124,6 +124,7 @@ fn execute(
     match command {
         Command::Help(help) => Ok(help),
         Command::ProtocolVersion { pretty } => schema_output::render_protocol_description(pretty),
+        #[cfg(feature = "schema")]
         Command::Schema { contract, pretty } => schema_output::render_schema(contract, pretty),
         Command::Catalog {
             query,

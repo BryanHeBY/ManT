@@ -1,10 +1,12 @@
 //! Resolved block origins and leading boundary geometry.
 use super::super::is_zero_u16;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Presentation hints retained from roff but optional for semantic outputs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutHint {
     /// Signed terminal-cell displacement from the actual parent's content

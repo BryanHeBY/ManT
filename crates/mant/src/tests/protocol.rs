@@ -113,6 +113,7 @@ fn protocol_results_are_stable_json_documents_without_optional_capabilities() {
     assert_eq!(diagnostics.len(), 0);
 }
 
+#[cfg(feature = "schema")]
 #[test]
 fn generated_schemas_are_json_only_and_side_effect_free() {
     let host = FakeHost::new();

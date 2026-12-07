@@ -1,5 +1,6 @@
 //! Typed content roots and their exact, bounded wire representation.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +10,8 @@ pub const MAX_CONTENT_DEPTH: usize = 256;
 pub const MAX_CONTENT_LOCATION_BYTES: usize = 8 * 1024;
 
 /// A checked transition through block arrays and their containing items/cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ContentBlockStep {
     /// One ordinary list item's block array.
@@ -70,7 +72,8 @@ impl<'de> Deserialize<'de> for ContentBlockStep {
 }
 
 /// Inline root within the addressed final block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -121,9 +124,8 @@ impl<'de> Deserialize<'de> for ContentInlineRoot {
 /// An empty inline path denotes the whole inline root; a link occurrence always
 /// uses a nonempty path to its actual `Inline::Link`. Source bytes, visible
 /// scalar ranges and terminal cells are not represented by this type.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ContentLocation {
     /// Original visible document heading, not native bibliographic metadata.

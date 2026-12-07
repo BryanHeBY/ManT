@@ -165,6 +165,7 @@ fn self_manual_covers_every_public_clap_option_and_alias() {
             feature = "roff",
             feature = "tui",
             feature = "pager",
+            feature = "schema",
             feature = "mcp",
             feature = "update"
         )),

@@ -31,12 +31,13 @@ pkg-fmt = "zip"
 all-features = true
 
 [features]
-default = ["roff", "zstd", "tui", "pager", "mcp", "update"]
+default = ["roff", "zstd", "tui", "pager", "schema", "mcp", "update"]
 roff = ["mant-engine/roff", "mant-ui?/native-link-layout"]
 zstd = ["roff", "mant-engine/zstd"]
 tui = ["dep:mant-ui", "dep:ratatui", "dep:crossterm", "dep:arboard", "dep:base64", "dep:signal-hook"]
 pager = ["dep:crossterm", "dep:crossbeam-channel", "dep:parking_lot", "dep:regex", "dep:textwrap", "dep:thiserror", "dep:signal-hook"]
-mcp = ["dep:rmcp", "dep:rmcp-macros", "dep:tokio"]
+schema = ["mant-ir/schema", "mant-protocol/schema", "dep:schemars"]
+mcp = ["schema", "dep:rmcp", "dep:rmcp-macros", "dep:tokio"]
 update = ["mant-sources/update"]
 
 [dependencies]
@@ -52,8 +53,8 @@ regex = { version = "^1", optional = true }
 textwrap = { version = "~0.16", default-features = false, features = ["unicode-width"], optional = true }
 thiserror = { version = "^2", optional = true }
 ratatui = { workspace = true, optional = true }
-mant-ir = { path = "../mant-ir", version = "^0.14.1" }
-mant-protocol = { path = "../mant-protocol", version = "^0.14.0" }
+mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }
+mant-protocol = { path = "../mant-protocol", version = "^0.14.0", default-features = false }
 mant-render = { path = "../mant-render", version = "^0.15.0" }
 mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false }
 mant-engine = { path = "../mant-engine", version = "^0.15.0", default-features = false }
@@ -63,7 +64,7 @@ mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features
 mant-ui = { path = "../mant-ui", version = "^0.14.1", optional = true }
 rmcp = { workspace = true, optional = true }
 rmcp-macros = { workspace = true, optional = true }
-schemars.workspace = true
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, optional = true }

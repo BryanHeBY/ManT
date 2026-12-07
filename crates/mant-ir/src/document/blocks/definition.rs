@@ -1,6 +1,7 @@
 //! Definition owners and their separate semantic and presentation facts.
 use super::{Block, Inline, LayoutHint, SourceSpan};
 use crate::EntryFacts;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -9,7 +10,8 @@ pub use body::DefinitionBodyRef;
 
 /// Displayed terms share a description containing arbitrary blocks.
 /// Sharing that content does not establish behavioral equivalence of the terms.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DefinitionItem {
     /// Original term-and-description owner span, not its containing list.
@@ -39,7 +41,8 @@ pub struct DefinitionItem {
 /// The semantic source of truth is [`HeadBodyRelation`]; the column-valued
 /// fields are pre-resolved hints for fixed-width terminal presentation and
 /// must not drive structure decisions in other renderers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DefinitionLayout {
     /// Preferred first-body alignment when the item shares a separated row.
@@ -71,7 +74,8 @@ pub struct DefinitionLayout {
 
 /// Source-neutral row and word-boundary facts.
 /// Column hints never override a joined word boundary.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",
@@ -116,7 +120,8 @@ impl<'de> Deserialize<'de> for HeadBodyRelation {
 }
 
 /// Word boundary at a shared definition head/body seam.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DefinitionWordBoundary {
     /// The accepted head and body are adjacent; add no synthetic cells.
@@ -127,7 +132,8 @@ pub enum DefinitionWordBoundary {
 
 /// Preferred alignment for only the first body row of a shared definition.
 /// Hard/wrapped continuations and later blocks use their own body origins.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DefinitionBodyAlignment {
     /// Follow the final head row, with only the resolved minimum gap.

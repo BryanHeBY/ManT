@@ -3,11 +3,14 @@ use super::{
     EquationAtomRole, EquationExpression, EquationFont, EquationKind, EquationOperandScope,
     EquationOperator,
 };
+#[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
+#[cfg(feature = "schema")]
 use std::borrow::Cow;
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     remote = "EquationExpression",
     rename_all = "camelCase",
@@ -46,6 +49,7 @@ impl<'de> Deserialize<'de> for EquationExpression {
     }
 }
 
+#[cfg(feature = "schema")]
 impl JsonSchema for EquationExpression {
     fn schema_name() -> Cow<'static, str> {
         "EquationExpression".into()

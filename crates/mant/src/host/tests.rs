@@ -25,6 +25,7 @@ fn invoke(host: &SystemHost, arguments: &[&str], input: &str) -> (u8, String, St
 fn offline_commands_and_invalid_inputs_do_not_capture_a_system_snapshot() {
     for (args, input, success) in [
         (vec!["--help"], "", true),
+        #[cfg(feature = "schema")]
         (vec!["--schema", "request"], "", true),
         (vec!["--protocol-version"], "", true),
         (vec!["--unknown"], "", false),

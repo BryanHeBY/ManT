@@ -1,5 +1,6 @@
 //! Versioned contracts for discovering locally available documents.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +12,8 @@ use crate::{SearchCase, SearchSyntax};
 pub const MAX_CATALOG_PATTERN_CHARS: usize = 4096;
 
 /// Exact schema marker for a local document catalog.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum CatalogSchema {
     /// Version 0.14 of the pre-stable document-catalog protocol.
     #[serde(rename = "mant.catalog/v0.14")]
@@ -24,7 +26,8 @@ impl CatalogSchema {
 }
 
 /// Optional family filter for catalog discovery.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum CatalogDocumentKind {
     /// Registered Markdown documents.
@@ -34,11 +37,12 @@ pub enum CatalogDocumentKind {
 }
 
 /// Bounded filtering and pagination shared by CLI, TUI, and MCP discovery.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CatalogQuery {
     /// Optional name or catalog-path pattern.
-    #[schemars(length(min = 1, max = MAX_CATALOG_PATTERN_CHARS))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_CATALOG_PATTERN_CHARS)))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
     /// Pattern language used by [`Self::pattern`].
@@ -58,7 +62,7 @@ pub struct CatalogQuery {
     pub manual_section: Option<String>,
     /// Maximum rows returned after filtering.
     #[serde(default = "default_catalog_limit")]
-    #[schemars(range(min = 1, max = 10000))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 10000)))]
     pub limit: u32,
     /// Number of matching rows skipped before collecting results.
     #[serde(default)]
@@ -81,7 +85,8 @@ impl Default for CatalogQuery {
 }
 
 /// One catalog row identified entirely by logical names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSummary {
     /// Stable logical document identity.
@@ -93,7 +98,8 @@ pub struct DocumentSummary {
 /// `scope_total` is counted after applying the document-family, source, and
 /// manual-section selectors but before applying the name pattern. It lets a
 /// consumer distinguish an empty match set from an unindexed query scope.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogCoverage {
     /// Documents inside the selected scope before name matching.
@@ -122,9 +128,10 @@ impl DocumentSummary {
 }
 
 /// Deterministically ordered page of discoverable local documents.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[schemars(extend("$id" = "urn:mant:catalog:v0.14"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:catalog:v0.14")))]
 pub struct DocumentCatalog {
     /// Exact response schema discriminator.
     pub schema: CatalogSchema,

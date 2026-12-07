@@ -361,6 +361,7 @@ fn validator_rechecks_every_mutated_inline_owner_instead_of_trusting_constructio
     );
 }
 
+#[cfg(feature = "schema")]
 #[test]
 fn schema_publishes_the_hint_count_and_signed_displacement_bounds() {
     let layout_schema = serde_json::to_value(schemars::schema_for!(InlineLayout)).unwrap();

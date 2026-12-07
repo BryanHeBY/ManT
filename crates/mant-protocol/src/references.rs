@@ -5,11 +5,13 @@ use mant_ir::{
     ContentLocation, ContentReveal, DocumentAddress, LinkTarget, ReferenceScanReport,
     ReferenceScanStop,
 };
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Whether reference facts are omitted, counted, or materialized.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReferenceProjectionMode {
     /// Do not traverse reference content.
@@ -22,7 +24,8 @@ pub enum ReferenceProjectionMode {
 }
 
 /// Independent reference selection policy; entry filtering never changes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceProjection {
     /// Projection mode.
@@ -81,7 +84,8 @@ impl ReferenceProjection {
 }
 
 /// Why bounded traversal could not inspect all selected source content.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReferenceLimitReason {
     /// Shared work-unit ceiling.
@@ -112,7 +116,8 @@ impl From<ReferenceScanStop> for ReferenceLimitReason {
 }
 
 /// Coverage is independent of target-set precision and returned-page truncation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceCoverageStatus {
     /// Every selected content root was traversed.
@@ -127,7 +132,8 @@ pub enum ReferenceCoverageStatus {
 }
 
 /// Accounted work and actual content coverage for one scan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceCoverage {
     /// Charged traversal and optional validation steps.
@@ -157,7 +163,8 @@ impl ReferenceCoverage {
 }
 
 /// Precision of an occurrence or distinct-target count.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceCount {
     /// A complete count of the selected population.
@@ -178,7 +185,8 @@ pub enum ReferenceCount {
 }
 
 /// Why a requested quantity has no observation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReferenceUnknownReason {
     /// The caller selected references=none.
@@ -190,7 +198,8 @@ pub enum ReferenceUnknownReason {
 }
 
 /// A return-page cap, not a scan-coverage claim.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReferencePageLimit {
     /// Requested occurrence limit.
@@ -204,7 +213,8 @@ pub enum ReferencePageLimit {
 }
 
 /// A bounded page over original link occurrences in source order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferencePage {
     /// Requested selected-occurrence offset.
@@ -218,7 +228,8 @@ pub struct ReferencePage {
 }
 
 /// Validation state of optional original form bindings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceAssociation {
     /// No attached semantic owner or no recorded forms.
@@ -238,7 +249,8 @@ pub enum ReferenceAssociation {
 }
 
 /// Fragment facts permitted before a target document is loaded.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum UnloadedFragment {
     /// Original target did not specify a fragment.
@@ -248,7 +260,8 @@ pub enum UnloadedFragment {
 }
 
 /// Fragment outcome in an actually loaded target snapshot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum LoadedFragment {
     /// Original target did not specify a fragment.
@@ -267,7 +280,8 @@ pub enum LoadedFragment {
 }
 
 /// Staged resolution; locating an address never implies loading or validating it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ReferenceResolution {
     /// External/email targets are not probed.
@@ -302,7 +316,8 @@ pub enum ReferenceResolution {
 }
 
 /// One occurrence, not a grouped or deduplicated navigation row.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceRecord {
     /// Snapshot-local location of the original `Inline::Link`.
@@ -325,7 +340,8 @@ pub struct ReferenceRecord {
 }
 
 /// Independent reference output embedded alongside an outline's content tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReferenceInventory {
     /// Effective request policy.

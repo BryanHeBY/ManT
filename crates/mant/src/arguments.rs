@@ -319,6 +319,7 @@ pub(crate) enum Command {
     ProtocolVersion {
         pretty: bool,
     },
+    #[cfg(feature = "schema")]
     Schema {
         contract: SchemaContract,
         pretty: bool,
@@ -699,13 +700,14 @@ struct Cli {
     protocol_version: bool,
 
     /// Print a generated JSON Schema contract, including single- or multi-document requests and results.
-    #[arg(
+    #[cfg_attr(feature = "schema", arg(
         long,
         value_name = "CONTRACT",
         value_enum,
         conflicts_with_all = capabilities::argument_ids(["man_section", "outline", "node", "search", "format"]),
         help_heading = "Integration"
-    )]
+    ))]
+    #[cfg_attr(not(feature = "schema"), arg(skip))]
     schema: Option<SchemaContract>,
 
     /// Serve read-only manual queries through the MCP stdio transport.

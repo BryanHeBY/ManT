@@ -1,4 +1,5 @@
 //! Borrowed semantic owners and references into their authoritative content.
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -33,7 +34,8 @@ impl Block {
 }
 
 /// A direct inline container within an entry owner.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum EntryInlineRoot {
     /// One native definition term (zero-based).
@@ -49,7 +51,8 @@ pub enum EntryInlineRoot {
 }
 
 /// A checked slice of the final IR, never an offset into original source bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryContentSlice {
     /// Direct owner container.
@@ -63,7 +66,8 @@ pub struct EntryContentSlice {
 }
 
 /// An authored form projected from ordered content slices rather than a template.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryForm {
     /// Source-order pieces of this form; empty or invalid forms are rejected.
@@ -125,7 +129,8 @@ impl EntryForms<'_> {
 }
 
 /// Why a producer recognized a documented name; not a confidence score.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EntryNameEvidence {
     /// An explicit source-format semantic mark.
@@ -137,7 +142,8 @@ pub enum EntryNameEvidence {
 }
 
 /// A name's occurrences in the owner's displayed forms.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryNameBinding {
     /// Zero-based index in `EntryFacts.names`, not a global identity.

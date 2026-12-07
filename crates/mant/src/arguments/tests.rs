@@ -7,9 +7,11 @@ use mant_protocol::{
     SearchSyntax,
 };
 
+#[cfg(feature = "schema")]
+use super::SchemaContract;
 use super::{
-    ColorMode, Command, DisplayMode, LoadPolicy, OutputOptions, QueryFormat, QuerySource,
-    SchemaContract, parse, parse_process, requested_color,
+    ColorMode, Command, DisplayMode, LoadPolicy, OutputOptions, QueryFormat, QuerySource, parse,
+    parse_process, requested_color,
 };
 
 mod manual_coverage;

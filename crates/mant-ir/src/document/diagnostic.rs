@@ -1,10 +1,12 @@
 //! Source-neutral findings and their explicit coverage effects.
 use super::SourceSpan;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Recoverable parser or IR validation finding attached to the document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Diagnostic {
     /// Severity of the finding.
@@ -24,7 +26,8 @@ pub struct Diagnostic {
 
 /// Producer-declared effect of a finding on document coverage.
 /// This is not a measure of rendering fidelity or proof of exhaustive recall.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DiagnosticImpact {
     /// This finding leaves both semantic and visible-content coverage intact.
@@ -55,7 +58,8 @@ pub fn semantics_complete(diagnostics: &[Diagnostic]) -> bool {
 }
 
 /// Severity reported by the parser without turning useful output into failure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DiagnosticLevel {
     /// Non-semantic source style issue.

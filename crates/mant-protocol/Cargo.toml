@@ -12,9 +12,13 @@ keywords = ["man", "markdown", "schema", "protocol", "mcp"]
 categories = ["data-structures", "text-processing"]
 include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**"]
 
+[features]
+default = ["schema"]
+schema = ["mant-ir/schema", "dep:schemars"]
+
 [dependencies]
-mant-ir = { path = "../mant-ir", version = "^0.14.0" }
-schemars.workspace = true
+mant-ir = { path = "../mant-ir", version = "^0.14.0", default-features = false }
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 
 [dev-dependencies]

@@ -1,4 +1,5 @@
 //! Source-neutral semantic facts attached to authoritative content owners.
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +9,8 @@ use crate::{EntryForm, EntryKind, EntryNameBinding, NodeId, ValueDomain};
 ///
 /// Facts never replace content. Indexes validate their references against that
 /// owner and can omit rejected fields without deleting or reparenting it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EntryFacts {
     /// Exact name occurrences within explicit displayed forms.
@@ -37,7 +39,8 @@ pub struct EntryFacts {
 }
 
 /// Matching policy for semantic names, independent of document provenance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum NameCase {
     /// Exact Unicode scalar spelling.

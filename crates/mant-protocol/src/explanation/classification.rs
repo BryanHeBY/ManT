@@ -1,10 +1,12 @@
 //! Shared evidence ordering, per-class accounting and literal preview coordinates.
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Mutually exclusive owner category, in normative presentation/page order.
 /// This is a source-evidence distinction, not a confidence or relevance score.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EvidenceClass {
     /// A semantic owner with an exact name, complete form or identity match.
@@ -39,7 +41,8 @@ impl EvidenceClass {
 }
 
 /// Fixed explanation ordering; no legacy/source-only ordering mode exists.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EvidenceOrder {
     /// Class, resolved-document BFS position, then original IR owner/block order.
@@ -48,7 +51,8 @@ pub enum EvidenceOrder {
 }
 
 /// Collected lower-bound total and the count returned on the current page.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EvidenceCount {
     /// Collected owners before pagination (not exhaustive recall).
@@ -58,7 +62,8 @@ pub struct EvidenceCount {
 }
 
 /// Fixed four-class counts. Each column sums to the response total/returned.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EvidenceCounts {
     /// Direct semantic matches.
@@ -103,7 +108,8 @@ impl EvidenceCounts {
 }
 
 /// One representative literal window, not a replacement IR block or a summary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExplanationPreview {
     /// Final IR coordinate rooted at "root" or "sections/sN[/sN...]";

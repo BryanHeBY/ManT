@@ -1,3 +1,4 @@
+#![cfg(feature = "schema")]
 //! Locks the structural wire contract independently from `mant-ir` evolution.
 
 use mant_protocol::{

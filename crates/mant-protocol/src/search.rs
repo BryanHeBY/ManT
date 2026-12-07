@@ -1,6 +1,7 @@
 //! Stable request and response contracts for structure-aware document search.
 
 use crate::coverage::{content_is_complete, default_content_complete};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,8 @@ use crate::{OutlineTrail, coverage::validate_coverage_summary};
 pub const DEFAULT_SEARCH_LIMIT: u32 = 100;
 
 /// Pattern language used for one search.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchSyntax {
     /// Match the pattern as ordinary text.
@@ -23,7 +25,8 @@ pub enum SearchSyntax {
 }
 
 /// Case-folding policy applied when compiling the matcher.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchCase {
     /// Ignore case distinctions.
@@ -36,7 +39,8 @@ pub enum SearchCase {
 }
 
 /// Text representation searched while Markdown remains the coordinate basis.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchScope {
     /// Search the text visible after parsing `ManT`'s generated `CommonMark`.
@@ -47,11 +51,12 @@ pub enum SearchScope {
 }
 
 /// Normalized search configuration echoed in a search response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SearchQuery {
     /// Literal or regular-expression search pattern.
-    #[schemars(length(min = 1, max = 4096))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 4096)))]
     pub pattern: String,
     /// Pattern language.
     #[serde(default)]
@@ -67,11 +72,11 @@ pub struct SearchQuery {
     pub word: bool,
     /// Neighboring rendered lines included around each match.
     #[serde(default)]
-    #[schemars(range(max = 100))]
+    #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub context_lines: u16,
     /// Maximum number of matching line groups returned.
     #[serde(default = "default_search_limit")]
-    #[schemars(range(min = 1, max = 10000))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 10000)))]
     pub limit: u32,
     /// Number of matching line groups skipped before collection.
     #[serde(default)]
@@ -85,7 +90,8 @@ pub const fn default_search_limit() -> u32 {
 }
 
 /// Exact schema marker for structure-aware search results.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum SearchSchema {
     /// Version 0.14 of the pre-stable search protocol.
     #[serde(rename = "mant.search/v0.14")]
@@ -98,7 +104,8 @@ impl SearchSchema {
 }
 
 /// Markdown contract used as the coordinate space for every search format.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum MarkdownSchema {
     /// Version 2 explicitly declares the mathematical coordinate projection.
     #[serde(rename = "mant.markdown/v2")]
@@ -106,7 +113,8 @@ pub enum MarkdownSchema {
 }
 
 /// Formula representation in the canonical, visible-text coordinate space.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderMath {
     /// Readable formulas preserve the symbols matched by visible-text search.
@@ -114,7 +122,8 @@ pub enum SearchRenderMath {
 }
 
 /// Canonical render format used for search coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderFormat {
     /// Generated `CommonMark` text.
@@ -122,7 +131,8 @@ pub enum SearchRenderFormat {
 }
 
 /// Amount of the query included in the coordinate-bearing render.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchRenderScope {
     /// Complete query document, including optional tldr content.
@@ -130,7 +140,8 @@ pub enum SearchRenderScope {
 }
 
 /// Description of the deterministic document whose Markdown coordinates are reported.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRender {
     /// Formula representation to select when reproducing these coordinates.
@@ -142,23 +153,24 @@ pub struct SearchRender {
     /// Portion of the query represented by the render.
     pub scope: SearchRenderScope,
     /// First valid human-readable line number.
-    #[schemars(range(min = 1, max = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 1)))]
     pub line_base: u8,
     /// First valid human-readable column number.
-    #[schemars(range(min = 1, max = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 1)))]
     pub column_base: u8,
     /// Total rendered line count.
     pub line_count: u32,
 }
 
 /// Complete, paginatable search result returned to agents and scripts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     rename_all = "camelCase",
     deny_unknown_fields,
     try_from = "QuerySearchUnchecked"
 )]
-#[schemars(extend("$id" = "urn:mant:search:v0.14"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:search:v0.14")))]
 pub struct QuerySearch {
     /// Exact response schema discriminator.
     pub schema: SearchSchema,
@@ -200,7 +212,8 @@ pub struct QuerySearch {
 
 // A retained diagnostic proves loss even when an absent summary defaults to
 // true. A false summary remains valid after bounded transports omit details.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct QuerySearchUnchecked {
     schema: SearchSchema,
@@ -246,19 +259,20 @@ impl TryFrom<QuerySearchUnchecked> for QuerySearch {
 }
 
 /// One rendered line or line span containing one or more exact occurrences.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     /// One-based line-group number in the unpaginated result set.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub ordinal: u32,
     /// Complete logical location of the nearest addressable node.
     pub outline: OutlineTrail,
     /// Exact matcher occurrences on this rendered line or line span.
-    #[schemars(length(min = 1, max = 256))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 256)))]
     pub occurrences: Vec<SearchOccurrence>,
     /// Total exact matcher occurrences represented by this line group.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub occurrence_count: u32,
     /// Whether [`Self::occurrences`] omits exact ranges to remain bounded.
     pub occurrences_truncated: bool,
@@ -273,7 +287,8 @@ pub struct SearchHit {
 }
 
 /// One exact matcher occurrence in the canonical Markdown render.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchOccurrence {
     /// Exact text consumed by the matcher.
@@ -281,16 +296,17 @@ pub struct SearchOccurrence {
     /// Location in the deterministic full Markdown render.
     pub markdown: SearchMarkdownRange,
     /// Exact ranges within the anchor-free Markdown lines used for presentation.
-    #[schemars(length(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub line_ranges: Vec<SearchLineRange>,
 }
 
 /// One exact occurrence fragment within an anchor-free rendered Markdown line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchLineRange {
     /// One-based line number in the deterministic full Markdown render.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub line: u32,
     /// Inclusive zero-based UTF-8 byte offset within the presented Markdown line.
     pub start_byte: u32,
@@ -299,7 +315,8 @@ pub struct SearchLineRange {
 }
 
 /// Half-open byte range plus one-based human coordinates in full Markdown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchMarkdownRange {
     /// Inclusive zero-based UTF-8 byte offset.
@@ -307,25 +324,26 @@ pub struct SearchMarkdownRange {
     /// Exclusive zero-based UTF-8 byte offset.
     pub end_byte: u64,
     /// One-based starting line.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub start_line: u32,
     /// One-based starting column.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub start_column: u32,
     /// One-based ending line.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub end_line: u32,
     /// One-based exclusive ending column.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub end_column: u32,
 }
 
 /// One rendered Markdown line surrounding a match.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchContextLine {
     /// One-based line number in the deterministic Markdown render.
-    #[schemars(range(min = 1))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub line: u32,
     /// Complete rendered line without its newline terminator.
     pub text: String,

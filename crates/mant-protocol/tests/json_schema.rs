@@ -1,3 +1,4 @@
+#![cfg(feature = "schema")]
 //! Verifies that the discoverable contracts are generated from Rust types.
 
 use mant_protocol::{

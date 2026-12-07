@@ -35,6 +35,7 @@ fn scoped_explanation_evidence_requires_an_object() {
 
 #[test]
 fn scope_graph_and_response_require_objects() {
+    #[cfg(feature = "schema")]
     for schema in [
         schemars::schema_for!(DocumentScope),
         schemars::schema_for!(ScopedDocument),

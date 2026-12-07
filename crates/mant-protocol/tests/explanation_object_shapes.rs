@@ -21,6 +21,7 @@ fn check<T: DeserializeOwned>(valid: &Value, invalid: &Value) {
 
 #[test]
 fn evidence_types_follow_their_object_schemas() {
+    #[cfg(feature = "schema")]
     for schema in [
         schemars::schema_for!(EvidenceCount),
         schemars::schema_for!(EvidenceCounts),

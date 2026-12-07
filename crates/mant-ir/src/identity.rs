@@ -2,6 +2,7 @@
 
 use std::{borrow::Borrow, fmt, ops::Deref};
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -21,9 +22,8 @@ pub const AMBIGUOUS_FRAGMENT_ALIAS: &str = "ir.ambiguous-fragment-alias";
 /// punctuation. Producers retain that spelling here while assigning the
 /// target a separate normalized internal identity. Shared validation rejects
 /// empty, whitespace-containing, and control-containing aliases.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(transparent)]
 pub struct FragmentAlias(String);
 
@@ -83,9 +83,8 @@ impl fmt::Display for FragmentAlias {
 ///
 /// Lowering layers normalize these values; [`crate::validate_document`] reports
 /// any invalid value introduced through deserialization or custom producers.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(transparent)]
 pub struct NodeId(String);
 

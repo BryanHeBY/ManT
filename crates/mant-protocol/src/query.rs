@@ -1,21 +1,27 @@
 //! Query envelope combining one structured input with optional tldr content.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use mant_ir::{ResolvedContent, TldrDocument};
 
 use crate::{
-    ContentSelector, DocumentAddress, DocumentResponse, EntryProjection,
+    ContentSelector, DocumentAddress, DocumentResponse, EntryProjection, SearchCase, SearchScope,
+    SearchSyntax, default_search_limit,
+};
+#[cfg(feature = "schema")]
+use crate::{
     MAX_DOCUMENT_SELECTOR_CHARS, MAX_MANUAL_SECTION_CHARS, MAX_SEMANTIC_ENTRY_CHARS,
-    MAX_SOURCE_SELECTOR_CHARS, SearchCase, SearchScope, SearchSyntax, default_search_limit,
+    MAX_SOURCE_SELECTOR_CHARS,
 };
 
 /// Maximum outline selectors accepted by one focused read request.
 pub const MAX_NODE_SELECTORS: usize = 16;
 
 /// Exact schema marker for a complete `ManT` query result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum QuerySchema {
     /// Query envelope built around `mant.document/v0.15`.
     #[serde(rename = "mant.query/v0.15")]
@@ -28,7 +34,8 @@ impl QuerySchema {
 }
 
 /// Exact schema marker for a native query request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum RequestSchema {
     /// Query and projection request accepted through `--request-json`.
     #[serde(rename = "mant.request/v0.14")]
@@ -41,7 +48,8 @@ impl RequestSchema {
 }
 
 /// Source selected by one public query request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -53,15 +61,15 @@ pub enum QueryInput {
     /// priority-zero native-manual baseline.
     Document {
         /// Hierarchical catalog path or unqualified component-suffix selector.
-        #[schemars(length(min = 1, max = MAX_DOCUMENT_SELECTOR_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_DOCUMENT_SELECTOR_CHARS)))]
         selector: String,
         /// Optional configured Markdown source. It bypasses root documents and manuals.
-        #[schemars(length(min = 1, max = MAX_SOURCE_SELECTOR_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_SOURCE_SELECTOR_CHARS)))]
         #[serde(skip_serializing_if = "Option::is_none")]
         source: Option<String>,
         /// Optional exact-first native category query. An absent single-digit
         /// main category can select an alphabetic extension; suffixes stay exact.
-        #[schemars(length(min = 1, max = MAX_MANUAL_SECTION_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_MANUAL_SECTION_CHARS)))]
         #[serde(skip_serializing_if = "Option::is_none")]
         manual_section: Option<String>,
     },
@@ -76,7 +84,8 @@ pub enum QueryInput {
 }
 
 /// Parser selected for an explicit physical input.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum InputFormat {
     /// Infer the parser from extension and content conventions.
@@ -89,7 +98,8 @@ pub enum InputFormat {
 }
 
 /// Projection requested after loading one complete structured document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -117,14 +127,14 @@ pub enum QueryView {
     /// Return content selected by one or more explicit local node paths or IDs.
     Excerpt {
         /// Ordered selectors resolved by the engine.
-        #[schemars(length(min = 1, max = MAX_NODE_SELECTORS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_NODE_SELECTORS)))]
         #[serde(deserialize_with = "crate::request_wire::objects")]
         selectors: Vec<ContentSelector>,
     },
     /// Collect independent semantic and bounded literal evidence.
     Explain {
         /// Documented name, full authored form, exact entry ID/path, or literal support.
-        #[schemars(length(min = 1, max = MAX_SEMANTIC_ENTRY_CHARS))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = MAX_SEMANTIC_ENTRY_CHARS)))]
         entry: String,
         /// Semantic result and original-content budgets.
         #[serde(default)]
@@ -134,7 +144,7 @@ pub enum QueryView {
     /// Search visible document content with bounded pagination.
     Search {
         /// Literal or regular-expression search pattern.
-        #[schemars(length(min = 1, max = 4096))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 4096)))]
         pattern: String,
         /// Pattern language.
         #[serde(default)]
@@ -153,11 +163,11 @@ pub enum QueryView {
         word: bool,
         /// Neighboring rendered lines included around each match.
         #[serde(default)]
-        #[schemars(range(max = 100))]
+        #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
         context_lines: u16,
         /// Maximum number of matches returned.
         #[serde(default = "default_search_limit")]
-        #[schemars(range(min = 1, max = 10000))]
+        #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 10000)))]
         limit: u32,
         /// Number of matching results skipped before collection.
         #[serde(default)]
@@ -166,9 +176,10 @@ pub enum QueryView {
 }
 
 /// Native use-case input. The engine validates semantic constraints before I/O.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:request:v0.14"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:request:v0.14")))]
 pub struct QueryRequest {
     /// Exact request schema discriminator.
     pub schema: RequestSchema,
@@ -181,9 +192,10 @@ pub struct QueryRequest {
 crate::request_wire::request_object!(QueryRequest, RequestSchema, input: QueryInput, QueryView);
 
 /// Versioned full-query result emitted at CLI and request JSON boundaries.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schemars(extend("$id" = "urn:mant:query:v0.15"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:query:v0.15")))]
 pub struct QueryBundle {
     /// Exact response schema discriminator.
     pub schema: QuerySchema,

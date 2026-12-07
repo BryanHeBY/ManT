@@ -14,6 +14,7 @@ mod outline;
 mod query;
 mod references;
 mod request_wire;
+#[cfg(feature = "schema")]
 mod schema;
 mod scope;
 mod search;
@@ -140,6 +141,7 @@ pub use navigation::DocumentOpenTarget;
 pub use outline::*;
 pub use query::*;
 pub use references::*;
+#[cfg(feature = "schema")]
 pub use schema::*;
 pub use scope::*;
 pub use search::*;

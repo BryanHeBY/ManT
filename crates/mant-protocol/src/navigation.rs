@@ -1,5 +1,6 @@
 //! Typed local document-opening data for explicitly authorized interactive hosts.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +12,8 @@ use crate::DocumentAddress;
 /// document must not shadow it, and the UI must not invent a manual section.
 /// Fragment validation is performed against the loaded document before the
 /// interactive host commits a navigation change. MCP never executes this action.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",

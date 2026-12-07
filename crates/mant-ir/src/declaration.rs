@@ -3,6 +3,7 @@ use crate::{
     Block, DefinitionItem, Inline,
     visit::{self, Visit},
 };
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,8 @@ use serde::{Deserialize, Serialize};
 /// the group's context. This never asserts that the members are aliases or
 /// that every sentence applies to every member. The half-open item coordinates
 /// belong to the exact containing list, not a durable or cross-document ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DeclarationGroup {
     /// First declaration, inclusive.

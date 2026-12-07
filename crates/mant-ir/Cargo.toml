@@ -12,9 +12,13 @@ keywords = ["man", "markdown", "ir", "document", "parser"]
 categories = ["data-structures", "text-processing"]
 include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**"]
 
+[features]
+default = ["schema"]
+schema = ["dep:schemars"]
+
 [dependencies]
 unicode-width.workspace = true
-schemars.workspace = true
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 
 [dev-dependencies]

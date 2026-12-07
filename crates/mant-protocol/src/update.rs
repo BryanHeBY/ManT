@@ -1,10 +1,12 @@
 //! Process result contracts for explicit cache mutations.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Exact schema marker for an explicit tldr cache update result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum TldrCacheUpdateSchema {
     /// Version 1 of the tldr cache maintenance result.
     #[serde(rename = "mant.tldr-update/v1")]
@@ -17,7 +19,8 @@ impl TldrCacheUpdateSchema {
 }
 
 /// How an explicit tldr cache refresh changed local state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TldrCacheAction {
     /// A cache did not exist and was cloned.
@@ -27,9 +30,10 @@ pub enum TldrCacheAction {
 }
 
 /// Result of an explicit `mant --update-tldr` operation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[schemars(extend("$id" = "urn:mant:tldr-update:v1"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:tldr-update:v1")))]
 pub struct TldrCacheUpdate {
     /// Exact response schema discriminator.
     pub schema: TldrCacheUpdateSchema,

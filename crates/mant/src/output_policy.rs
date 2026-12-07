@@ -216,6 +216,7 @@ mod tests {
                 vec!["git", "--format", "man", "--display", "pager"],
                 DisplayMode::Pager,
             ),
+            #[cfg(feature = "schema")]
             (vec!["--schema", "all"], DisplayMode::Direct),
             (vec!["--update-docs"], DisplayMode::Direct),
         ] {

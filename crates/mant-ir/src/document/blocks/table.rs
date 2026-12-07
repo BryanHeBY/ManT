@@ -1,6 +1,7 @@
 //! Source-neutral table structure, column preferences and cell boundaries.
 use super::super::is_false;
 use super::Block;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +10,8 @@ mod wire;
 pub use borders::{TableBorderStyle, TableBorders, TableColumnBorder};
 
 /// Source-neutral preferences for measured table columns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ColumnPreferences {
     /// Preferred content widths in display cells. Empty uses measured content.
@@ -65,7 +67,8 @@ impl ColumnPreferences {
 }
 
 /// One logical table row.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableRow {
     /// Structural row role retained independently from cell contents.
@@ -83,7 +86,8 @@ pub struct TableRow {
 }
 
 /// Structural role of one logical table row.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum TableRowKind {
     /// A data row, including an intentionally empty source row.
@@ -109,7 +113,8 @@ impl TableRowKind {
 }
 
 /// Horizontal rule strength for one logical column of a layout-only row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TableRuleCellKind {
     /// A single horizontal rule.
@@ -119,7 +124,8 @@ pub enum TableRuleCellKind {
 }
 
 /// Block-capable table cell with optional layout information.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableCell {
     /// Effective cell content after the producer resolves source rule precedence.
@@ -135,11 +141,11 @@ pub struct TableCell {
     pub break_after: bool,
     /// Number of logical columns occupied by the cell.
     #[serde(default = "one_u32", skip_serializing_if = "is_one_u32")]
-    #[schemars(range(min = 1, max = 4_294_967_295_u32))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 4_294_967_295_u32)))]
     pub column_span: u32,
     /// Number of logical rows occupied by the cell.
     #[serde(default = "one_u32", skip_serializing_if = "is_one_u32")]
-    #[schemars(range(min = 1, max = 4_294_967_295_u32))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 4_294_967_295_u32)))]
     pub row_span: u32,
     /// Requested horizontal alignment, if explicitly known.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -148,12 +154,13 @@ pub struct TableCell {
     /// shrink or wrap the cell at their viewport without changing its body.
     /// This does not select declared-field placement or imply a fixed width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 1, max = 65535))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 65535)))]
     pub preferred_width_columns: Option<u16>,
 }
 
 /// Effective content role of one table cell.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TableCellKind {
     /// Printable data or an ordinary empty cell.
@@ -177,7 +184,8 @@ impl TableCellKind {
 }
 
 /// Horizontal placement of a complete table frame or content within a cell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TableAlignment {
     /// Align content to the left edge.

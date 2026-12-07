@@ -1,12 +1,14 @@
 //! Versioned report contract for read-only installation diagnostics.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::Producer;
 
 /// Exact schema marker for an installation health report.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum DoctorSchema {
     /// Version 1 of the doctor report protocol.
     #[serde(rename = "mant.doctor/v1")]
@@ -14,7 +16,8 @@ pub enum DoctorSchema {
 }
 
 /// Aggregate health derived from every doctor check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DoctorOutcome {
     /// No warning or error was detected.
@@ -26,7 +29,8 @@ pub enum DoctorOutcome {
 }
 
 /// Severity of one stable doctor check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum DoctorCheckStatus {
     /// The checked capability is available and healthy.
@@ -40,7 +44,8 @@ pub enum DoctorCheckStatus {
 }
 
 /// Effective local paths and host identity inspected by `mant --doctor`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorEnvironment {
     /// Rust host operating-system family.
@@ -66,7 +71,8 @@ pub struct DoctorEnvironment {
 }
 
 /// One independently actionable installation check.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorCheck {
     /// Stable machine-readable check identifier.
@@ -87,7 +93,8 @@ pub struct DoctorCheck {
 }
 
 /// Stable counts for one complete doctor run.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorSummary {
     /// Successful checks.
@@ -101,9 +108,10 @@ pub struct DoctorSummary {
 }
 
 /// Complete read-only installation health report.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[schemars(extend("$id" = "urn:mant:doctor:v1"))]
+#[cfg_attr(feature = "schema", schemars(extend("$id" = "urn:mant:doctor:v1")))]
 pub struct DoctorReport {
     /// Exact response schema discriminator.
     pub schema: DoctorSchema,

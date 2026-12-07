@@ -41,6 +41,7 @@ fn removed_display_flags_offer_replacements_without_becoming_aliases() {
     for values in [
         vec!["git", "--display", "direct"],
         vec!["git", "--format", "json", "--display", "direct"],
+        #[cfg(feature = "schema")]
         vec!["--schema", "all", "--display", "direct"],
     ] {
         assert!(parse(&args(&values)).is_ok());

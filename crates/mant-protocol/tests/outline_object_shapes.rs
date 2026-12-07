@@ -65,6 +65,7 @@ fn entry_summary_arrays_are_rejected() {
 
 #[test]
 fn outline_types_require_published_objects() {
+    #[cfg(feature = "schema")]
     for schema in [
         schemars::schema_for!(OutlineTrail),
         schemars::schema_for!(OutlineReference),

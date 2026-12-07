@@ -1,11 +1,13 @@
 //! Ordinary list markers, source owners and item boundary facts.
 use super::{Block, SourceSpan};
 use crate::EntryFacts;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Marker behavior of an ordinary list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ListKind {
     /// Unordered list with bullets.
@@ -86,7 +88,8 @@ impl ListKind {
 }
 
 /// A list item contains blocks so nested lists and displays remain intact.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListItem {
     /// Item boundary geometry, independent of content and semantic facts.
@@ -106,7 +109,8 @@ pub struct ListItem {
 /// Resolved list-item boundary. Absent spacing inherits list compactness;
 /// explicit zero is tight, while larger requests precede the whole marker and
 /// body, including items beginning with displays or other non-paragraph blocks.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListItemLayout {
     /// Blank rows before this item; missing/null inherits list compactness.

@@ -1,5 +1,6 @@
 //! Author-specified table edges, independent of terminal glyphs and theme.
 use super::TableRow;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +9,8 @@ use serde::{Deserialize, Serialize};
 /// Grid edges follow logical cells: covered span interiors have no edge.
 /// Explicit authored rule rows remain separate table content, rather than
 /// being duplicated by a grid edge at the same boundary.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableBorders {
     /// Stroke of the complete outside frame, if requested.
@@ -48,7 +50,8 @@ impl TableBorders {
 }
 
 /// One or two parallel strokes; glyphs, color and occupied cells are consumer choices.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TableBorderStyle {
     /// A single stroke.
@@ -90,11 +93,12 @@ impl TableBorderStyle {
 }
 
 /// A row-local vertical edge at a zero-based logical column boundary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableColumnBorder {
     /// Boundary in `0..=columnCount`, independent of display-cell widths.
-    #[schemars(range(min = 0, max = 4_294_967_295_u32))]
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = 4_294_967_295_u32)))]
     pub column: u32,
     /// Requested edge stroke, combined with defaults using the stronger value.
     pub style: TableBorderStyle,

@@ -9,6 +9,7 @@ pub(super) const fn enabled(feature: &str) -> bool {
         b"roff" => cfg!(feature = "roff"),
         b"tui" => cfg!(feature = "tui"),
         b"pager" => cfg!(feature = "pager"),
+        b"schema" => cfg!(feature = "schema"),
         b"mcp" => cfg!(feature = "mcp"),
         b"update" => cfg!(feature = "update"),
         _ => false,
@@ -21,6 +22,7 @@ pub(super) fn argument_ids<const N: usize>(ids: [&'static str; N]) -> Vec<&'stat
     ids.into_iter()
         .filter(|id| match *id {
             "manual" | "man_section" => enabled("roff"),
+            "schema" => enabled("schema"),
             "mcp" => enabled("mcp"),
             "update_docs" | "update_tldr" | "prune_docs" | "dry_run" => enabled("update"),
             _ => true,
@@ -41,8 +43,10 @@ pub(super) fn usage() -> String {
         "mant --find <PATTERN> [FILTERS]",
         "mant --request-json [--format <FORMAT>] [--compact]",
         "mant --doctor [--format <text|json>] [--compact]",
-        "mant --schema <CONTRACT> [--compact]",
     ]);
+    if enabled("schema") {
+        lines.push("mant --schema <CONTRACT> [--compact]");
+    }
     if enabled("update") {
         lines.extend([
             "mant --update-docs [--compact]",

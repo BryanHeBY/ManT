@@ -16,9 +16,8 @@ pub use views::{
 };
 
 /// Source-neutral role of one mathematical expression.
-#[derive(
-    serde::Deserialize, serde::Serialize, schemars::JsonSchema, Clone, Copy, Debug, Eq, PartialEq,
-)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EquationKind {
     /// Number, variable, operator, function or literal mathematical atom.
@@ -38,17 +37,8 @@ pub enum EquationKind {
 }
 
 /// Proven mathematical role of a text atom, independently from its font.
-#[derive(
-    serde::Deserialize,
-    serde::Serialize,
-    schemars::JsonSchema,
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    PartialEq,
-)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EquationAtomRole {
     /// No reliable role classification is available.
@@ -77,17 +67,8 @@ impl EquationAtomRole {
 }
 
 /// Operation boundary retained by an opaque mathematical payload.
-#[derive(
-    serde::Deserialize,
-    serde::Serialize,
-    schemars::JsonSchema,
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    PartialEq,
-)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EquationOperandScope {
     /// No additional grouping is required by the payload itself.
@@ -108,9 +89,8 @@ impl EquationOperandScope {
 }
 
 /// Resolved mathematical font presentation; independent from atom roles.
-#[derive(
-    serde::Deserialize, serde::Serialize, schemars::JsonSchema, Clone, Copy, Debug, Eq, PartialEq,
-)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EquationFont {
     /// Inherited/default font.
@@ -126,9 +106,8 @@ pub enum EquationFont {
 }
 
 /// Mathematical operator relating explicitly ordered operands.
-#[derive(
-    serde::Deserialize, serde::Serialize, schemars::JsonSchema, Clone, Copy, Debug, Eq, PartialEq,
-)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum EquationOperator {
     /// No mathematical operation.

@@ -37,7 +37,10 @@ fn help_groups_the_public_query_surface() {
     assert_eq!(help.contains("--dry-run"), cfg!(feature = "update"));
     assert!(help.contains("--source <SOURCE>"));
     assert!(help.contains("--protocol-version"));
-    assert!(help.contains("--schema <CONTRACT>"));
+    assert_eq!(
+        help.contains("--schema <CONTRACT>"),
+        cfg!(feature = "schema")
+    );
     assert_eq!(help.contains("--mcp"), cfg!(feature = "mcp"));
     assert!(help.contains("--explain <ENTRY>"));
     assert!(help.contains("--search <PATTERN>"));
@@ -201,10 +204,14 @@ fn doctor_is_offline_read_only_and_supports_stable_json() {
     assert_eq!(status("tldr.cache"), "warning");
     assert!(!data_root.exists(), "doctor must not create the data root");
 
-    let schema = run(&["--schema", "doctor", "--compact"]);
-    assert!(schema.status.success());
-    let schema: serde_json::Value = serde_json::from_slice(&schema.stdout).expect("doctor schema");
-    assert_eq!(schema["$id"], "urn:mant:doctor:v1");
+    #[cfg(feature = "schema")]
+    {
+        let schema = run(&["--schema", "doctor", "--compact"]);
+        assert!(schema.status.success());
+        let schema: serde_json::Value =
+            serde_json::from_slice(&schema.stdout).expect("doctor schema");
+        assert_eq!(schema["$id"], "urn:mant:doctor:v1");
+    }
 
     fs::remove_dir_all(home).expect("doctor cleanup");
 }

@@ -144,27 +144,30 @@ fn parses_long_option_actions_without_ad_hoc_subcommands() {
         parse(&args(&["--protocol-version", "--compact"])).expect("version"),
         Command::ProtocolVersion { pretty: false }
     );
-    assert_eq!(
-        parse(&args(&["--schema", "request", "--compact"])).expect("schema"),
-        Command::Schema {
-            contract: SchemaContract::Request,
-            pretty: false,
-        }
-    );
-    assert_eq!(
-        parse(&args(&["--schema", "doctor"])).expect("doctor schema"),
-        Command::Schema {
-            contract: SchemaContract::Doctor,
-            pretty: true,
-        }
-    );
-    assert_eq!(
-        parse(&args(&["--schema", "tldr-update"])).expect("tldr update schema"),
-        Command::Schema {
-            contract: SchemaContract::TldrUpdate,
-            pretty: true,
-        }
-    );
+    #[cfg(feature = "schema")]
+    {
+        assert_eq!(
+            parse(&args(&["--schema", "request", "--compact"])).expect("schema"),
+            Command::Schema {
+                contract: SchemaContract::Request,
+                pretty: false,
+            }
+        );
+        assert_eq!(
+            parse(&args(&["--schema", "doctor"])).expect("doctor schema"),
+            Command::Schema {
+                contract: SchemaContract::Doctor,
+                pretty: true,
+            }
+        );
+        assert_eq!(
+            parse(&args(&["--schema", "tldr-update"])).expect("tldr update schema"),
+            Command::Schema {
+                contract: SchemaContract::TldrUpdate,
+                pretty: true,
+            }
+        );
+    }
     #[cfg(feature = "mcp")]
     assert_eq!(parse(&args(&["--mcp"])).expect("MCP"), Command::Mcp);
 }

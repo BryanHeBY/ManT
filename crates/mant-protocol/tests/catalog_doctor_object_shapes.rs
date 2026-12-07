@@ -23,6 +23,7 @@ fn check<T: DeserializeOwned>(valid: &Value, invalid: &Value) {
 
 #[test]
 fn catalog_objects_and_address_owners_match_wire_schema() {
+    #[cfg(feature = "schema")]
     for schema in [
         schemars::schema_for!(CatalogCoverage),
         schemars::schema_for!(DocumentSummary),

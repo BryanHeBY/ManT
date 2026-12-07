@@ -1,5 +1,6 @@
 //! Owner-local hard-row layout, independent of inline text and annotations.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,8 @@ pub const MAX_ROW_INDENT_COLUMNS: i32 = u16::MAX as i32;
 
 /// Horizontal placement within the available content area of a visual row.
 /// Without a viewport, consumers retain the ordinary left origin.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TextAlignment {
     /// Use the row's resolved left origin.
@@ -41,18 +43,19 @@ impl TextAlignment {
 }
 
 /// An exceptional displacement of one logical hard row within its owner.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RowLayoutHint {
     /// Zero-based owner-local row; never a source or viewport coordinate.
     pub row: u32,
     /// Relative display-cell correction applied to both visual origins.
-    #[schemars(range(min = -65535, max = 65535))]
+    #[cfg_attr(feature = "schema", schemars(range(min = -65535, max = 65535)))]
     pub indent_columns: i32,
     /// Additional correction for this logical row's first visual line only.
     /// Soft-wrap continuations retain their ordinary owner/hanging origin.
     #[serde(default, skip_serializing_if = "zero_indent")]
-    #[schemars(range(min = -65535, max = 65535))]
+    #[cfg_attr(feature = "schema", schemars(range(min = -65535, max = 65535)))]
     pub first_line_indent_columns: i32,
     /// Viewport-relative placement, independent of text and source commands.
     #[serde(default, skip_serializing_if = "left_alignment")]
@@ -84,12 +87,13 @@ impl<'de> Deserialize<'de> for RowLayoutHint {
 
 /// Optional row exceptions attached to a complete inline content root.
 /// Ordinary paragraphs and structural list indentation need no row hints.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct InlineLayout {
     /// Strictly increasing, unique row corrections. Missing rows use zero.
     #[serde(default, skip_serializing_if = "hints_empty")]
-    #[schemars(length(max = 4096))]
+    #[cfg_attr(feature = "schema", schemars(length(max = 4096)))]
     #[serde(serialize_with = "serialize_hints")]
     pub row_hints: Vec<RowLayoutHint>,
 }
@@ -244,7 +248,8 @@ impl<'a> InlineContentRef<'a> {
 }
 
 /// A definition label with its own local row layout and authoritative text.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DefinitionTerm {
     /// Original styled label content; layout is never inserted as text.

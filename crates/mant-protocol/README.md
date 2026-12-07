@@ -106,7 +106,7 @@ Schema rather than copying a shape by hand:
 ```rust
 use mant_protocol::{
     EntryProjection, NATIVE_API_VERSION, QueryInput, QueryRequest, QueryView,
-    RequestSchema, query_request_json_schema,
+    RequestSchema,
 };
 
 let request = QueryRequest {
@@ -125,7 +125,8 @@ let request = QueryRequest {
 
 assert_eq!(NATIVE_API_VERSION, "0.15");
 assert_eq!(request.schema, RequestSchema::V0Dot14);
-let _schema = query_request_json_schema();
+#[cfg(feature = "schema")]
+let _schema = mant_protocol::query_request_json_schema();
 ```
 
 The native query family follows `ManT`'s pre-stable minor release line: `ManT`

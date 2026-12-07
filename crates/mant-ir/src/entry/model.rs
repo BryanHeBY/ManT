@@ -1,12 +1,14 @@
 //! Source-neutral semantic entry index derived from document definitions.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{LinkTarget, NameCase, NodeId};
 
 /// Semantic category used for outline filtering and nested presentation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -100,9 +102,8 @@ impl<'de> Deserialize<'de> for EntryKind {
 }
 
 /// Semantic behavior of one command parameter.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ParameterKind {
     /// Named option or switch such as `-L`, `/?`, or `+r`.
@@ -114,7 +115,8 @@ pub enum ParameterKind {
 }
 
 /// Logical value space accepted by one semantic entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -131,7 +133,7 @@ pub enum ValueDomain {
         /// Source-neutral reference to the document that owns the entries.
         reference: DocumentReference,
         /// Accepted semantic categories in the referenced document.
-        #[schemars(length(min = 1, max = 9))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 9)))]
         entry_kinds: Vec<EntryKind>,
         /// Source position of the relationship declaration, when available.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -140,7 +142,8 @@ pub enum ValueDomain {
 }
 
 /// A source-neutral reference to another locally addressable document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",
@@ -151,21 +154,21 @@ pub enum DocumentReference {
     /// A relative Markdown document in the current registered namespace.
     Document {
         /// Extension-free relative document path.
-        #[schemars(length(min = 1))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
         name: String,
         /// Optional document-local fragment.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
         fragment: Option<String>,
     },
     /// A typed native manual reference.
     Manual {
         /// Manual topic without a section suffix.
-        #[schemars(length(min = 1))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
         name: String,
         /// Native manual category, when source-specified.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1))]
+        #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
         manual_section: Option<String>,
     },
 }
@@ -254,7 +257,8 @@ impl DocumentReference {
 /// The relationship is derived only from a link that wraps term content. A
 /// link in the entry description remains ordinary reference material and does
 /// not change where the semantic entry itself leads.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SemanticDocumentTarget {
     /// Visible term text associated with this destination.
@@ -268,7 +272,8 @@ pub struct SemanticDocumentTarget {
 /// This value is derived from [`EntryFacts`](crate::EntryFacts)
 /// facts in the document tree. It groups selection, presentation, and content
 /// ownership metadata without replacing or merging authoritative content.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SemanticEntry {
     /// Stable document-local semantic identity.
@@ -309,7 +314,8 @@ impl SemanticEntry {
 }
 
 /// Compact coverage metadata for one document scope.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct EntrySummary {
     /// Entries directly owned by the scope.
@@ -324,7 +330,8 @@ pub struct EntrySummary {
 }
 
 /// Number of entries belonging to one semantic category.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct EntryKindCount {
     /// Semantic category being counted.

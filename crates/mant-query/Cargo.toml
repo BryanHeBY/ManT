@@ -19,8 +19,8 @@ all-features = true
 default = []
 
 [dependencies]
-mant-ir = { path = "../mant-ir", version = "^0.14.1" }
-mant-protocol = { path = "../mant-protocol", version = "^0.14.0" }
+mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }
+mant-protocol = { path = "../mant-protocol", version = "^0.14.0", default-features = false }
 mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false }
 grep-matcher.workspace = true
 grep-regex.workspace = true

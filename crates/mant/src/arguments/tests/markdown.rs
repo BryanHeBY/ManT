@@ -42,6 +42,7 @@ fn mathematical_markdown_uses_the_same_policy_for_documents_and_reports() {
             vec!["--list"],
             vec!["--find", "git"],
             vec!["--doctor"],
+            #[cfg(feature = "schema")]
             vec!["--schema", "all"],
             vec!["--protocol-version"],
             #[cfg(feature = "update")]

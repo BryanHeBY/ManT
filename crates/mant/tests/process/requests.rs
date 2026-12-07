@@ -58,6 +58,7 @@ fn default_file_stdin_and_request_outputs_are_text() {
     fs::remove_file(path).expect("remove text fixture");
 }
 
+#[cfg(feature = "schema")]
 #[test]
 fn request_schema_is_discoverable_without_host_state() {
     let output = Command::new(executable())

@@ -22,6 +22,7 @@ fn clap_capability_surface_has_no_dangling_relationships() {
         ("update", "update-tldr", vec!["--update-tldr"]),
         ("update", "prune-docs", vec!["--prune-docs"]),
         ("update", "dry-run", vec!["--prune-docs", "--dry-run"]),
+        ("schema", "schema", vec!["--schema", "all"]),
         ("mcp", "mcp", vec!["--mcp"]),
     ] {
         assert_eq!(flags.contains(&flag), enabled(feature), "{flag}");
@@ -34,7 +35,9 @@ fn clap_capability_surface_has_no_dangling_relationships() {
         vec!["--doctor"],
         vec!["--request-json"],
         vec!["demo", "--preserve-anchors"],
+        #[cfg(feature = "schema")]
         vec!["--schema", "all"],
+        #[cfg(feature = "schema")]
         vec!["--schema", "tldr-update"],
     ] {
         assert!(parses(&args), "{args:?}");
@@ -78,9 +81,15 @@ fn value_enumeration_and_parser_share_the_same_capabilities() {
 
 #[test]
 fn full_build_usage_is_byte_identical_and_partial_usage_omits_unavailable_actions() {
-    if cfg!(all(feature = "roff", feature = "update", feature = "mcp")) {
+    if cfg!(all(
+        feature = "roff",
+        feature = "update",
+        feature = "schema",
+        feature = "mcp"
+    )) {
         assert_eq!(usage(), crate::arguments::CLI_USAGE);
     }
+    assert_eq!(usage().contains("mant --schema"), enabled("schema"));
     assert_eq!(usage().contains("mant --mcp"), enabled("mcp"));
     assert_eq!(usage().contains("mant --update-docs"), enabled("update"));
     assert_eq!(usage().contains("<MAN_SECTION>"), enabled("roff"));

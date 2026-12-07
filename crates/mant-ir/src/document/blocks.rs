@@ -1,5 +1,6 @@
 //! Block nodes and the public facade for semantic item models.
 use super::{EquationExpression, Inline, SourceSpan, is_false};
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -20,7 +21,8 @@ pub use table::{
 };
 
 /// A document block capable of preserving nested manual structures.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",
@@ -101,7 +103,7 @@ pub enum Block {
         /// Must be positive and contain every cell span and layout-rule column.
         /// Absence derives the range from the rows without inventing columns.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 4_294_967_295_u32))]
+        #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 4_294_967_295_u32)))]
         column_count: Option<u32>,
         /// Explicit placement of a content-sized table frame in its parent.
         /// Absence retains automatic flow, whose final cell can use the

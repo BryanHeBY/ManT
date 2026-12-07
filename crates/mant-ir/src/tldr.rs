@@ -1,10 +1,12 @@
 //! Structured tldr content kept distinct from authoritative manual pages.
 
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// One normalized quick reference included in a query bundle.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct TldrDocument {
     /// Page title, normally the command name.
@@ -35,7 +37,8 @@ pub struct TldrDocument {
 }
 
 /// Provenance controls attribution without changing quick-reference rendering.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum TldrOrigin {
     /// Content obtained from the community tldr-pages cache.
@@ -54,7 +57,8 @@ impl TldrOrigin {
 }
 
 /// Human explanation paired with one shell command example.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct TldrExample {
     /// One normalized prose paragraph describing the command example.
@@ -66,7 +70,8 @@ pub struct TldrExample {
 }
 
 /// Styled command fragment used by the TUI to distinguish placeholders.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",

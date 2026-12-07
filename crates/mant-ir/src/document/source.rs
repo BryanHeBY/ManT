@@ -1,9 +1,11 @@
 //! Original-source formats and checked coordinate value types.
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Source format consumed by the normalization engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceFormat {
     /// Traditional man(7) macros.
@@ -15,7 +17,8 @@ pub enum SourceFormat {
 }
 
 /// Original source identity; temporary decompression paths must not appear.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSource {
     /// Syntax family consumed by the parser.
@@ -34,19 +37,9 @@ struct DocumentSourceWire {
 
 /// Zero-based UTF-8 byte offset in the original source.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    Default,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(transparent)]
 pub struct TextSize(u32);
 
@@ -71,7 +64,8 @@ impl TextSize {
 }
 
 /// Half-open UTF-8 byte range (`start..end`) in the original source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct TextRange {
     /// Inclusive start offset.
@@ -139,7 +133,8 @@ impl TextRange {
 ///
 /// Lines and columns are one-based for diagnostics. `byte_range`, when the
 /// parser provides exact offsets, is the canonical machine-facing boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SourceSpan {
     /// Exact half-open byte range, when supplied by the parser.

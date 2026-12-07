@@ -1,13 +1,15 @@
 //! Inline content and typed navigation intent, independent of host actions.
 use super::{EquationExpression, SourceSpan};
 use crate::NodeId;
+#[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::Serialize;
 
 mod wire;
 
 /// Inline content shared by prose, terms, and styled preformatted runs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",
@@ -63,7 +65,10 @@ pub enum Inline {
     /// preserve the text without repeating the link.
     ExternalLinkContinuation {
         /// The authored external destination; only External is valid.
-        #[schemars(schema_with = "external_destination_schema")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "external_destination_schema")
+        )]
         target: LinkTarget,
         /// Exact authored primary in the original complete document.
         ///
@@ -95,6 +100,7 @@ pub enum Inline {
     LineBreak {},
 }
 
+#[cfg(feature = "schema")]
 fn external_destination_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     schemars::json_schema!({
         "type": "object",
@@ -178,7 +184,8 @@ impl Inline {
 /// This enum records navigation intent, not host resolution state. The query
 /// engine resolves [`LinkTarget::Document`] and [`LinkTarget::Manual`] against
 /// the catalog; consumers must not infer equivalent edges from rendered text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(
     tag = "kind",
     rename_all = "kebab-case",

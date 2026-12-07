@@ -46,6 +46,7 @@ fn normalize_command(mut parsed: Cli, color: ColorMode) -> Result<Command, clap:
             pretty: !parsed.compact,
         });
     }
+    #[cfg(feature = "schema")]
     if let Some(contract) = parsed.schema {
         return Ok(Command::Schema {
             contract,
