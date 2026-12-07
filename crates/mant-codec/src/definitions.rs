@@ -51,6 +51,7 @@ pub(crate) fn is_native_field_operator(glyph: char) -> bool {
 
 /// Annotate recognizable definitions and deliver their navigation targets
 /// together with diagnostics from the same recognition pass.
+#[cfg(any(feature = "markdown", test))]
 pub(crate) fn identify_definitions(
     blocks: &mut Vec<Block>,
     sections: &mut [Section],

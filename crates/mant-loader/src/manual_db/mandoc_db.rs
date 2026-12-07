@@ -91,75 +91,86 @@ pub(super) fn parse_mandoc_db_bytes(
     let mut entries = Vec::new();
     for page_index in 0..page_count {
         let record = pages_start + page_index * 20;
-        let names_ptr = read_ptr(data, record)?;
-        let sections_ptr = read_ptr(data, record + 4)?;
-        let _arch_ptr = read_u32_be(data, record + 8)?;
-        let desc_ptr = read_ptr(data, record + 12)?;
-        let files_ptr = read_ptr(data, record + 16)?;
-
-        let Some(files) = read_string_list(data, files_ptr) else {
-            continue;
-        };
-        let Some(first_file) = files.first() else {
-            continue;
-        };
-        // First filename is preceded by a 1-byte form tag (FORM_SRC = 0x01, FORM_CAT = 0x02).
-        if first_file.first().copied() != Some(FORM_SRC) {
-            continue;
-        }
-        let Ok(rel_file) = std::str::from_utf8(&first_file[1..]) else {
-            continue;
-        };
-        let Some(source_path) = resolve_safe_relative(base_dir, rel_file) else {
-            continue;
-        };
-
-        let Some(raw_names) = read_string_list(data, names_ptr) else {
-            continue;
-        };
-        let Some(raw_sections) = read_string_list(data, sections_ptr) else {
-            continue;
-        };
-        let description = read_c_string(data, desc_ptr)
-            .and_then(|bytes| std::str::from_utf8(bytes).ok())
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .map(ToOwned::to_owned);
-
-        let sections: Vec<&str> = raw_sections
-            .iter()
-            .filter_map(|bytes| std::str::from_utf8(bytes).ok())
-            .map(str::trim)
-            .filter(|section| !section.is_empty())
-            .collect();
-        if sections.is_empty() {
-            continue;
-        }
-
-        for raw_name in raw_names {
-            // Each name is preceded by a 1-byte source bitmask.
-            if raw_name.len() < 2 {
-                continue;
-            }
-            let Ok(name) = std::str::from_utf8(&raw_name[1..]) else {
-                continue;
-            };
-            let name = name.trim();
-            if name.is_empty() {
-                continue;
-            }
-            for &section in &sections {
-                entries.push(ManualDbEntry {
-                    name: name.to_owned(),
-                    section: section.to_owned(),
-                    path: source_path.clone(),
-                    manual_root: root.to_path_buf(),
-                    description: description.clone(),
-                });
-            }
-        }
+        parse_mandoc_db_page(root, base_dir, data, record, &mut entries)?;
     }
     Some(entries)
+}
+
+fn parse_mandoc_db_page(
+    root: &Path,
+    base_dir: &Path,
+    data: &[u8],
+    record: usize,
+    entries: &mut Vec<ManualDbEntry>,
+) -> Option<()> {
+    let names_ptr = read_ptr(data, record)?;
+    let sections_ptr = read_ptr(data, record + 4)?;
+    let _arch_ptr = read_u32_be(data, record + 8)?;
+    let desc_ptr = read_ptr(data, record + 12)?;
+    let files_ptr = read_ptr(data, record + 16)?;
+
+    let Some(files) = read_string_list(data, files_ptr) else {
+        return Some(());
+    };
+    let Some(first_file) = files.first() else {
+        return Some(());
+    };
+    // First filename is preceded by a 1-byte form tag (FORM_SRC = 0x01, FORM_CAT = 0x02).
+    if first_file.first().copied() != Some(FORM_SRC) {
+        return Some(());
+    }
+    let Ok(rel_file) = std::str::from_utf8(&first_file[1..]) else {
+        return Some(());
+    };
+    let Some(source_path) = resolve_safe_relative(base_dir, rel_file) else {
+        return Some(());
+    };
+
+    let Some(raw_names) = read_string_list(data, names_ptr) else {
+        return Some(());
+    };
+    let Some(raw_sections) = read_string_list(data, sections_ptr) else {
+        return Some(());
+    };
+    let description = read_c_string(data, desc_ptr)
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(ToOwned::to_owned);
+
+    let sections: Vec<&str> = raw_sections
+        .iter()
+        .filter_map(|bytes| std::str::from_utf8(bytes).ok())
+        .map(str::trim)
+        .filter(|section| !section.is_empty())
+        .collect();
+    if sections.is_empty() {
+        return Some(());
+    }
+
+    for raw_name in raw_names {
+        // Each name is preceded by a 1-byte source bitmask.
+        if raw_name.len() < 2 {
+            continue;
+        }
+        let Ok(name) = std::str::from_utf8(&raw_name[1..]) else {
+            continue;
+        };
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        for &section in &sections {
+            entries.push(ManualDbEntry {
+                name: name.to_owned(),
+                section: section.to_owned(),
+                path: source_path.clone(),
+                manual_root: root.to_path_buf(),
+                description: description.clone(),
+            });
+        }
+    }
+    Some(())
 }
 
 fn resolve_safe_relative(base_dir: &Path, relative: &str) -> Option<PathBuf> {
@@ -179,7 +190,7 @@ fn resolve_safe_relative(base_dir: &Path, relative: &str) -> Option<PathBuf> {
     // Reject unsupported compression suffixes (keep uncompressed, .gz, .zst).
     if rel_path
         .extension()
-        .and_then(|ext| ext.to_str())
+        .and_then(std::ffi::OsStr::to_str)
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "xz" | "bz2" | "lz4"))
     {
         return None;
@@ -297,7 +308,7 @@ mod tests {
             out[row + 16..row + 20].copy_from_slice(&files_ptr.to_be_bytes());
         }
 
-        while out.len() % 4 != 0 {
+        while !out.len().is_multiple_of(4) {
             out.push(0);
         }
         let macros_ptr = out.len() as u32;

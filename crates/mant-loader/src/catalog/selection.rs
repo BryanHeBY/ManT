@@ -90,11 +90,10 @@ impl<'query> PreparedCatalogQuery<'query> {
                 if primary_matched {
                     return Some((0u8, document));
                 }
-                let description_matched = document
-                    .description
-                    .as_deref()
-                    .and_then(|description| matcher.is_match(description.as_bytes()).ok())
-                    .unwrap_or(false);
+                let description_matched =
+                    document.description.as_deref().is_some_and(|description| {
+                        matcher.is_match(description.as_bytes()).unwrap_or(false)
+                    });
                 description_matched.then_some((1u8, document))
             })
             .collect::<Vec<_>>();

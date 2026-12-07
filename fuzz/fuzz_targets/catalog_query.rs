@@ -104,5 +104,7 @@ fn document(index: usize, logical_path: String) -> AvailableDocument {
         path: PathBuf::from(format!("/fuzz/document-{index}")),
         origin,
         source_priority,
+        description: (kind == AvailableDocumentKind::Manual)
+            .then(|| format!("fuzz manual {index}")),
     }
 }

@@ -11,6 +11,7 @@ pub(in crate::definitions) fn option_names(item: &DefinitionItem) -> Vec<String>
     option_names_from_terms(&item.terms)
 }
 
+#[cfg(any(feature = "markdown", test))]
 pub(crate) fn option_names_from_terms(terms: &[impl AsRef<[Inline]>]) -> Vec<String> {
     let mut names = Vec::new();
     for found in option_occurrences_from_terms(terms).into_iter().flatten() {
@@ -21,6 +22,7 @@ pub(crate) fn option_names_from_terms(terms: &[impl AsRef<[Inline]>]) -> Vec<Str
     names
 }
 
+#[cfg(any(feature = "markdown", test))]
 pub(crate) fn option_occurrences_from_terms(
     terms: &[impl AsRef<[Inline]>],
 ) -> Vec<Vec<RecognizedName>> {
@@ -140,6 +142,7 @@ pub(super) fn retain_continued_option_names(
 /// Every non-final segment must be a complete option name: a slash inside an
 /// argument path or assignment RHS must never start a new invocation. Only
 /// the final invocation may carry an argument (validated by the caller).
+#[cfg(any(feature = "markdown", test))]
 pub(crate) fn slash_option_forms(value: &str) -> Option<Vec<&str>> {
     if !value.contains('/') {
         return None;

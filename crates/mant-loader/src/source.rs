@@ -1,6 +1,7 @@
 //! Discovers and resolves local manual sources without invoking a man program.
 
 mod ordering;
+#[cfg(any(not(feature = "manual-scan"), feature = "host-manual-db", test))]
 pub(crate) mod probe;
 mod scan;
 #[cfg(test)]
@@ -84,15 +85,19 @@ pub struct ManualPage {
 
 /// Immutable index shared by discovery, queries and exact manual lookup.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "manual-scan", derive(Default))]
 pub struct ManualIndex {
     roots: Vec<PathBuf>,
     pages: Vec<ManualPage>,
     descriptions: BTreeMap<(String, String), String>,
     database_roots: Vec<PathBuf>,
+    #[cfg(not(feature = "manual-scan"))]
     locale: Option<String>,
+    #[cfg(not(feature = "manual-scan"))]
     section_order: Vec<String>,
 }
 
+#[cfg(not(feature = "manual-scan"))]
 impl Default for ManualIndex {
     fn default() -> Self {
         Self {
@@ -126,10 +131,14 @@ impl ManualIndex {
         section_order: &[String],
     ) -> Self {
         let roots = deduplicate_paths(roots);
-        #[allow(unused_mut)]
+        #[cfg(feature = "host-manual-db")]
         let mut descriptions = BTreeMap::<(String, String), String>::new();
-        #[allow(unused_mut)]
+        #[cfg(not(feature = "host-manual-db"))]
+        let descriptions = BTreeMap::<(String, String), String>::new();
+        #[cfg(feature = "host-manual-db")]
         let mut database_roots = Vec::new();
+        #[cfg(not(feature = "host-manual-db"))]
+        let database_roots = Vec::new();
         #[cfg(any(feature = "manual-scan", feature = "host-manual-db"))]
         let pages = {
             #[cfg(feature = "host-manual-db")]
@@ -151,6 +160,7 @@ impl ManualIndex {
                             manual_root: entry.manual_root,
                         });
                     }
+                    #[cfg(feature = "manual-scan")]
                     continue;
                 }
                 #[cfg(feature = "manual-scan")]
@@ -177,7 +187,9 @@ impl ManualIndex {
             pages,
             descriptions,
             database_roots,
+            #[cfg(not(feature = "manual-scan"))]
             locale: locale.map(ToOwned::to_owned),
+            #[cfg(not(feature = "manual-scan"))]
             section_order: section_order.to_vec(),
         }
     }
@@ -367,17 +379,20 @@ pub fn locate_manual_source_in(
         )
     });
     page.ok_or_else(|| {
-        #[allow(unused_mut)]
-        let mut available_manual_sections = index.available_manual_sections(name);
+        let indexed = index.available_manual_sections(name);
         #[cfg(not(feature = "manual-scan"))]
-        if available_manual_sections.is_empty() {
-            available_manual_sections = probe_available_sections(
+        let available_manual_sections = if indexed.is_empty() {
+            probe_available_sections(
                 &index.roots,
                 index.locale.as_deref(),
                 &index.section_order,
                 name,
-            );
-        }
+            )
+        } else {
+            indexed
+        };
+        #[cfg(feature = "manual-scan")]
+        let available_manual_sections = indexed;
         LocateError::NotFound {
             name: name.to_owned(),
             requested_manual_section: section.map(ToOwned::to_owned),

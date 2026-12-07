@@ -10,13 +10,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(any(not(feature = "manual-scan"), test))]
 use super::{ManualLookupMode, ManualPage};
 
 const PROBE_COMPRESSION_SUFFIXES: [&str; 3] = ["", ".gz", ".zst"];
 
 /// Probe a single manual page directly across `roots` in section, root, and
 /// locale precedence order using bounded `stat` calls.
-#[cfg_attr(feature = "manual-scan", allow(dead_code))]
+#[cfg(any(not(feature = "manual-scan"), test))]
 pub(super) fn probe_manual_page(
     roots: &[PathBuf],
     locale: Option<&str>,
@@ -46,7 +47,7 @@ pub(super) fn probe_manual_page(
 }
 
 /// Probe which sections in `section_order` contain a file for `name`.
-#[cfg_attr(feature = "manual-scan", allow(dead_code))]
+#[cfg(any(not(feature = "manual-scan"), test))]
 pub(super) fn probe_available_sections(
     roots: &[PathBuf],
     locale: Option<&str>,
@@ -73,6 +74,7 @@ fn is_safe_manual_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
 }
 
+#[cfg(any(not(feature = "manual-scan"), test))]
 fn candidate_sections(
     requested: Option<&str>,
     mode: ManualLookupMode,

@@ -59,7 +59,7 @@ pub(super) fn parse_gdbm_bytes(data: &[u8]) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
         OffsetWidth::Bits64 => 8usize,
     };
     if header.dir_size == 0
-        || header.dir_size % entry_size != 0
+        || !header.dir_size.is_multiple_of(entry_size)
         || header.dir_offset.checked_add(header.dir_size)? > data.len()
     {
         return None;
