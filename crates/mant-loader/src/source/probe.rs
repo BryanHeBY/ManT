@@ -308,7 +308,10 @@ mod tests {
                 .is_none(),
                 "must reject {bad:?}"
             );
-            assert!(probe_available_sections(&roots, None, &order, bad).is_empty());
+            assert_eq!(
+                probe_available_sections(&roots, None, &order, bad),
+                Vec::<String>::new()
+            );
         }
     }
 }

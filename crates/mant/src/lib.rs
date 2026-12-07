@@ -74,7 +74,7 @@ mod embedder_tests {
             &mut err,
         );
         assert_eq!(status, 0);
-        assert!(err.is_empty());
+        assert_eq!(err, Vec::<u8>::new());
         assert!(
             String::from_utf8(out)
                 .unwrap()
@@ -100,7 +100,7 @@ mod embedder_tests {
                 &mut err,
             );
             assert_eq!(status, 0);
-            assert!(err.is_empty());
+            assert_eq!(err, Vec::<u8>::new());
             assert!(String::from_utf8(out).unwrap().contains("In-memory run."));
         }
 
@@ -123,7 +123,7 @@ mod embedder_tests {
                 &mut err,
             );
             assert_eq!(status, 0);
-            assert!(err.is_empty());
+            assert_eq!(err, Vec::<u8>::new());
             assert!(String::from_utf8(out).unwrap().contains("builtin"));
         }
     }

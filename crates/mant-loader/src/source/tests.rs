@@ -345,7 +345,7 @@ fn locate_manual_source_in_probes_single_pages_without_recursive_scan() {
     fs::write(root.join("man3/printf.3p"), b"posix placeholder").expect("man3");
 
     let index = ManualIndex::from_roots_with_locale(vec![root.clone()], None);
-    assert!(index.pages().is_empty());
+    assert_eq!(index.pages(), &[]);
 
     let found = locate_manual_source_in(&ManualRequest::query("printf", None), &index)
         .expect("direct probe resolves unqualified page");
