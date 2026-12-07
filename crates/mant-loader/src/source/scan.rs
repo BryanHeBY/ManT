@@ -1,7 +1,13 @@
 //! Local hierarchy scanning, locale precedence, and physical source identity.
 
+#[cfg(any(
+    feature = "manual-scan",
+    test,
+    not(any(feature = "markdown", feature = "manual-extended-paths"))
+))]
+use std::path::Path;
 #[cfg(feature = "manual-scan")]
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs};
 use std::{collections::HashSet, env, path::PathBuf};
 
 #[cfg(feature = "manual-scan")]
@@ -24,8 +30,7 @@ pub(crate) fn deduplicate_paths(paths: impl IntoIterator<Item = PathBuf>) -> Vec
             }
             #[cfg(not(any(feature = "markdown", feature = "manual-extended-paths")))]
             {
-                let _ = path;
-                true
+                !cfg!(windows) || is_valid_windows_manual_path(path)
             }
         })
         .filter_map(|path| {
@@ -37,6 +42,67 @@ pub(crate) fn deduplicate_paths(paths: impl IntoIterator<Item = PathBuf>) -> Vec
         })
         .filter(|path| seen.insert(path.clone()))
         .collect()
+}
+
+#[cfg(any(
+    test,
+    not(any(feature = "markdown", feature = "manual-extended-paths"))
+))]
+fn is_valid_windows_manual_path(path: &Path) -> bool {
+    const MAX_PATH_BYTES: usize = 4096;
+    let raw = path.as_os_str();
+    if raw.is_empty()
+        || raw.len() > MAX_PATH_BYTES
+        || raw.to_string_lossy().chars().any(char::is_control)
+    {
+        return false;
+    }
+    let bytes = raw.as_encoded_bytes();
+    let is_sep = |byte: u8| byte == b'/' || byte == b'\\';
+    let has_disk_root = |slice: &[u8]| {
+        slice.get(..3).is_some_and(|prefix| {
+            prefix[0].is_ascii_alphabetic() && prefix[1] == b':' && is_sep(prefix[2])
+        })
+    };
+    let has_unc_root = |slice: &[u8], start: usize| {
+        let Some(rest) = slice.get(start..) else {
+            return false;
+        };
+        let Some(server_end) = rest.iter().position(|&byte| is_sep(byte)) else {
+            return false;
+        };
+        let server = &rest[..server_end];
+        let share = &rest[server_end + 1..];
+        let share_end = share
+            .iter()
+            .position(|&byte| is_sep(byte))
+            .unwrap_or(share.len());
+        let share = &share[..share_end];
+        !server.is_empty()
+            && !share.is_empty()
+            && !matches!(server, b"." | b".." | b"?")
+            && !matches!(share, b"." | b".." | b"?")
+    };
+    if let Some(rest) = bytes.strip_prefix(b"\\\\?\\") {
+        if rest.contains(&b'/')
+            || rest
+                .split(|&byte| byte == b'\\')
+                .any(|part| part == b"." || part == b"..")
+        {
+            return false;
+        }
+        return has_disk_root(rest) || (rest.starts_with(b"UNC\\") && has_unc_root(bytes, 8));
+    }
+    if has_disk_root(bytes) {
+        return true;
+    }
+    if bytes
+        .get(..2)
+        .is_some_and(|start| start.iter().all(|&byte| is_sep(byte)))
+    {
+        return has_unc_root(bytes, 2);
+    }
+    !bytes.first().is_some_and(|&byte| is_sep(byte)) && !bytes.contains(&b':')
 }
 
 pub(super) fn current_locale() -> Option<String> {
@@ -227,6 +293,41 @@ mod tests {
                 selected
             );
             assert_eq!(locale_priority(root, &root.join(path), None), no_locale);
+        }
+    }
+}
+
+#[cfg(test)]
+mod windows_path_tests {
+    use super::is_valid_windows_manual_path;
+    use std::path::Path;
+
+    #[test]
+    fn windows_path_fallback_rejects_implicit_drive_and_device_roots() {
+        for invalid in [
+            "C:manuals",
+            "/manuals",
+            r"\manuals",
+            r"\\server",
+            r"\\.\pipe\mant",
+        ] {
+            assert!(
+                !is_valid_windows_manual_path(Path::new(invalid)),
+                "must reject {invalid}"
+            );
+        }
+        for valid in [
+            r"C:\manuals",
+            "C:/manuals",
+            r"\\server\share\man",
+            r"\\?\C:\manuals",
+            r"\\?\UNC\server\share\man",
+            "project-man",
+        ] {
+            assert!(
+                is_valid_windows_manual_path(Path::new(valid)),
+                "must accept {valid}"
+            );
         }
     }
 }
