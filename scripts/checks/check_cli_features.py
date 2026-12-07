@@ -38,8 +38,27 @@ IMPLIED_FEATURES = {
     "desktop": {"tui"},
     "mcp": {"schema"},
 }
-MATRIX = [("minimal", set()), *[(name, {name}) for name in sorted(FEATURES)],
-          ("default", FEATURES), ("all", FEATURES)]
+RELEASE_PROFILES = [
+    (
+        "unix-slim-linux",
+        {"roff", "zstd", "host-manual-db", "tldr", "tldr-update", "tui", "pager"},
+    ),
+    (
+        "unix-slim-macos",
+        {"roff", "host-manual-db", "tldr", "tldr-update", "tui", "pager"},
+    ),
+    (
+        "wasm-online",
+        {"roff", "manual-scan", "tldr", "markdown", "tui"},
+    ),
+]
+MATRIX = [
+    ("minimal", set()),
+    *[(name, {name}) for name in sorted(FEATURES)],
+    *RELEASE_PROFILES,
+    ("default", FEATURES),
+    ("all", FEATURES),
+]
 
 
 def require(condition, message):

@@ -224,15 +224,20 @@ host services. Its independent normal/build graph rejects loaders, queries,
 native parsers, source updates and the static pager. Crossterm's own transitive
 event dependencies do not grant this component terminal acquisition authority.
 
-`scripts/checks/check_cli_features.py` runs eight isolated product builds: no default
-features, each of `roff`, `tui`, `pager`, `mcp`, and `update` alone, the default
+`scripts/checks/check_cli_features.py` runs twenty isolated product builds:
+no default features (`minimal`), each of the fourteen orthogonal features
+(`roff`, `zstd`, `host-manual-db`, `manual-scan`, `manual-extended-paths`,
+`markdown`, `markdown-update`, `tldr`, `tldr-update`, `tui`, `desktop`,
+`pager`, `schema`, `mcp`) alone, the three canonical slim/embedded release
+profiles (`unix-slim-linux`, `unix-slim-macos`, `wasm-online`), the default
 product, and all features. It inspects normal/build dependency graphs, exercises
-the actual help and structured input/output boundary, and checks that schemas
-remain complete even when execution capabilities are absent. The minimal case
-also compiles all test targets, guarding imports and regression suites that
-require an optional capability. Native catalog metadata remains discoverable
-without a native parser; reading native content
-must then report the unavailable capability rather than a missing document.
+the actual help and structured input/output boundary, verifies direct
+single-page probing when `manual-scan` is disabled, and checks that schemas
+remain complete when `schema` is enabled even if execution capabilities are
+absent. The minimal case also compiles all test targets, guarding imports and
+regression suites that require an optional capability. Native catalog metadata
+remains discoverable without a native parser; reading native content must then
+report the unavailable capability rather than a missing document.
 The script runs in Linux, macOS and Windows verification, using Python 3's
 standard library (`python3` on Unix, `python` on Windows). It does not replace
 MCP session tests or real terminal recovery tests. Build products and disposable
@@ -240,6 +245,25 @@ probe inputs stay under repository `target/`; user data paths are isolated for
 process probes. Do not run this matrix concurrently with another Cargo gate.
 The packaged-source gate also runs `cargo test -p mant --no-default-features --lib`, so
 the minimal surface cannot depend on files omitted from its published archive.
+
+### Release build profiles
+
+```sh
+# Full edition (Linux, macOS, Windows)
+cargo build --locked --release -p mant
+
+# Unix Native Slim (Linux: includes zstd, excludes mant-sources/network/desktop/schema/mcp)
+cargo build --locked --release -p mant --no-default-features \
+  --features roff,zstd,host-manual-db,tldr,tldr-update,tui,pager
+
+# Unix Native Slim (macOS: excludes zstd-sys as well)
+cargo build --locked --release -p mant --no-default-features \
+  --features roff,host-manual-db,tldr,tldr-update,tui,pager
+
+# WASM Online (for WASI / brush shell embedding)
+cargo build --locked --release -p mant --target wasm32-wasip1 --no-default-features \
+  --features roff,manual-scan,tldr,markdown,tui
+```
 
 `python3 -m scripts.checks.check_libmandoc_features` separately checks thirteen
 isolated native configurations: all eight compatibility combinations, defaults,

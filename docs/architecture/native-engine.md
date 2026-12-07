@@ -125,14 +125,37 @@ AST.
 Source update and prune commands use their own schema-marked maintenance
 reports owned by `mant-sources`; they do not become document protocol variants.
 
-The executable enables `roff`, `tui`, `pager`, `mcp` and `update` by default,
-but each capability can be selected independently. Missing capabilities remove
-their CLI execution switches, not protocol schema variants. Manual inventory is
-read-only metadata and remains available without native parsing. Process startup
-is synchronous; only explicit MCP delivery creates an asynchronous runtime.
-Embedded reader services and immutable document snapshots do not acquire the
-terminal. The host owns reader and pager sessions, restoring their shared
-resource ledger on normal exit, failure, panic and supported Unix signals.
+The executable enables all fourteen orthogonal capabilities by default:
+`roff`, `zstd`, `host-manual-db`, `manual-scan`, `manual-extended-paths`,
+`markdown`, `markdown-update`, `tldr`, `tldr-update`, `tui`, `desktop`,
+`pager`, `schema`, and `mcp`. Each capability can be selected independently
+(with explicit feature implications: `zstd` and `host-manual-db` imply `roff`,
+`markdown-update` implies `markdown`, `tldr-update` implies `tldr`, `desktop`
+implies `tui`, and `mcp` implies `schema`). Missing capabilities remove their
+CLI execution switches, not protocol schema variants.
+
+Three canonical release build profiles share the same codebase:
+
+- **Full (`default`)**: all fourteen features enabled for Linux, macOS, and Windows.
+- **Unix Native Slim**: `roff,host-manual-db,tldr,tldr-update,tui,pager` (plus
+  `zstd` on Linux; omitted on macOS). Disables `manual-extended-paths`,
+  `manual-scan`, `markdown`, `markdown-update`, `desktop`, `schema`, and `mcp`,
+  following strictly native Unix manual path conventions, pure-Rust read-only
+  host manual database readers (`man-db` GDBM `index.db`, `mandoc.db(5)`,
+  plain-text `whatis`), O(1) single-page path probing for un-indexed roots, and
+  OSC 52 clipboard output without pulling `mant-sources`, `toml`, `ureq`, `tar`,
+  `zip`, `schemars`, `rmcp`, `tokio`, or `arboard`.
+- **WASM Online (`wasm32-wasip1`)**: `roff,manual-scan,tldr,markdown,tui` for
+  in-process shell embedders such as `brush`. Uses `libmandoc-rs`'s checked-in
+  `config/wasi.h` memory-only build, `mant-ui` decoupled from `crossterm`, and
+  `mant::run` injectable stdio streams.
+
+Manual inventory is read-only metadata and remains available without native
+parsing. Process startup is synchronous; only explicit MCP delivery creates an
+asynchronous runtime. Embedded reader services and immutable document snapshots
+do not acquire the terminal. The host owns reader and pager sessions, restoring
+their shared resource ledger on normal exit, failure, panic and supported Unix
+signals.
 
 ### Rendering and terminal layout
 
