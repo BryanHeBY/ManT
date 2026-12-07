@@ -9,6 +9,7 @@ use mant_ir::ResolvedContent;
 use mant_protocol::{
     CatalogQuery, DoctorReport, DocumentCatalog, ScopeQueryResponse, TldrCacheUpdate,
 };
+#[cfg(feature = "markdown-update")]
 use mant_sources::{DocumentSourcesPrune, DocumentSourcesUpdate};
 use std::sync::OnceLock;
 
@@ -51,7 +52,9 @@ pub(crate) trait CliHost {
         ))
     }
     fn update_tldr(&self) -> Result<TldrCacheUpdate, Failure>;
+    #[cfg(feature = "markdown-update")]
     fn update_docs(&self) -> Result<DocumentSourcesUpdate, Failure>;
+    #[cfg(feature = "markdown-update")]
     fn prune_docs(&self, dry_run: bool) -> Result<DocumentSourcesPrune, Failure>;
 }
 
@@ -144,30 +147,13 @@ impl CliHost for SystemHost {
         }
     }
 
+    #[cfg(feature = "markdown-update")]
     fn update_docs(&self) -> Result<DocumentSourcesUpdate, Failure> {
-        #[cfg(feature = "markdown-update")]
-        {
-            mant_sources::update_document_sources().map_err(Failure::operational)
-        }
-        #[cfg(not(feature = "markdown-update"))]
-        {
-            Err(Failure::usage(
-                "Markdown source maintenance requires the 'markdown-update' feature",
-            ))
-        }
+        mant_sources::update_document_sources().map_err(Failure::operational)
     }
 
+    #[cfg(feature = "markdown-update")]
     fn prune_docs(&self, dry_run: bool) -> Result<DocumentSourcesPrune, Failure> {
-        #[cfg(feature = "markdown-update")]
-        {
-            mant_sources::prune_document_sources(dry_run).map_err(Failure::operational)
-        }
-        #[cfg(not(feature = "markdown-update"))]
-        {
-            let _ = dry_run;
-            Err(Failure::usage(
-                "Markdown source maintenance requires the 'markdown-update' feature",
-            ))
-        }
+        mant_sources::prune_document_sources(dry_run).map_err(Failure::operational)
     }
 }

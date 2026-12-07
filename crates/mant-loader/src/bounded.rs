@@ -1,4 +1,4 @@
-#![cfg(any(feature = "roff", feature = "markdown", feature = "tldr", test))]
+#![cfg(any(feature = "roff", feature = "markdown", feature = "tldr"))]
 //! Small bounded-I/O primitives shared by local document source families.
 
 use std::io::{self, Read};

@@ -184,6 +184,7 @@ impl CliHost for FakeHost {
         })
     }
 
+    #[cfg(feature = "markdown-update")]
     fn update_docs(&self) -> Result<DocumentSourcesUpdate, Failure> {
         Ok(DocumentSourcesUpdate {
             schema: DocumentSourcesUpdateSchema::V2,
@@ -193,6 +194,7 @@ impl CliHost for FakeHost {
         })
     }
 
+    #[cfg(feature = "markdown-update")]
     fn prune_docs(&self, dry_run: bool) -> Result<DocumentSourcesPrune, Failure> {
         Ok(DocumentSourcesPrune {
             schema: DocumentSourcesPruneSchema::V1,

@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
+#[cfg(feature = "markdown")]
 use mant_sources::{RegisteredDocument, RegisteredDocumentOrigin};
 
+#[cfg(feature = "markdown")]
 use crate::ManualPage;
 
 use mant_protocol::{
@@ -9,9 +11,10 @@ use mant_protocol::{
     SearchSyntax,
 };
 
+#[cfg(feature = "markdown")]
+use super::list_available_documents_from;
 use super::{
-    AvailableDocument, AvailableDocumentKind, AvailableDocumentOrigin,
-    list_available_documents_from, query_available_documents,
+    AvailableDocument, AvailableDocumentKind, AvailableDocumentOrigin, query_available_documents,
 };
 
 #[test]
@@ -139,6 +142,7 @@ fn prepared_catalog_query_reuses_filters_without_loading_or_recompiling() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn merges_both_namespaces_without_hiding_manual_sections() {
     let documents = list_available_documents_from(
         vec![RegisteredDocument {
@@ -189,6 +193,7 @@ fn catalog_pattern_limit_counts_unicode_scalars() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn keeps_shadowed_markdown_candidates_in_fallback_order() {
     let documents = list_available_documents_from(
         vec![
@@ -216,6 +221,7 @@ fn keeps_shadowed_markdown_candidates_in_fallback_order() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn catalog_orders_sources_around_the_native_manual_zero_baseline() {
     let documents = list_available_documents_from(
         vec![

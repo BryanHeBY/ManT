@@ -6,7 +6,7 @@ use mant_protocol::{
     InputFormat, MAX_DOCUMENT_SELECTOR_CHARS, MAX_SOURCE_SELECTOR_CHARS, ScopeTextError,
     validate_scope_text,
 };
-#[cfg(any(feature = "markdown", test))]
+#[cfg(feature = "markdown")]
 use std::io::{self, Read};
 use std::path::Path;
 #[cfg(feature = "markdown")]
@@ -182,13 +182,13 @@ pub(super) struct LoadedManual {
 /// The reader is bounded directly instead of trusting a reported length: a pipe
 /// or character device such as `/dev/zero` reports no size yet streams without
 /// end, so only capping the byte count keeps the read finite.
-#[cfg(any(feature = "markdown", test))]
+#[cfg(feature = "markdown")]
 pub(super) fn read_capped_utf8(reader: impl Read, limit: u64) -> Result<String, String> {
     read_capped_utf8_io(reader, limit).map_err(|error| error.to_string())
 }
 
 /// Read bounded UTF-8 while preserving failures from the underlying reader.
-#[cfg(any(feature = "markdown", test))]
+#[cfg(feature = "markdown")]
 pub(crate) fn read_capped_utf8_io(reader: impl Read, limit: u64) -> io::Result<String> {
     crate::bounded::read_utf8(reader, limit, "Markdown document")
 }

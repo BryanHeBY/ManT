@@ -9,6 +9,7 @@ use std::{
 #[derive(Clone, Copy)]
 pub(super) enum GlobCase {
     Sensitive,
+    #[cfg(any(feature = "manual-extended-paths", test))]
     AsciiInsensitive,
 }
 
@@ -16,6 +17,7 @@ impl GlobCase {
     fn matches(self, left: char, right: char) -> bool {
         match self {
             Self::Sensitive => left == right,
+            #[cfg(any(feature = "manual-extended-paths", test))]
             Self::AsciiInsensitive => left.eq_ignore_ascii_case(&right),
         }
     }

@@ -2,10 +2,28 @@
 
 use crate::{ManualIndex, discover_manual_roots};
 use mant_protocol::{CatalogQuery, DocumentCatalog, MAX_CATALOG_PATTERN_CHARS};
-use mant_sources::SourceConfigError;
 #[cfg(feature = "markdown")]
 use mant_sources::list_registered_documents;
 use std::{error::Error, fmt, path::PathBuf};
+
+/// Local configuration or storage error encountered while building a catalog.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CatalogLoadError(String);
+
+impl fmt::Display for CatalogLoadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl Error for CatalogLoadError {}
+
+#[cfg(feature = "markdown")]
+impl From<mant_sources::SourceConfigError> for CatalogLoadError {
+    fn from(error: mant_sources::SourceConfigError) -> Self {
+        Self(error.to_string())
+    }
+}
 
 mod inventory;
 mod selection;
@@ -98,13 +116,17 @@ impl Error for CatalogError {}
 ///
 /// Returns an error when the platform data root or source configuration cannot
 /// be read or validated.
-pub fn list_available_documents() -> Result<Vec<AvailableDocument>, SourceConfigError> {
+pub fn list_available_documents() -> Result<Vec<AvailableDocument>, CatalogLoadError> {
     let manuals = ManualIndex::from_roots(discover_manual_roots());
     #[cfg(feature = "markdown")]
-    let registered = list_registered_documents()?;
+    {
+        let registered = list_registered_documents()?;
+        Ok(list_available_documents_from(registered, manuals.pages()))
+    }
     #[cfg(not(feature = "markdown"))]
-    let registered = Vec::new();
-    Ok(list_available_documents_from(registered, manuals.pages()))
+    {
+        Ok(list_available_documents_from(manuals.pages()))
+    }
 }
 
 /// Load and query the current local document catalog.
@@ -119,7 +141,7 @@ pub fn discover_documents(query: &CatalogQuery) -> Result<DocumentCatalog, Strin
 
 fn discover_with(
     query: &CatalogQuery,
-    inventory: impl FnOnce() -> Result<Vec<AvailableDocument>, SourceConfigError>,
+    inventory: impl FnOnce() -> Result<Vec<AvailableDocument>, CatalogLoadError>,
 ) -> Result<DocumentCatalog, String> {
     let plan = PreparedCatalogQuery::new(query).map_err(|error| error.to_string())?;
     let documents = inventory().map_err(|error| error.to_string())?;

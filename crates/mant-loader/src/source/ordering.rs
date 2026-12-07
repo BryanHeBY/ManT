@@ -15,6 +15,7 @@ pub(super) fn manual_names_equal(left: &str, right: &str) -> bool {
     }
 }
 
+#[cfg(any(feature = "manual-scan", test))]
 pub(super) fn manual_name_key(name: &str) -> String {
     #[cfg(windows)]
     {
@@ -44,6 +45,7 @@ pub(super) fn parse_manual_section_order(value: &str) -> Option<Vec<String>> {
     (!sections.is_empty()).then_some(sections)
 }
 
+#[cfg(any(feature = "manual-scan", test))]
 pub(super) fn compare_manual_sections(
     left: &str,
     right: &str,

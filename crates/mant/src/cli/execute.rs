@@ -50,30 +50,14 @@ pub(crate) fn run_command(
     }
 
     let outcome = match command {
-        Command::UpdateDocs { pretty } => {
-            let update = match host.update_docs() {
-                Ok(update) => update,
-                Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
-            };
-            let status = u8::from(update.has_failures());
-            let rendered = match render_json(&update, pretty) {
-                Ok(rendered) => rendered,
-                Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
-            };
-            CommandOutcome { rendered, status }
-        }
-        Command::PruneDocs { pretty, dry_run } => {
-            let prune = match host.prune_docs(dry_run) {
-                Ok(prune) => prune,
-                Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
-            };
-            let status = u8::from(prune.has_failures());
-            let rendered = match render_json(&prune, pretty) {
-                Ok(rendered) => rendered,
-                Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
-            };
-            CommandOutcome { rendered, status }
-        }
+        Command::UpdateDocs { pretty } => match execute_update_docs(host, pretty) {
+            Ok(outcome) => outcome,
+            Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
+        },
+        Command::PruneDocs { pretty, dry_run } => match execute_prune_docs(host, pretty, dry_run) {
+            Ok(outcome) => outcome,
+            Err(error) => return report_failure(&error, diagnostics, diagnostics_color),
+        },
         Command::Doctor {
             presentation,
             pretty,
@@ -181,6 +165,44 @@ fn execute(
             input,
             host,
         ),
+    }
+}
+
+fn execute_update_docs(host: &dyn CliHost, pretty: bool) -> Result<CommandOutcome, Failure> {
+    #[cfg(feature = "markdown-update")]
+    {
+        let update = host.update_docs()?;
+        let status = u8::from(update.has_failures());
+        let rendered = render_json(&update, pretty)?;
+        Ok(CommandOutcome { rendered, status })
+    }
+    #[cfg(not(feature = "markdown-update"))]
+    {
+        let _ = (host, pretty);
+        Err(Failure::usage(
+            "Markdown source maintenance requires the 'markdown-update' feature",
+        ))
+    }
+}
+
+fn execute_prune_docs(
+    host: &dyn CliHost,
+    pretty: bool,
+    dry_run: bool,
+) -> Result<CommandOutcome, Failure> {
+    #[cfg(feature = "markdown-update")]
+    {
+        let prune = host.prune_docs(dry_run)?;
+        let status = u8::from(prune.has_failures());
+        let rendered = render_json(&prune, pretty)?;
+        Ok(CommandOutcome { rendered, status })
+    }
+    #[cfg(not(feature = "markdown-update"))]
+    {
+        let _ = (host, pretty, dry_run);
+        Err(Failure::usage(
+            "Markdown source maintenance requires the 'markdown-update' feature",
+        ))
     }
 }
 

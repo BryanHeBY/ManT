@@ -16,9 +16,11 @@ include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**"]
 all-features = true
 
 [features]
-default = ["markdown", "tldr"]
-markdown = ["mant-codec/markdown"]
+default = ["markdown", "tldr", "manual-scan", "manual-extended-paths"]
+markdown = ["mant-codec/markdown", "dep:mant-sources"]
 tldr = ["mant-codec/tldr"]
+manual-scan = []
+manual-extended-paths = ["dep:mant-sources"]
 roff = ["mant-codec/roff", "dep:libmandoc-rs", "dep:flate2"]
 zstd = ["roff", "dep:zstd"]
 
@@ -26,7 +28,7 @@ zstd = ["roff", "dep:zstd"]
 mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }
 mant-protocol = { path = "../mant-protocol", version = "^0.14.0", default-features = false }
 mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false }
-mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features = false }
+mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features = false, optional = true }
 grep-matcher.workspace = true
 grep-regex.workspace = true
 serde_json.workspace = true

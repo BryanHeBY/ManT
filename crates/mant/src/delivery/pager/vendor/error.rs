@@ -104,7 +104,7 @@ pub enum MinusError {
     #[cfg_attr(docsrs, doc(cfg(all())))]
     SearchExpError(#[from] RegexError),
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "mcp"))]
     #[error(transparent)]
     #[cfg_attr(docsrs, doc(cfg(feature = "tokio")))]
     JoinError(#[from] tokio::task::JoinError),

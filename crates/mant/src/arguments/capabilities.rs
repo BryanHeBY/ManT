@@ -8,6 +8,8 @@ pub(super) const fn enabled(feature: &str) -> bool {
     match feature.as_bytes() {
         b"roff" => cfg!(feature = "roff"),
         b"zstd" => cfg!(feature = "zstd"),
+        b"manual-scan" => cfg!(feature = "manual-scan"),
+        b"manual-extended-paths" => cfg!(feature = "manual-extended-paths"),
         b"markdown" => cfg!(feature = "markdown"),
         b"markdown-update" => cfg!(feature = "markdown-update"),
         b"tldr" => cfg!(feature = "tldr"),

@@ -207,6 +207,7 @@ mod tests {
     };
 
     #[test]
+    #[cfg(feature = "markdown")]
     fn requests_reuse_deterministic_semantic_renderers() {
         let content = Arc::new(
             mant_loader::load_markdown_text(
@@ -236,6 +237,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "markdown")]
     fn markdown_copy_uses_the_source_index_for_authored_aliases() {
         let content = Arc::new(
             mant_loader::load_markdown_text(

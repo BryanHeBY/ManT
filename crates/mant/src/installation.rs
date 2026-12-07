@@ -1,5 +1,6 @@
 //! Private installer bridge. Never dispatched by MCP or ordinary document queries.
 
+#[cfg(any(feature = "markdown", feature = "manual-extended-paths"))]
 use mant_sources::settings::Settings;
 use std::io::Write;
 
@@ -22,6 +23,7 @@ pub(crate) fn run(
     })
 }
 
+#[cfg(any(feature = "markdown", feature = "manual-extended-paths"))]
 fn execute(
     action: &str,
     arguments: &[String],
@@ -71,4 +73,13 @@ fn execute(
         writeln!(output)?;
     }
     Ok(())
+}
+
+#[cfg(not(any(feature = "markdown", feature = "manual-extended-paths")))]
+fn execute(
+    action: &str,
+    _arguments: &[String],
+    _output: &mut dyn Write,
+) -> Result<(), Box<dyn std::error::Error>> {
+    Err(format!("{action} requires the markdown or manual-extended-paths feature").into())
 }

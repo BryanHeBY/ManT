@@ -34,6 +34,8 @@ all-features = true
 default = [
   "roff",
   "zstd",
+  "manual-scan",
+  "manual-extended-paths",
   "markdown",
   "markdown-update",
   "tldr",
@@ -46,7 +48,9 @@ default = [
 ]
 roff = ["mant-engine/roff", "mant-ui?/native-link-layout"]
 zstd = ["roff", "mant-engine/zstd"]
-markdown = ["mant-engine/markdown", "mant-loader/markdown", "mant-codec/markdown"]
+manual-scan = ["mant-engine/manual-scan", "mant-loader/manual-scan"]
+manual-extended-paths = ["mant-engine/manual-extended-paths", "mant-loader/manual-extended-paths", "dep:mant-sources"]
+markdown = ["mant-engine/markdown", "mant-loader/markdown", "mant-codec/markdown", "dep:mant-sources"]
 markdown-update = ["markdown", "mant-sources/update"]
 tldr = ["mant-engine/tldr", "mant-loader/tldr", "mant-codec/tldr"]
 tldr-update = ["tldr"]
@@ -76,7 +80,7 @@ mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = f
 mant-engine = { path = "../mant-engine", version = "^0.15.0", default-features = false }
 mant-loader = { path = "../mant-loader", version = "^0.15.0", default-features = false }
 mant-query = { path = "../mant-query", version = "^0.14.1", default-features = false }
-mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features = false }
+mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features = false, optional = true }
 mant-ui = { path = "../mant-ui", version = "^0.14.1", optional = true }
 rmcp = { workspace = true, optional = true }
 rmcp-macros = { workspace = true, optional = true }

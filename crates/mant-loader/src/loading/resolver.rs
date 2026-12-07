@@ -118,10 +118,16 @@ impl DocumentLoader {
             .get_or_init(|| ManualIndex::from_roots(self.manual_roots.clone()));
         let documents = self.available.get_or_init(|| {
             #[cfg(feature = "markdown")]
-            let docs = registered.documents().to_vec();
+            {
+                crate::catalog::list_available_documents_from(
+                    registered.documents().to_vec(),
+                    manuals.pages(),
+                )
+            }
             #[cfg(not(feature = "markdown"))]
-            let docs = Vec::new();
-            crate::catalog::list_available_documents_from(docs, manuals.pages())
+            {
+                crate::catalog::list_available_documents_from(manuals.pages())
+            }
         });
         Ok(plan.apply(documents))
     }

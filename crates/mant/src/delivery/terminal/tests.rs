@@ -1,5 +1,5 @@
 //! Real terminal acquisition/restoration with failures in the production UI.
-#![cfg(unix)]
+#![cfg(all(unix, feature = "markdown"))]
 
 #[test]
 fn recovery_child() {

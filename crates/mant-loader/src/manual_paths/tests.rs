@@ -1,13 +1,16 @@
 use std::{collections::HashMap, env, ffi::OsString, fs, path::PathBuf};
 
+#[cfg(feature = "manual-extended-paths")]
+use super::supplemental_manual_roots_for;
 use super::{
     BsdManConfig, ManDbConfig, ManualPathPlatform, config_directive, deduplicate_manual_paths,
     developer_manual_roots, discover_manual_roots_from, discover_manual_roots_from_for,
     environment_value_for, expand_man_db_systems, parse_bsd_man_config, parse_man_db_config,
-    parse_mandoc_manpaths, supplemental_manual_roots_for, wildcard_matches,
+    parse_mandoc_manpaths, wildcard_matches,
 };
 
 #[test]
+#[cfg(feature = "manual-extended-paths")]
 fn injected_windows_discovery_uses_only_its_config_and_environment() {
     let root = temporary_root("injected-windows-config");
     fs::create_dir_all(&root).unwrap();
@@ -163,6 +166,7 @@ fn empty_manpath_components_insert_one_native_default_sequence() {
 }
 
 #[test]
+#[cfg(feature = "manual-extended-paths")]
 fn windows_supplemental_roots_prefer_mant_data_before_profile_compatibility() {
     let data_root = PathBuf::from(r"C:\Users\demo\AppData\Roaming");
     let profile = PathBuf::from(r"C:\Users\demo");
@@ -239,6 +243,7 @@ fn windows_final_roots_deduplicate_case_and_separator_variants() {
 }
 
 #[test]
+#[cfg(feature = "manual-extended-paths")]
 fn windows_supplemental_roots_do_not_require_a_profile_fallback() {
     let data_root = PathBuf::from(r"D:\Roaming");
     let environment =
@@ -297,7 +302,7 @@ fn temporary_root(label: &str) -> PathBuf {
     std::env::temp_dir().join(format!("mant-manual-paths-{label}-{}", std::process::id()))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, feature = "manual-extended-paths"))]
 #[test]
 fn explicit_toml_roots_keep_personal_fallback_until_discovery_is_disabled() {
     let root = temporary_root("toml-personal-fallback");
@@ -368,7 +373,7 @@ fn complete_environment_manual_overrides_skip_invalid_toml() {
     fs::remove_dir_all(root).unwrap();
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, feature = "manual-extended-paths"))]
 #[test]
 fn personal_expansion_survives_loading_fragments_and_toml_fallback() {
     let root = temporary_root("shared-personal-expansion");
@@ -401,5 +406,31 @@ fn personal_expansion_survives_loading_fragments_and_toml_fallback() {
     );
     assert!(!root.join("explicit").exists());
     assert!(!root.join("fallback").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(all(unix, not(feature = "manual-extended-paths")))]
+#[test]
+fn native_only_discovery_ignores_mant_toml_personal_config_and_xdg_extras() {
+    let root = temporary_root("strict-native-unix");
+    let config = root.join("config");
+    let data = root.join("data");
+    let xdg = root.join("xdg");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("mant.toml"), "[man]\npaths = ['/from-toml']\n").unwrap();
+    fs::write(config.join("man.conf"), "MANPATH /from-personal-conf\n").unwrap();
+    let environment = HashMap::from([
+        ("HOME".into(), root.clone().into_os_string()),
+        ("MANT_CONFIG_HOME".into(), config.into_os_string()),
+        ("MANT_DATA_HOME".into(), data.clone().into_os_string()),
+        ("XDG_DATA_HOME".into(), xdg.clone().into_os_string()),
+    ]);
+    let result =
+        super::inspect_manual_roots_from_environment(&environment, ManualPathPlatform::Linux);
+    assert!(!result.roots.contains(&PathBuf::from("/from-toml")));
+    assert!(!result.roots.contains(&PathBuf::from("/from-personal-conf")));
+    assert!(!result.roots.contains(&data.join("man")));
+    assert!(!result.roots.contains(&xdg.join("man")));
+    assert!(!result.roots.contains(&root.join("man")));
     fs::remove_dir_all(root).unwrap();
 }

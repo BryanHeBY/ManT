@@ -2,7 +2,11 @@
 
 use super::{AvailableDocument, AvailableDocumentKind, AvailableDocumentOrigin};
 use mant_protocol::{DocumentAddress, DocumentSummary, MarkdownOrigin};
+#[cfg(feature = "markdown")]
 use mant_sources::{BUILTIN_CONTENT_PRIORITY, RegisteredDocument, RegisteredDocumentOrigin};
+
+#[cfg(not(feature = "markdown"))]
+const BUILTIN_CONTENT_PRIORITY: i32 = 0;
 
 pub(super) fn document_summary(document: &AvailableDocument) -> DocumentSummary {
     let address = match &document.origin {
@@ -66,6 +70,7 @@ pub(super) fn compare_precedence(
         })
 }
 
+#[cfg(feature = "markdown")]
 pub(crate) fn list_available_documents_from(
     registered: Vec<RegisteredDocument>,
     manuals: &[crate::ManualPage],
@@ -89,16 +94,34 @@ pub(crate) fn list_available_documents_from(
                 RegisteredDocumentOrigin::Source(source) => AvailableDocumentOrigin::Source(source),
             },
         })
-        .chain(manuals.iter().map(|page| AvailableDocument {
-            name: page.name.clone(),
-            logical_path: page.name.clone(),
-            kind: AvailableDocumentKind::Manual,
-            manual_section: Some(page.section.clone()),
-            path: page.path.clone(),
-            origin: AvailableDocumentOrigin::ManualPath,
-            source_priority: None,
-        }))
+        .chain(manuals.iter().map(manual_to_available))
         .collect::<Vec<_>>();
+    sort_available_documents(&mut documents);
+    documents
+}
+
+#[cfg(not(feature = "markdown"))]
+pub(crate) fn list_available_documents_from(
+    manuals: &[crate::ManualPage],
+) -> Vec<AvailableDocument> {
+    let mut documents = manuals.iter().map(manual_to_available).collect::<Vec<_>>();
+    sort_available_documents(&mut documents);
+    documents
+}
+
+fn manual_to_available(page: &crate::ManualPage) -> AvailableDocument {
+    AvailableDocument {
+        name: page.name.clone(),
+        logical_path: page.name.clone(),
+        kind: AvailableDocumentKind::Manual,
+        manual_section: Some(page.section.clone()),
+        path: page.path.clone(),
+        origin: AvailableDocumentOrigin::ManualPath,
+        source_priority: None,
+    }
+}
+
+fn sort_available_documents(documents: &mut [AvailableDocument]) {
     documents.sort_by(|left, right| {
         left.logical_path
             .cmp(&right.logical_path)
@@ -106,5 +129,4 @@ pub(crate) fn list_available_documents_from(
             .then_with(|| left.manual_section.cmp(&right.manual_section))
             .then_with(|| left.origin.cmp(&right.origin))
     });
-    documents
 }

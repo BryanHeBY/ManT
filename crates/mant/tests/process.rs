@@ -51,7 +51,7 @@ mod declaration_scopes;
 #[path = "process/source_updates.rs"]
 mod source_updates;
 
-#[cfg(windows)]
+#[cfg(all(windows, any(feature = "markdown", feature = "manual-extended-paths")))]
 #[path = "process/windows_resolution.rs"]
 mod windows_resolution;
 

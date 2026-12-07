@@ -24,11 +24,14 @@ use man_db::unmapped_man_db_roots;
 use man_db::{ManDbConfig, expand_man_db_systems, man_db_manual_roots, parse_man_db_config};
 mod expansion;
 mod path_rules;
+#[cfg(feature = "manual-extended-paths")]
 mod personal_config;
 use config_file::read_text as read_config_text;
+#[cfg(feature = "manual-extended-paths")]
+use expansion::ExpansionOutcome;
 #[cfg(test)]
 use expansion::wildcard_matches;
-use expansion::{ExpansionOutcome, ScanBudget, expand_path_pattern_bounded};
+use expansion::{ScanBudget, expand_path_pattern_bounded};
 
 use std::{
     collections::HashMap,
@@ -113,66 +116,78 @@ fn inspect_manual_roots_from_environment(
         };
     }
 
-    let settings = match mant_sources::settings::Settings::from_environment(
-        &environment
-            .iter()
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect(),
-        platform == ManualPathPlatform::Windows,
-    ) {
-        Ok(settings) => settings,
-        Err(error) => {
-            return ManualRootDiscovery {
-                roots: Vec::new(),
-                diagnostics: vec![ManualPathDiagnostic {
-                    config_path: PathBuf::from("mant.toml"),
-                    line: None,
-                    message: error.to_string(),
-                }],
-            };
-        }
-    };
-    let mut defaults = match settings.manual_paths() {
-        Ok(roots) => ManualRootDiscovery {
-            roots,
-            diagnostics: Vec::new(),
-        },
-        Err(error) => {
-            return ManualRootDiscovery {
-                roots: Vec::new(),
-                diagnostics: vec![ManualPathDiagnostic {
+    #[cfg(feature = "manual-extended-paths")]
+    let mut defaults = {
+        let settings = match mant_sources::settings::Settings::from_environment(
+            &environment
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+            platform == ManualPathPlatform::Windows,
+        ) {
+            Ok(settings) => settings,
+            Err(error) => {
+                return ManualRootDiscovery {
+                    roots: Vec::new(),
+                    diagnostics: vec![ManualPathDiagnostic {
+                        config_path: PathBuf::from("mant.toml"),
+                        line: None,
+                        message: error.to_string(),
+                    }],
+                };
+            }
+        };
+        let mut defaults = match settings.manual_paths() {
+            Ok(roots) => ManualRootDiscovery {
+                roots,
+                diagnostics: Vec::new(),
+            },
+            Err(error) => {
+                return ManualRootDiscovery {
+                    roots: Vec::new(),
+                    diagnostics: vec![ManualPathDiagnostic {
+                        config_path: settings.config_home().unwrap_or_default().join("mant.toml"),
+                        line: None,
+                        message: error.to_string(),
+                    }],
+                };
+            }
+        };
+        let mant_config = settings
+            .config_home()
+            .ok()
+            .map(|root| root.join("man.conf"));
+        let context = DiscoveryContext {
+            environment,
+            platform,
+            mant_config: mant_config.as_deref(),
+        };
+        if settings.discover_manuals() {
+            let personal = mant_configured_manual_roots(&context);
+            defaults.roots.extend(personal.roots);
+            defaults.diagnostics.extend(personal.diagnostics);
+            let native = host_default_manual_roots(&context);
+            defaults.roots.extend(native.roots);
+            defaults.diagnostics.extend(native.diagnostics);
+            match settings.data_home() {
+                Ok(root) => defaults.roots.push(root.join("man")),
+                Err(error) => defaults.diagnostics.push(ManualPathDiagnostic {
                     config_path: settings.config_home().unwrap_or_default().join("mant.toml"),
                     line: None,
                     message: error.to_string(),
-                }],
-            };
+                }),
+            }
         }
+        defaults
     };
-    let mant_config = settings
-        .config_home()
-        .ok()
-        .map(|root| root.join("man.conf"));
-    let context = DiscoveryContext {
-        environment,
-        platform,
-        mant_config: mant_config.as_deref(),
+    #[cfg(not(feature = "manual-extended-paths"))]
+    let mut defaults = {
+        let context = DiscoveryContext {
+            environment,
+            platform,
+        };
+        host_default_manual_roots(&context)
     };
-    if settings.discover_manuals() {
-        let personal = mant_configured_manual_roots(&context);
-        defaults.roots.extend(personal.roots);
-        defaults.diagnostics.extend(personal.diagnostics);
-        let native = host_default_manual_roots(&context);
-        defaults.roots.extend(native.roots);
-        defaults.diagnostics.extend(native.diagnostics);
-        match settings.data_home() {
-            Ok(root) => defaults.roots.push(root.join("man")),
-            Err(error) => defaults.diagnostics.push(ManualPathDiagnostic {
-                config_path: settings.config_home().unwrap_or_default().join("mant.toml"),
-                line: None,
-                message: error.to_string(),
-            }),
-        }
-    }
     defaults.roots = deduplicate_manual_paths(defaults.roots, platform);
     ManualRootDiscovery {
         roots: discover_manual_roots_from_for(environment, defaults.roots, platform),
@@ -225,6 +240,7 @@ fn discover_manual_roots_from_for(
 struct DiscoveryContext<'a> {
     environment: &'a HashMap<OsString, OsString>,
     platform: ManualPathPlatform,
+    #[cfg(feature = "manual-extended-paths")]
     mant_config: Option<&'a Path>,
 }
 
@@ -238,14 +254,22 @@ fn host_default_manual_roots(context: &DiscoveryContext<'_>) -> ManualRootDiscov
     };
     if discovery.roots.is_empty() {
         discovery.roots = if context.platform == ManualPathPlatform::Windows {
-            deduplicate_manual_paths(
-                supplemental_manual_roots_for(environment, context.platform),
-                context.platform,
-            )
+            #[cfg(feature = "manual-extended-paths")]
+            {
+                deduplicate_manual_paths(
+                    supplemental_manual_roots_for(environment, context.platform),
+                    context.platform,
+                )
+            }
+            #[cfg(not(feature = "manual-extended-paths"))]
+            {
+                Vec::new()
+            }
         } else {
             fallback_manual_roots(environment)
         };
     } else {
+        #[cfg(feature = "manual-extended-paths")]
         discovery
             .roots
             .extend(supplemental_manual_roots_for(environment, context.platform));
@@ -312,7 +336,10 @@ const fn host_platform() -> ManualPathPlatform {
 
 #[cfg(unix)]
 fn fallback_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<PathBuf> {
+    #[cfg(feature = "manual-extended-paths")]
     let mut roots = supplemental_manual_roots(environment);
+    #[cfg(not(feature = "manual-extended-paths"))]
+    let mut roots = Vec::new();
     roots.extend(path_derived_manual_roots(environment));
     roots.extend(DEFAULT_UNIX_MANUAL_ROOTS.map(PathBuf::from));
     deduplicate_paths(roots)
@@ -320,13 +347,23 @@ fn fallback_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<PathB
 
 #[cfg(not(unix))]
 fn fallback_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<PathBuf> {
-    deduplicate_manual_paths(supplemental_manual_roots(environment), host_platform())
+    #[cfg(feature = "manual-extended-paths")]
+    {
+        deduplicate_manual_paths(supplemental_manual_roots(environment), host_platform())
+    }
+    #[cfg(not(feature = "manual-extended-paths"))]
+    {
+        let _ = environment;
+        Vec::new()
+    }
 }
 
+#[cfg(feature = "manual-extended-paths")]
 fn supplemental_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<PathBuf> {
     supplemental_manual_roots_for(environment, host_platform())
 }
 
+#[cfg(feature = "manual-extended-paths")]
 fn supplemental_manual_roots_for(
     environment: &HashMap<OsString, OsString>,
     platform: ManualPathPlatform,
@@ -383,6 +420,7 @@ fn path_derived_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<P
     roots
 }
 
+#[cfg(feature = "manual-extended-paths")]
 fn mant_configured_manual_roots(context: &DiscoveryContext<'_>) -> ManualRootDiscovery {
     context
         .mant_config

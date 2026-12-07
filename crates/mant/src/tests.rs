@@ -3,6 +3,7 @@ use std::cell::Cell;
 
 use mant_ir::ResolvedContent;
 
+#[cfg(feature = "markdown-update")]
 use mant_sources::{
     DocumentSourcesPrune, DocumentSourcesPruneSchema, DocumentSourcesUpdate,
     DocumentSourcesUpdateSchema,
@@ -33,7 +34,7 @@ use crate::{
 use mant_loader::LoadPolicy;
 use mant_protocol::{CatalogQuery, DocumentAddress, DocumentCatalog};
 
-#[cfg(feature = "tui")]
+#[cfg(all(feature = "tui", feature = "markdown"))]
 mod navigation;
 
 mod support;

@@ -1,13 +1,13 @@
 //! Local hierarchy scanning, locale precedence, and physical source identity.
 
-use std::{
-    collections::{BTreeMap, HashSet},
-    env, fs,
-    path::{Path, PathBuf},
-};
+#[cfg(feature = "manual-scan")]
+use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::HashSet, env, path::PathBuf};
 
+#[cfg(feature = "manual-scan")]
 use super::ManualPage;
 
+#[cfg(feature = "manual-scan")]
 const SUPPORTED_COMPRESSION_SUFFIXES: [&str; 2] = [".gz", ".zst"];
 pub(crate) fn deduplicate_paths(paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
     let current_directory = env::current_dir().ok();
@@ -16,9 +16,17 @@ pub(crate) fn deduplicate_paths(paths: impl IntoIterator<Item = PathBuf>) -> Vec
         .into_iter()
         .filter(|path| !path.as_os_str().is_empty())
         .filter(|path| {
-            !cfg!(windows)
-                || mant_sources::settings::is_absolute_configuration_path(path, true)
-                || mant_sources::settings::is_relative_configuration_path(path, true)
+            #[cfg(any(feature = "markdown", feature = "manual-extended-paths"))]
+            {
+                !cfg!(windows)
+                    || mant_sources::settings::is_absolute_configuration_path(path, true)
+                    || mant_sources::settings::is_relative_configuration_path(path, true)
+            }
+            #[cfg(not(any(feature = "markdown", feature = "manual-extended-paths")))]
+            {
+                let _ = path;
+                true
+            }
         })
         .filter_map(|path| {
             if path.is_absolute() {
@@ -43,6 +51,7 @@ pub(super) fn normalize_locale(locale: &str) -> Option<String> {
     (!locale.is_empty() && locale != "C" && locale != "POSIX").then(|| locale.to_owned())
 }
 
+#[cfg(feature = "manual-scan")]
 pub(super) fn scan_manual_root(root: &Path, locale: Option<&str>) -> Vec<ManualPage> {
     let mut candidates = BTreeMap::<(String, String), (u8, PathBuf)>::new();
     scan_directory(root, root, locale, &mut candidates);
@@ -57,6 +66,7 @@ pub(super) fn scan_manual_root(root: &Path, locale: Option<&str>) -> Vec<ManualP
         .collect()
 }
 
+#[cfg(feature = "manual-scan")]
 fn scan_directory(
     root: &Path,
     directory: &Path,
@@ -101,6 +111,7 @@ fn scan_directory(
     }
 }
 
+#[cfg(feature = "manual-scan")]
 fn manual_identity(root: &Path, path: &Path) -> Option<(String, String)> {
     let relative = path.strip_prefix(root).ok()?;
     let section_directory = relative.parent()?.components().find_map(|component| {
@@ -129,6 +140,7 @@ fn manual_identity(root: &Path, path: &Path) -> Option<(String, String)> {
     Some((name.to_owned(), file_section.to_owned()))
 }
 
+#[cfg(feature = "manual-scan")]
 fn valid_flat_section(section: &str) -> bool {
     let mut characters = section.chars();
     match characters.next() {
@@ -138,6 +150,7 @@ fn valid_flat_section(section: &str) -> bool {
     }
 }
 
+#[cfg(feature = "manual-scan")]
 fn locale_priority(root: &Path, path: &Path, locale: Option<&str>) -> u8 {
     let relative = path.strip_prefix(root).unwrap_or(path);
     let localized = relative.components().next().is_some_and(|component| {
@@ -167,7 +180,7 @@ fn locale_priority(root: &Path, path: &Path, locale: Option<&str>) -> u8 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "manual-scan"))]
 mod tests {
     use super::{locale_priority, manual_identity};
     use std::path::Path;

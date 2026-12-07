@@ -64,7 +64,7 @@ impl HostPlatform {
 #[derive(Debug)]
 pub enum TldrCacheError {
     /// Shared directory or `mant.toml` configuration is invalid.
-    Configuration(mant_sources::SourceConfigError),
+    Configuration(String),
     /// The build target has no defined cache convention.
     UnsupportedPlatform,
     /// A Unix-like cache path requires `HOME`, but none is available.
@@ -121,12 +121,12 @@ impl fmt::Display for TldrCacheError {
 impl Error for TldrCacheError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Configuration(error) => Some(error),
             Self::Read { source, .. } => Some(source),
             Self::Parse { source, .. } => Some(source),
-            Self::UnsupportedPlatform | Self::MissingHomeDirectory | Self::MissingLocalAppData => {
-                None
-            }
+            Self::Configuration(_)
+            | Self::UnsupportedPlatform
+            | Self::MissingHomeDirectory
+            | Self::MissingLocalAppData => None,
         }
     }
 }
@@ -144,19 +144,56 @@ pub fn get_tldr_cache_dir(
     if let Some(path) = environment_value(environment, "MANT_TLDR_DIR") {
         return Ok(PathBuf::from(path));
     }
-    let environment = environment
-        .iter()
-        .map(|(key, value)| (key.clone().into(), value.clone().into()))
-        .collect();
-    let settings = mant_sources::settings::Settings::from_environment(
-        &environment,
-        platform == HostPlatform::Windows,
-    )
-    .map_err(TldrCacheError::Configuration)?;
-    Ok(settings
-        .cache_home()
-        .map_err(TldrCacheError::Configuration)?
-        .join("tldr-pages"))
+    #[cfg(any(feature = "markdown", feature = "manual-extended-paths"))]
+    {
+        let environment = environment
+            .iter()
+            .map(|(key, value)| (key.clone().into(), value.clone().into()))
+            .collect();
+        let settings = mant_sources::settings::Settings::from_environment(
+            &environment,
+            platform == HostPlatform::Windows,
+        )
+        .map_err(|error| TldrCacheError::Configuration(error.to_string()))?;
+        Ok(settings
+            .cache_home()
+            .map_err(|error| TldrCacheError::Configuration(error.to_string()))?
+            .join("tldr-pages"))
+    }
+    #[cfg(not(any(feature = "markdown", feature = "manual-extended-paths")))]
+    {
+        let is_absolute = |value: &str| {
+            if platform == HostPlatform::Windows {
+                let bytes = value.as_bytes();
+                (bytes.len() >= 3
+                    && bytes[0].is_ascii_alphabetic()
+                    && bytes[1] == b':'
+                    && matches!(bytes[2], b'\\' | b'/'))
+                    || value.starts_with("\\\\")
+            } else {
+                Path::new(value).is_absolute()
+            }
+        };
+        if let Some(cache) = environment_value(environment, "MANT_CACHE_HOME") {
+            if !is_absolute(cache) {
+                return Err(TldrCacheError::Configuration(
+                    "MANT_CACHE_HOME must be an absolute path".to_owned(),
+                ));
+            }
+            return Ok(PathBuf::from(cache).join("tldr-pages"));
+        }
+        if let Some(xdg) = environment_value(environment, "XDG_CACHE_HOME")
+            && is_absolute(xdg)
+        {
+            return Ok(PathBuf::from(xdg).join("mant").join("tldr-pages"));
+        }
+        let home = if platform == HostPlatform::Windows {
+            optional_home_dir(environment).ok_or(TldrCacheError::MissingHomeDirectory)?
+        } else {
+            home_dir(environment)?
+        };
+        Ok(home.join(".cache").join("mant").join("tldr-pages"))
+    }
 }
 
 /// Return known installed-client cache roots in priority order.

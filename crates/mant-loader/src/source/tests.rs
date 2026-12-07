@@ -6,6 +6,7 @@ use super::{
 };
 use crate::manual_paths::discover_manual_roots_with;
 
+#[cfg(feature = "manual-scan")]
 mod query;
 
 fn temporary_root(label: &str) -> PathBuf {
@@ -16,27 +17,27 @@ fn temporary_root(label: &str) -> PathBuf {
     ))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, feature = "manual-scan"))]
 fn symlink_file(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, feature = "manual-scan"))]
 fn symlink_file(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_file(target, link)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, feature = "manual-scan"))]
 fn symlink_directory(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, feature = "manual-scan"))]
 fn symlink_directory(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_dir(target, link)
 }
 
-#[cfg(any(unix, windows))]
+#[cfg(all(any(unix, windows), feature = "manual-scan"))]
 fn created_link(result: std::io::Result<()>) -> bool {
     match result {
         Ok(()) => true,
@@ -48,6 +49,7 @@ fn created_link(result: std::io::Result<()>) -> bool {
 }
 
 #[test]
+#[cfg(feature = "manual-scan")]
 fn indexes_supported_sources_and_resolves_sections_without_man() {
     let root = temporary_root("lookup");
     fs::create_dir_all(root.join("man1")).expect("manual section");
@@ -107,6 +109,7 @@ fn indexes_supported_sources_and_resolves_sections_without_man() {
 }
 
 #[test]
+#[cfg(feature = "manual-scan")]
 fn unqualified_lookup_uses_manual_section_precedence_instead_of_lexical_order() {
     let root = temporary_root("section-precedence");
     fs::create_dir_all(root.join("man5")).expect("section 5");
@@ -125,6 +128,7 @@ fn unqualified_lookup_uses_manual_section_precedence_instead_of_lexical_order() 
 }
 
 #[test]
+#[cfg(feature = "manual-scan")]
 fn explicit_manual_section_order_controls_unqualified_lookup() {
     let root = temporary_root("explicit-section-precedence");
     fs::create_dir_all(root.join("man5")).expect("section 5");
@@ -152,7 +156,7 @@ fn mansect_is_colon_separated_trimmed_and_deduplicated() {
     assert_eq!(parse_manual_section_order(":: "), None);
 }
 
-#[cfg(any(unix, windows))]
+#[cfg(all(any(unix, windows), feature = "manual-scan"))]
 #[test]
 fn indexes_leaf_file_symlinks_without_traversing_linked_directories() {
     let base = temporary_root("symlink-boundary");
@@ -191,6 +195,7 @@ fn indexes_leaf_file_symlinks_without_traversing_linked_directories() {
 }
 
 #[test]
+#[cfg(feature = "manual-scan")]
 fn root_and_locale_precedence_are_deterministic() {
     let root = temporary_root("precedence");
     let first = root.join("first");
@@ -238,12 +243,15 @@ fn explicit_manpath_overrides_conventions_and_empty_components_restore_them() {
     environment.remove(&OsString::from("MANT_MANPATH"));
     environment.insert(OsString::from("MANPATH"), OsString::from(":"));
     let roots = discover_manual_roots_with(&environment);
-    assert!(roots.contains(&PathBuf::from("/home/demo/.local/share/man")));
+    assert_eq!(
+        roots.contains(&PathBuf::from("/home/demo/.local/share/man")),
+        cfg!(feature = "manual-extended-paths")
+    );
     assert!(roots.contains(&PathBuf::from("/opt/share/man")));
     assert!(roots.contains(&PathBuf::from("/usr/share/man")));
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, feature = "manual-extended-paths"))]
 #[test]
 fn windows_defaults_to_mant_data_then_user_share_and_honors_manpath() {
     let data_root = PathBuf::from(r"C:\Users\demo\AppData\Roaming");
@@ -321,7 +329,48 @@ fn windows_manual_names_are_ascii_case_insensitive() {
             path: PathBuf::from(r"C:\man\cargo.exe.1"),
             manual_root: PathBuf::from(r"C:\man"),
         }],
+        ..ManualIndex::default()
     };
 
     assert!(index.find("cargo.EXE", None).is_some());
+}
+
+#[cfg(not(feature = "manual-scan"))]
+#[test]
+fn locate_manual_source_in_probes_single_pages_without_recursive_scan() {
+    let root = temporary_root("direct-probe");
+    fs::create_dir_all(root.join("man1")).expect("man1 dir");
+    fs::create_dir_all(root.join("man3")).expect("man3 dir");
+    fs::write(root.join("man1/printf.1.gz"), b"gzip placeholder").expect("man1");
+    fs::write(root.join("man3/printf.3p"), b"posix placeholder").expect("man3");
+
+    let index = ManualIndex::from_roots_with_locale(vec![root.clone()], None);
+    assert!(index.pages().is_empty());
+
+    let found = locate_manual_source_in(&ManualRequest::query("printf", None), &index)
+        .expect("direct probe resolves unqualified page");
+    assert_eq!(found.section, "1");
+    assert_eq!(found.path, root.join("man1/printf.1.gz"));
+
+    let compat = locate_manual_source_in(
+        &ManualRequest::query("printf", Some("3".to_owned())),
+        &index,
+    )
+    .expect("direct probe resolves compatible major section");
+    assert_eq!(compat.section, "3p");
+    assert_eq!(compat.path, root.join("man3/printf.3p"));
+
+    let missing =
+        locate_manual_source_in(&ManualRequest::new("printf", Some("8".to_owned())), &index)
+            .expect_err("missing section reports available sections");
+    assert_eq!(
+        missing,
+        LocateError::NotFound {
+            name: "printf".to_owned(),
+            requested_manual_section: Some("8".to_owned()),
+            available_manual_sections: vec!["1".to_owned(), "3p".to_owned()],
+        }
+    );
+
+    fs::remove_dir_all(root).expect("remove direct-probe fixture");
 }

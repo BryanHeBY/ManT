@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FEATURES = {
     "roff",
     "zstd",
+    "manual-scan",
+    "manual-extended-paths",
     "markdown",
     "markdown-update",
     "tldr",
@@ -83,6 +85,13 @@ def verify(name, enabled, inputs, log):
             require(names <= packages, f"{name}: missing enabled dependencies {names - packages}")
         else:
             require(not packages.intersection(names), f"{name}: leaked {packages.intersection(names)}")
+    if "markdown" in effective or "manual-extended-paths" in effective:
+        require("mant-sources" in packages, f"{name}: missing mant-sources")
+    else:
+        require(
+            not packages.intersection({"mant-sources", "toml"}),
+            f"{name}: leaked {packages.intersection({'mant-sources', 'toml'})}",
+        )
     if "zstd" in effective or "markdown-update" in effective:
         require("zstd-sys" in packages, f"{name}: missing zstd-sys")
     else:
@@ -173,8 +182,17 @@ def verify(name, enabled, inputs, log):
     require(has_tldr_disabled == ("tldr" not in effective),
             f"{name}: doctor misreported tldr capability")
     result = run(["--list", "--kind", "manual", "--format", "json", "--compact"])
-    require(result.returncode == 0 and json.loads(result.stdout)["total"] == 1,
-            f"{name}: read-only manual inventory must not require native parsing")
+    expected_manual_total = 1 if "manual-scan" in effective else 0
+    require(
+        result.returncode == 0 and json.loads(result.stdout)["total"] == expected_manual_total,
+        f"{name}: unexpected manual catalog total (expected {expected_manual_total}): {result.stdout}",
+    )
+    if "roff" in effective:
+        probe_query = run(["probe", "--format", "json", "--compact"])
+        require(
+            probe_query.returncode == 0 and json.loads(probe_query.stdout)["schema"].startswith("mant.query/"),
+            f"{name}: direct single-page manual lookup failed: {probe_query.stderr}",
+        )
     request = {"schema": "mant.request/v0.14", "input": {
         "kind": "file", "path": str(inputs / "probe.1"), "format": "roff"},
         "view": {"kind": "full"}}

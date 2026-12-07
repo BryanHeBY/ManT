@@ -91,6 +91,7 @@ pub(crate) fn inspect_system() -> DoctorReport {
     builder.finish()
 }
 
+#[cfg(any(feature = "markdown", feature = "manual-extended-paths"))]
 fn inspect_application_settings(builder: &mut DoctorBuilder) {
     use mant_sources::settings::{DirectoryKind, Settings};
     let settings = match Settings::load() {
@@ -172,6 +173,15 @@ fn inspect_application_settings(builder: &mut DoctorBuilder) {
             }
         }
     }
+}
+
+#[cfg(not(any(feature = "markdown", feature = "manual-extended-paths")))]
+fn inspect_application_settings(builder: &mut DoctorBuilder) {
+    builder.push(
+        "settings.configuration",
+        DoctorCheckStatus::Info,
+        "mant.toml settings and extended manual paths are disabled in this build",
+    );
 }
 
 #[cfg(feature = "roff")]
@@ -466,19 +476,22 @@ fn inspect_manuals(builder: &mut DoctorBuilder) {
         .len();
     let status = if pages > 0 {
         DoctorCheckStatus::Ok
-    } else if cfg!(windows) {
+    } else if !cfg!(feature = "manual-scan") || cfg!(windows) {
         DoctorCheckStatus::Info
     } else {
         DoctorCheckStatus::Warning
     };
-    let check = builder.push(
-        "manuals.index",
-        status,
+    let message = if pages == 0 && !cfg!(feature = "manual-scan") {
+        format!(
+            "discovered {existing} existing manual root(s) for direct lookup; recursive directory scanning is disabled"
+        )
+    } else {
         format!(
             "indexed {pages} native manual page(s) in {sections} section(s) from {existing} existing root(s)"
-        ),
-    );
-    if pages == 0 && !cfg!(windows) {
+        )
+    };
+    let check = builder.push("manuals.index", status, message);
+    if pages == 0 && cfg!(feature = "manual-scan") && !cfg!(windows) {
         check.remediation = Some("install manual pages or set MANT_MANPATH".to_owned());
     }
 }

@@ -17,7 +17,8 @@ mod tldr;
 
 pub use catalog::{
     AvailableDocument, AvailableDocumentKind, AvailableDocumentOrigin, CatalogError,
-    PreparedCatalogQuery, discover_documents, list_available_documents, query_available_documents,
+    CatalogLoadError, PreparedCatalogQuery, discover_documents, list_available_documents,
+    query_available_documents,
 };
 pub use executable::{ExecutableLookup, find_host_executable};
 #[cfg(feature = "markdown")]
