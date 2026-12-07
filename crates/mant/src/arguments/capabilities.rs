@@ -74,5 +74,113 @@ pub(super) fn usage() -> String {
     lines.join("\n       ")
 }
 
+pub(super) const fn about() -> &'static str {
+    match (enabled("roff"), enabled("markdown")) {
+        (true, true) => "Read or query structured local manuals and Markdown",
+        (true, false) => "Read or query structured local manuals",
+        (false, true) => "Read or query structured local Markdown",
+        (false, false) => "Read or query structured local documentation",
+    }
+}
+
+pub(super) const fn selector_help() -> &'static str {
+    if enabled("roff") {
+        "Document selector, or a man-style `MAN_SECTION NAME` pair"
+    } else {
+        "Document selector"
+    }
+}
+
+pub(super) const fn follow_links_help() -> &'static str {
+    match (enabled("roff"), enabled("markdown")) {
+        (true, true) => "Follow typed links between registered Markdown and native manuals",
+        (true, false) => "Follow typed links between native manuals",
+        (false, true) => "Follow typed links between registered Markdown documents",
+        (false, false) => "Follow typed links between loaded documents",
+    }
+}
+
+pub(super) const fn input_help() -> &'static str {
+    match (enabled("roff"), enabled("markdown")) {
+        (true, true) => "Read one explicit Markdown or roff file; use `-` for standard input",
+        (true, false) => "Read one explicit roff file; use `-` for standard input",
+        (false, true) => "Read one explicit Markdown file; use `-` for standard input",
+        (false, false) => "Read one explicit document file; use `-` for standard input",
+    }
+}
+
+pub(super) const fn stdin_format_error() -> &'static str {
+    match (enabled("roff"), enabled("markdown")) {
+        (true, true) => "--input - requires --input-format markdown or roff",
+        (true, false) => "--input - requires --input-format roff",
+        (false, true) => "--input - requires --input-format markdown",
+        (false, false) => "--input - requires a compiled document parser",
+    }
+}
+
+pub(super) const fn list_help() -> &'static str {
+    if enabled("markdown") {
+        "List locally available documents grouped by source and manual section"
+    } else {
+        "List locally available documents grouped by manual section"
+    }
+}
+
+pub(super) const fn kind_help() -> &'static str {
+    if enabled("markdown") {
+        "Restrict document discovery to Markdown or native manuals"
+    } else {
+        "Restrict document discovery to native manuals"
+    }
+}
+
+#[cfg(feature = "roff")]
+pub(super) const fn manual_help() -> &'static str {
+    match (enabled("markdown"), enabled("tldr")) {
+        (true, true) => "Print only a native manual, bypassing Markdown and tldr content",
+        (false, true) => "Print only a native manual, bypassing tldr content",
+        (true, false) => "Print only a native manual, bypassing Markdown content",
+        (false, false) => "Print only a native manual",
+    }
+}
+
+pub(super) const fn doctor_help() -> &'static str {
+    match (enabled("markdown"), enabled("roff"), enabled("tldr")) {
+        (true, true, true) => {
+            "Diagnose local paths, sources, manuals, and tldr caches without changing them"
+        }
+        (false, true, true) => {
+            "Diagnose local paths, manuals, and tldr caches without changing them"
+        }
+        (true, false, true) => {
+            "Diagnose local paths, sources, and tldr caches without changing them"
+        }
+        (true, true, false) => "Diagnose local paths, sources, and manuals without changing them",
+        (false, true, false) => "Diagnose local paths and manuals without changing them",
+        (true, false, false) => "Diagnose local paths and sources without changing them",
+        (false, false, true) => "Diagnose local paths and tldr caches without changing them",
+        (false, false, false) => "Diagnose local paths without changing them",
+    }
+}
+
+pub(super) const fn format_help() -> &'static str {
+    if enabled("tui") {
+        "Output format. Document queries default to text; interactive full reading opens the TUI"
+    } else {
+        "Output format. Document queries default to text"
+    }
+}
+
+pub(super) const fn display_help() -> &'static str {
+    match (enabled("tui"), enabled("pager")) {
+        (true, true) => {
+            "Choose automatic presentation, direct printing, a pager, or the document TUI"
+        }
+        (true, false) => "Choose automatic presentation, direct printing, or the document TUI",
+        (false, true) => "Choose automatic presentation, direct printing, or a pager",
+        (false, false) => "Choose automatic presentation or direct printing",
+    }
+}
+
 #[cfg(test)]
 mod tests;

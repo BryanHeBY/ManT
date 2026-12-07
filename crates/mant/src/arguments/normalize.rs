@@ -486,7 +486,7 @@ fn normalize_query_source(
             if format == InputFormat::Auto {
                 return Err(command_error(
                     ErrorKind::MissingRequiredArgument,
-                    "--input - requires --input-format markdown or roff",
+                    super::capabilities::stdin_format_error(),
                     color,
                 ));
             }

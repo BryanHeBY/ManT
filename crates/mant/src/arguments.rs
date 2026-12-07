@@ -60,6 +60,7 @@ impl From<MarkdownMathMode> for mant_codec::encode::MarkdownMath {
 /// Source family selected by document-catalog commands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum CatalogKindMode {
+    #[cfg_attr(not(feature = "markdown"), value(skip))]
     Markdown,
     Manual,
 }
@@ -354,7 +355,7 @@ mod help;
 #[allow(clippy::struct_excessive_bools)]
 #[command(
     name = "mant",
-    about = "Read or query structured local manuals and Markdown",
+    about = capabilities::about(),
     help_template = "{about-with-newline}\n{usage-heading} {usage}\n\n{all-args}{after-help}",
     styles = CLI_STYLES,
     disable_help_flag = true,
@@ -367,8 +368,12 @@ mod help;
         .multiple(false)
 )]
 struct Cli {
-    /// Document selector, or a man-style `MAN_SECTION NAME` pair.
-    #[arg(value_name = "SELECTOR", value_parser = non_empty, num_args = 0..)]
+    #[arg(
+        value_name = "SELECTOR",
+        value_parser = non_empty,
+        num_args = 0..,
+        help = capabilities::selector_help()
+    )]
     selector: Vec<String>,
 
     /// Add one initial document to a bounded multi-document query; repeatable.
@@ -381,8 +386,7 @@ struct Cli {
     )]
     document: Vec<String>,
 
-    /// Follow typed links between registered Markdown and native manuals.
-    #[arg(long, help_heading = "Document scope")]
+    #[arg(long, help = capabilities::follow_links_help(), help_heading = "Document scope")]
     follow_links: bool,
 
     /// Follow at most this many document-link edges from an initial document.
@@ -403,11 +407,12 @@ struct Cli {
     )]
     max_documents: Option<u32>,
 
-    /// Read one explicit Markdown or roff file; use `-` for standard input.
-    #[arg(long, value_name = "PATH|-", value_parser = non_empty, help_heading = "Input")]
-    #[cfg_attr(
-        not(feature = "roff"),
-        arg(help = "Read one explicit Markdown file; use `-` for standard input.")
+    #[arg(
+        long,
+        value_name = "PATH|-",
+        value_parser = non_empty,
+        help = capabilities::input_help(),
+        help_heading = "Input"
     )]
     input: Option<String>,
 
@@ -421,16 +426,20 @@ struct Cli {
     )]
     input_format: Option<InputFormatMode>,
 
-    /// List locally available documents grouped by source and manual section.
-    #[arg(long, help_heading = "Discovery")]
+    #[arg(long, help = capabilities::list_help(), help_heading = "Discovery")]
     list: bool,
 
     /// Find document names using a literal substring or regular expression.
     #[arg(long, value_name = "PATTERN", value_parser = non_empty, help_heading = "Discovery")]
     find: Option<String>,
 
-    /// Restrict document discovery to Markdown or native manuals.
-    #[arg(long, value_name = "KIND", value_enum, help_heading = "Discovery")]
+    #[arg(
+        long,
+        value_name = "KIND",
+        value_enum,
+        help = capabilities::kind_help(),
+        help_heading = "Discovery"
+    )]
     kind: Option<CatalogKindMode>,
 
     /// Select the full document from a native manual category such as 1 or 3p.
@@ -455,11 +464,11 @@ struct Cli {
     #[cfg_attr(not(feature = "markdown"), arg(skip))]
     source: Option<String>,
 
-    /// Print only a native manual, bypassing Markdown and tldr content.
     #[cfg_attr(feature = "roff", arg(
         long,
         requires = "selector",
         conflicts_with_all = capabilities::argument_ids(["tldr", "input"]),
+        help = capabilities::manual_help(),
         help_heading = "Document selection"
     ))]
     #[cfg_attr(not(feature = "roff"), arg(skip))]
@@ -629,7 +638,6 @@ struct Cli {
     )]
     request_json: bool,
 
-    /// Diagnose local paths, sources, manuals, and tldr caches without changing them.
     #[arg(
         long,
         conflicts_with_all = capabilities::argument_ids([
@@ -658,6 +666,7 @@ struct Cli {
             "dry_run",
             "preserve_anchors"
         ]),
+        help = capabilities::doctor_help(),
         help_heading = "Diagnostics"
     )]
     doctor: bool,
@@ -755,11 +764,12 @@ struct Cli {
     #[cfg_attr(not(feature = "mcp"), arg(skip))]
     mcp: bool,
 
-    /// Output format. Document queries default to text; interactive full reading opens the TUI.
-    #[arg(long, value_name = "FORMAT", value_enum, help_heading = "Output")]
-    #[cfg_attr(
-        not(feature = "tui"),
-        arg(help = "Output format. Document queries default to text.")
+    #[arg(
+        long,
+        value_name = "FORMAT",
+        value_enum,
+        help = capabilities::format_help(),
+        help_heading = "Output"
     )]
     format: Option<QueryFormat>,
 
@@ -771,11 +781,11 @@ struct Cli {
     #[arg(long, help_heading = "Output")]
     compact: bool,
 
-    /// Choose automatic presentation, direct printing, a pager, or the document TUI.
-    #[arg(long, value_enum, help_heading = "Output")]
-    #[cfg_attr(
-        not(all(feature = "tui", feature = "pager")),
-        arg(help = "Choose automatic presentation or an available explicit display mode.")
+    #[arg(
+        long,
+        value_enum,
+        help = capabilities::display_help(),
+        help_heading = "Output"
     )]
     display: Option<DisplayMode>,
 

@@ -183,13 +183,13 @@ fn execute_stdin_input(
     #[cfg(not(any(feature = "markdown", feature = "roff")))]
     {
         let _ = (view, input, host);
-        return Err(match format {
+        Err(match format {
             InputFormat::Markdown => {
                 Failure::operational("Markdown document loading requires the 'markdown' feature")
             }
             InputFormat::Roff => Failure::usage("native roff input is unavailable in this build"),
             InputFormat::Auto => unreachable!("stdin input format is validated by clap"),
-        });
+        })
     }
     #[cfg(any(feature = "markdown", feature = "roff"))]
     {

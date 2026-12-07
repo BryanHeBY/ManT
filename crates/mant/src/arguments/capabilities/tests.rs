@@ -81,10 +81,18 @@ fn value_enumeration_and_parser_share_the_same_capabilities() {
     );
     assert!(CatalogKindMode::Manual.to_possible_value().is_some());
     assert_eq!(
+        CatalogKindMode::Markdown.to_possible_value().is_some(),
+        enabled("markdown")
+    );
+    assert_eq!(
         parses(&["--input", "probe.1", "--input-format", "roff"]),
         enabled("roff")
     );
     assert!(parses(&["--list", "--kind", "manual"]));
+    assert_eq!(
+        parses(&["--list", "--kind", "markdown"]),
+        enabled("markdown")
+    );
     assert_eq!(
         parses(&["--input", "probe.md", "--input-format", "markdown"]),
         enabled("markdown")
@@ -132,4 +140,29 @@ fn help_examples_use_explicit_capability_metadata() {
     );
     assert!(footer.contains("mant mant --outline"));
     assert!(!footer.contains("requires="));
+}
+
+#[test]
+fn rendered_help_descriptions_match_compiled_capabilities() {
+    let rendered = Cli::command().render_help().to_string();
+    assert_eq!(
+        rendered.contains("registered Markdown"),
+        enabled("markdown")
+    );
+    assert_eq!(
+        rendered.contains("Markdown or native manuals"),
+        enabled("markdown")
+    );
+    assert_eq!(
+        rendered.contains("Read one explicit Markdown"),
+        enabled("markdown")
+    );
+    assert_eq!(rendered.contains("roff file"), enabled("roff"));
+    assert_eq!(
+        rendered.contains("bypassing Markdown"),
+        enabled("roff") && enabled("markdown")
+    );
+    assert_eq!(rendered.contains("tldr caches"), enabled("tldr"));
+    assert_eq!(rendered.contains("opens the TUI"), enabled("tui"));
+    assert_eq!(rendered.contains("a pager"), enabled("pager"));
 }
