@@ -54,7 +54,9 @@ fn authored_graphemes_and_edge_padding_are_checked_by_terminal_cell() {
     assert_row(&buffer, 0, 2, "界e\u{301}  Z", "Unicode row");
 
     // Leading padding, the wide continuation, internal SP and trailing padding
-    // each remain independently observable cells.
+    // each remain independently observable cells. `catch_unwind` requires an
+    // unwinding runtime (e.g., not `wasm32-wasip1` with `panic = "abort"`).
+    #[cfg(not(panic = "abort"))]
     for column in [1, 3, 5, 9] {
         let mut changed = buffer.clone();
         changed[(column, 0)].set_symbol("!");

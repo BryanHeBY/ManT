@@ -1,7 +1,7 @@
 //! Existing macos manual-root dialect policy; no host subprocesses.
 use super::{
-    HashMap, ManualRootDiscovery, OsString, Path, PathBuf, deduplicate_paths, env,
-    environment_value, fs, read_config,
+    HashMap, ManualRootDiscovery, OsString, Path, PathBuf, deduplicate_paths, environment_value,
+    fs, read_config, split_env_paths,
 };
 use super::{bsd::macos_configuration_roots, read_path_list};
 pub(super) fn macos_configured_manual_roots(
@@ -40,7 +40,7 @@ pub(super) fn macos_path_manual_roots(environment: &HashMap<OsString, OsString>)
     let Some(path) = environment_value(environment, "PATH") else {
         return roots;
     };
-    for executable_dir in env::split_paths(path) {
+    for executable_dir in split_env_paths(path) {
         let mut candidates = vec![executable_dir.join("man"), executable_dir.join("MAN")];
         if executable_dir.file_name().is_some_and(|name| name == "bin")
             && let Some(prefix) = executable_dir.parent()

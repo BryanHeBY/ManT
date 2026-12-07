@@ -72,7 +72,8 @@ pub(crate) fn find_executable(
 ) -> Option<PathBuf> {
     let path = environment_value(environment, "PATH")?;
     let names = executable_names(name, environment);
-    env::split_paths(OsStr::new(path))
+    crate::manual_paths::split_env_paths(OsStr::new(path))
+        .into_iter()
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| is_executable(candidate))
 }

@@ -435,3 +435,18 @@ fn native_only_discovery_ignores_mant_toml_personal_config_and_xdg_extras() {
     assert!(!result.roots.contains(&root.join("man")));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn split_env_paths_preserves_empty_segments_for_manpath_defaults() {
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    let joined = OsString::from(format!("/first{sep}{sep}/last"));
+    let parts = super::split_env_paths(&joined);
+    assert_eq!(
+        parts,
+        vec![
+            PathBuf::from("/first"),
+            PathBuf::new(),
+            PathBuf::from("/last"),
+        ]
+    );
+}

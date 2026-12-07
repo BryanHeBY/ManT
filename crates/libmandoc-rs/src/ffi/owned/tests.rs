@@ -299,7 +299,7 @@ fn bytes_bundle_and_root_file_parses_reject_exhaustion_and_recover() {
                     session::parse_file(&c_path, Some(&root), true, InputFormat::Auto, None)
                         .unwrap()
                 }
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "wasi"))]
                 {
                     session::parse_buffer(
                         &c_path,

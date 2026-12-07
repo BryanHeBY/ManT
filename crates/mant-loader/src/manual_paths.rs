@@ -58,6 +58,27 @@ const MAX_MANUAL_PATH_CONFIG_BYTES: u64 = 1024 * 1024;
 const MAX_EXPANDED_CONFIG_PATHS: usize = 256;
 const MAX_EXPANDED_CONFIG_CANDIDATES: usize = 4096;
 
+/// Split a platform path-list environment variable (`PATH`, `MANPATH`, `XDG_DATA_DIRS`).
+///
+/// Rust's `std::env::split_paths` panics with `"unsupported"` on `wasm32-wasip1`;
+/// WASI follows POSIX `:`-separated path lists while preserving empty segments.
+#[cfg(not(target_os = "wasi"))]
+pub(crate) fn split_env_paths(value: &OsStr) -> Vec<PathBuf> {
+    env::split_paths(value).collect()
+}
+
+/// Split a platform path-list environment variable (`PATH`, `MANPATH`, `XDG_DATA_DIRS`).
+#[cfg(target_os = "wasi")]
+pub(crate) fn split_env_paths(value: &OsStr) -> Vec<PathBuf> {
+    use std::os::wasi::ffi::OsStrExt;
+
+    value
+        .as_bytes()
+        .split(|&byte| byte == b':')
+        .map(|entry| PathBuf::from(OsStr::from_bytes(entry)))
+        .collect()
+}
+
 /// One rejected entry in the host manual-path configuration.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManualPathDiagnostic {
@@ -111,9 +132,11 @@ fn inspect_manual_roots_from_environment(
             diagnostics: Vec::new(),
         };
     }
-    if environment_value_for(environment, "MANPATH", platform)
-        .is_some_and(|value| env::split_paths(value).all(|path| !path.as_os_str().is_empty()))
-    {
+    if environment_value_for(environment, "MANPATH", platform).is_some_and(|value| {
+        split_env_paths(value)
+            .iter()
+            .all(|path| !path.as_os_str().is_empty())
+    }) {
         return ManualRootDiscovery {
             roots: discover_manual_roots_from_for(environment, Vec::new(), platform),
             diagnostics: Vec::new(),
@@ -221,14 +244,16 @@ fn discover_manual_roots_from_for(
 ) -> Vec<PathBuf> {
     if let Some(explicit) = environment_value_for(environment, "MANT_MANPATH", platform) {
         return deduplicate_manual_paths(
-            env::split_paths(explicit).filter(|path| !path.as_os_str().is_empty()),
+            split_env_paths(explicit)
+                .into_iter()
+                .filter(|path| !path.as_os_str().is_empty()),
             platform,
         );
     }
 
     if let Some(manpath) = environment_value_for(environment, "MANPATH", platform) {
         let mut roots = Vec::new();
-        for path in env::split_paths(manpath) {
+        for path in split_env_paths(manpath) {
             if path.as_os_str().is_empty() {
                 roots.extend(defaults.iter().cloned());
             } else {
@@ -405,7 +430,8 @@ fn supplemental_manual_roots_for(
     }
     if let Some(data_dirs) = environment_value_for(environment, "XDG_DATA_DIRS", platform) {
         roots.extend(
-            env::split_paths(data_dirs)
+            split_env_paths(data_dirs)
+                .into_iter()
                 .filter(absolute)
                 .map(|root| root.join("man")),
         );
@@ -417,7 +443,7 @@ fn supplemental_manual_roots_for(
 fn path_derived_manual_roots(environment: &HashMap<OsString, OsString>) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(path) = environment_value(environment, "PATH") {
-        for binary_dir in env::split_paths(path) {
+        for binary_dir in split_env_paths(path) {
             roots.extend(unmapped_man_db_roots(&binary_dir));
         }
     }
@@ -431,7 +457,7 @@ fn mant_configured_manual_roots(context: &DiscoveryContext<'_>) -> ManualRootDis
         .map(|path| {
             let executable_paths =
                 environment_value_for(context.environment, "PATH", context.platform)
-                    .map(|value| env::split_paths(value).collect::<Vec<_>>())
+                    .map(|value| split_env_paths(value))
                     .unwrap_or_default();
             personal_config::load_personal(
                 path,

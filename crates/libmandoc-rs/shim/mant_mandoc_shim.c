@@ -10,9 +10,9 @@
 
 #include <errno.h>
 #include <ctype.h>
+#include <limits.h>
 #ifndef MANDOC_MEMORY_ONLY
 #include <fcntl.h>
-#include <limits.h>
 #endif
 #include <stdio.h>
 #include <stdarg.h>

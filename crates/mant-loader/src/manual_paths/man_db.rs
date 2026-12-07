@@ -1,7 +1,7 @@
 //! Existing man-db manual-root dialect policy; no host subprocesses.
 use super::{
-    HashMap, ManualRootDiscovery, OsString, Path, PathBuf, deduplicate_paths, env,
-    environment_value, fs, read_config,
+    HashMap, ManualRootDiscovery, OsString, Path, PathBuf, deduplicate_paths, environment_value,
+    fs, read_config, split_env_paths,
 };
 use super::{bsd::mandoc_configured_manual_roots, config_directive, config_lines};
 pub(super) fn linux_configured_manual_roots(
@@ -40,7 +40,7 @@ pub(crate) fn load_man_db_config_from_environment(
 
 #[cfg(feature = "host-manual-db")]
 pub(crate) fn load_active_man_db_config() -> Option<ManDbConfig> {
-    let environment = env::vars_os().collect::<HashMap<_, _>>();
+    let environment = super::env::vars_os().collect::<HashMap<_, _>>();
     load_man_db_config_from_environment(&environment)
 }
 
@@ -101,7 +101,7 @@ pub(super) fn man_db_manual_roots(
 ) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(path) = environment_value(environment, "PATH") {
-        for binary in env::split_paths(path) {
+        for binary in split_env_paths(path) {
             let mapped = configuration
                 .mappings
                 .iter()

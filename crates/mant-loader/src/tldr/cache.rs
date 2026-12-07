@@ -253,7 +253,8 @@ pub fn get_system_tldr_cache_dirs(
 
     if let Some(value) = environment_value(environment, "XDG_DATA_DIRS") {
         candidates.extend(
-            env::split_paths(OsStr::new(value))
+            crate::manual_paths::split_env_paths(OsStr::new(value))
+                .into_iter()
                 .filter(|path| !path.as_os_str().is_empty())
                 .map(|path| path.join("tldr")),
         );
