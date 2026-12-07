@@ -8,6 +8,7 @@ pub(super) const fn enabled(feature: &str) -> bool {
     match feature.as_bytes() {
         b"roff" => cfg!(feature = "roff"),
         b"tui" => cfg!(feature = "tui"),
+        b"desktop" => cfg!(feature = "desktop"),
         b"pager" => cfg!(feature = "pager"),
         b"schema" => cfg!(feature = "schema"),
         b"mcp" => cfg!(feature = "mcp"),

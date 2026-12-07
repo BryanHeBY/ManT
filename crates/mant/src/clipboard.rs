@@ -1,6 +1,8 @@
 //! System clipboard integration for the interactive reader.
 
-use std::{ffi::OsStr, io::Write};
+#[cfg(any(feature = "desktop", test))]
+use std::ffi::OsStr;
+use std::io::Write;
 
 use base64::Engine as _;
 use mant_ui::{CopyFormat, CopyRequest, MAX_COPY_BYTES};
@@ -12,23 +14,33 @@ const MAX_OSC52_COPY_BYTES: usize = 400 * 1024;
 
 #[derive(Default)]
 pub(super) struct SystemClipboard {
+    #[cfg(feature = "desktop")]
     clipboard: Option<arboard::Clipboard>,
 }
 
 impl SystemClipboard {
+    #[cfg_attr(not(feature = "desktop"), allow(clippy::unused_self))]
     pub(super) fn copy(&mut self, request: CopyRequest) -> Result<(), String> {
         let text = render_copy_request(request)?;
         if text.len() > MAX_COPY_BYTES {
             return Err("clipboard content exceeds the 4 MiB limit".to_owned());
         }
 
-        deliver_clipboard(
-            should_prefer_terminal_clipboard(),
-            || self.copy_native(&text),
-            || write_terminal_clipboard(&text),
-        )
+        #[cfg(feature = "desktop")]
+        {
+            deliver_clipboard(
+                should_prefer_terminal_clipboard(),
+                || self.copy_native(&text),
+                || write_terminal_clipboard(&text),
+            )
+        }
+        #[cfg(not(feature = "desktop"))]
+        {
+            write_terminal_clipboard(&text)
+        }
     }
 
+    #[cfg(feature = "desktop")]
     fn copy_native(&mut self, text: &str) -> Result<(), String> {
         let clipboard = match &mut self.clipboard {
             Some(clipboard) => clipboard,
@@ -43,6 +55,7 @@ impl SystemClipboard {
     }
 }
 
+#[cfg(any(feature = "desktop", test))]
 fn deliver_clipboard<N, T>(
     prefer_terminal: bool,
     mut copy_native: N,
@@ -85,13 +98,13 @@ fn write_osc52(writer: &mut impl Write, bytes: &[u8]) -> std::io::Result<()> {
     writer.flush()
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(all(feature = "desktop", target_os = "linux"), test))]
 fn contains_wsl_marker(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
     lower.contains("microsoft") || lower.contains("wsl2") || lower.contains("-wsl")
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(all(feature = "desktop", target_os = "linux"), test))]
 fn is_wsl_for_env(
     os_release: Option<&str>,
     proc_version: Option<&str>,
@@ -106,7 +119,7 @@ fn is_wsl_for_env(
         || runtime_marker_exists
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(feature = "desktop", target_os = "linux"))]
 fn is_wsl() -> bool {
     let os_release = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok();
     let proc_version = std::fs::read_to_string("/proc/version").ok();
@@ -120,11 +133,12 @@ fn is_wsl() -> bool {
     )
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(feature = "desktop", not(target_os = "linux")))]
 const fn is_wsl() -> bool {
     false
 }
 
+#[cfg(any(feature = "desktop", test))]
 fn should_prefer_terminal_clipboard_for_env(
     ssh_connection: Option<&OsStr>,
     ssh_tty: Option<&OsStr>,
@@ -134,6 +148,7 @@ fn should_prefer_terminal_clipboard_for_env(
     ssh_connection.is_some() || ssh_tty.is_some() || vscode_ipc_hook_cli.is_some() || wsl
 }
 
+#[cfg(feature = "desktop")]
 fn should_prefer_terminal_clipboard() -> bool {
     should_prefer_terminal_clipboard_for_env(
         std::env::var_os("SSH_CONNECTION").as_deref(),

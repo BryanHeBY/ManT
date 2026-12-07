@@ -31,10 +31,11 @@ pkg-fmt = "zip"
 all-features = true
 
 [features]
-default = ["roff", "zstd", "tui", "pager", "schema", "mcp", "update"]
+default = ["roff", "zstd", "tui", "desktop", "pager", "schema", "mcp", "update"]
 roff = ["mant-engine/roff", "mant-ui?/native-link-layout"]
 zstd = ["roff", "mant-engine/zstd"]
-tui = ["dep:mant-ui", "dep:ratatui", "dep:crossterm", "dep:arboard", "dep:base64", "dep:signal-hook"]
+tui = ["dep:mant-ui", "dep:ratatui", "dep:crossterm", "dep:base64", "dep:signal-hook"]
+desktop = ["tui", "dep:arboard"]
 pager = ["dep:crossterm", "dep:crossbeam-channel", "dep:parking_lot", "dep:regex", "dep:textwrap", "dep:thiserror", "dep:signal-hook"]
 schema = ["mant-ir/schema", "mant-protocol/schema", "dep:schemars"]
 mcp = ["schema", "dep:rmcp", "dep:rmcp-macros", "dep:tokio"]

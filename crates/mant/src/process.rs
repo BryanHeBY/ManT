@@ -2,8 +2,10 @@
 
 #[cfg(any(feature = "tui", feature = "pager"))]
 use crate::delivery;
+#[cfg(feature = "desktop")]
+use crate::external;
 #[cfg(feature = "tui")]
-use crate::{application, clipboard, external};
+use crate::{application, clipboard};
 use crate::{arguments, error, host, output_policy, presentation, terminal};
 #[cfg(any(feature = "tui", feature = "pager"))]
 use std::io::Write;
@@ -20,7 +22,7 @@ use arguments::{OutputOptions, QuerySource};
 #[cfg(feature = "tui")]
 use clipboard::SystemClipboard;
 use error::{Failure, report_failure, report_process_argument_error};
-#[cfg(feature = "tui")]
+#[cfg(feature = "desktop")]
 use external::open_uri as open_external_uri;
 #[cfg(any(feature = "tui", feature = "pager"))]
 use host::CliHost;
@@ -195,12 +197,16 @@ fn run_interactive(
         let (request, policy) = request_for_navigation(target);
         application::read_full(&request, policy, host).map_err(Failure::into_message)
     };
+    #[cfg(feature = "desktop")]
     let mut external = open_external_uri;
     let mut copy = |request| clipboard.copy(request);
     let mut services = mant_ui::ReaderServices {
         discover_documents: Some(&mut discover),
         open_document: Some(&mut open),
+        #[cfg(feature = "desktop")]
         open_external: Some(&mut external),
+        #[cfg(not(feature = "desktop"))]
+        open_external: None,
         copy_to_clipboard: Some(&mut copy),
     };
     #[cfg(feature = "roff")]

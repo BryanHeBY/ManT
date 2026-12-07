@@ -9,7 +9,7 @@ mod clipboard;
 mod delivery;
 mod doctor;
 mod error;
-#[cfg(feature = "tui")]
+#[cfg(feature = "desktop")]
 mod external;
 mod host;
 mod installation;
