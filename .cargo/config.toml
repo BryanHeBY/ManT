@@ -1,0 +1,5 @@
+# Match the 8 MiB main-thread stack expected on Linux when building or testing
+# WASI binaries and test suites (`wasm-ld` defaults to 1 MiB, which overflows on
+# unoptimized debug runs and deeply nested roff/table layouts).
+[target.wasm32-wasip1]
+rustflags = ["-C", "link-arg=-z", "-C", "link-arg=stack-size=8388608"]
