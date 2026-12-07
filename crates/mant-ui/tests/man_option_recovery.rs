@@ -1,6 +1,6 @@
 //! Recovered native option operands in the real terminal viewport.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest};
 use ratatui::{Terminal, backend::TestBackend};
 

@@ -1,5 +1,5 @@
 //! Table exit witnesses reach actual cells and the same App after reflow.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest, DocumentView};
 use ratatui::{Terminal, backend::TestBackend};
 #[path = "../../mant-engine/tests/support/table_execution.rs"]

@@ -1,9 +1,9 @@
 //! Embed the reader around authored IR without any loader or process lifecycle.
-use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::{
     Block, Document, DocumentMeta, DocumentSource, Inline, LayoutHint, ResolvedContent, Section,
     SourceFormat,
 };
+use mant_ui::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, DocumentView, ReaderOptions, ReaderServices};
 use ratatui::{
     Terminal,

@@ -1,7 +1,7 @@
 //! Actual reader rows and selections retain accepted invisible native cells.
 
-use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ui::{App, CopyRequest, DocumentView, ReaderServices};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 

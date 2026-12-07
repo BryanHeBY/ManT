@@ -1,6 +1,6 @@
 //! Delayed source members at actual terminal cells and public App actions.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use mant_ir::LinkTarget;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use mant_ui::{App, CopyRequest, DocumentView};
 use ratatui::{Terminal, backend::TestBackend, style::Modifier};
 #[path = "../../mant-engine/tests/support/deferred_ownership.rs"]

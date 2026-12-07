@@ -1,5 +1,5 @@
 //! Explicit target selection and source reveal for owner-associated references.
-use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use mant_render::cells::{after_graphemes, graphemes};
 use ratatui::{
     Frame,

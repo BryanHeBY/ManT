@@ -1,5 +1,5 @@
 //! Fixed menu identities, entries, shortcuts and mnemonic classification.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum MenuId {

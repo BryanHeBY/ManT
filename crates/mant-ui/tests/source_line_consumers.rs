@@ -1,7 +1,7 @@
 //! Source rows and their typed labels reach the real terminal viewport.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 

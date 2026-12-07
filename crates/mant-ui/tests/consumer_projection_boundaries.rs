@@ -1,7 +1,7 @@
 //! Real terminal consumers retain accepted cells and completed physical rows.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest, DocumentView, RenderedDocument};
 use ratatui::{
     Terminal,

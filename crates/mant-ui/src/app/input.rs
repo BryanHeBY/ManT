@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::{App, NAVIGATION_SYNC_IDLE, Overlay, PointerDrag, UpdateOutcome, menu::MenuId};
 use crate::layout::{MIN_SIDEBAR_WIDTH, maximum_sidebar_width};

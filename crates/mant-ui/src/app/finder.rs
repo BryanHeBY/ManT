@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_protocol::{
     CatalogMatchScore, CatalogQuery, DocumentAddress, DocumentCatalog, DocumentSummary,
     MarkdownOrigin, SearchCase, catalog_literal_match_score,

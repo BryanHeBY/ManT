@@ -1,7 +1,7 @@
 //! Actual cells retain scoped origins, table rows, real Pp space and copy text.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest, DocumentView, RenderedDocument};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, layout::Rect};
 use unicode_width::UnicodeWidthStr;

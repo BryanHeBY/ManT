@@ -1,6 +1,6 @@
 //! Executed equation boundaries reach the actual document and reader cells.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, DocumentView};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, layout::Rect};
 use serde::Deserialize;

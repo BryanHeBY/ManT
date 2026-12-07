@@ -1,5 +1,5 @@
 //! Explicit reader capabilities; this module never acquires host resources.
-use crossterm::event::Event;
+use crate::event::Event;
 use mant_ir::ResolvedContent;
 use mant_protocol::{CatalogQuery, DocumentCatalog, DocumentOpenTarget};
 
@@ -118,6 +118,13 @@ impl App {
                 UpdateOutcome::Unchanged
             }
         }
+    }
+
+    /// Convert and route one `crossterm` event without reading from the terminal.
+    #[cfg(feature = "crossterm")]
+    pub fn handle_crossterm_event(&mut self, event: &crossterm::event::Event) -> UpdateOutcome {
+        Event::from_crossterm(event)
+            .map_or(UpdateOutcome::Unchanged, |event| self.handle_event(&event))
     }
 }
 

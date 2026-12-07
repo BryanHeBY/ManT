@@ -1,7 +1,7 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
 use mant_protocol::QueryBundle;
 use mant_ui::App;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 
 fn position(buffer: &Buffer, needle: &str) -> (u16, u16) {

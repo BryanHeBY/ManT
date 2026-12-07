@@ -1,6 +1,6 @@
 //! Reading-region focus never follows passive outline/scroll synchronization.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::{App, UpdateOutcome};
 

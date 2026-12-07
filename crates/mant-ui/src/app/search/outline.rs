@@ -1,6 +1,6 @@
 //! Current-snapshot outline finding and temporary ancestor visibility.
 
-use crossterm::event::KeyEvent;
+use crate::event::KeyEvent;
 use std::{borrow::Cow, collections::HashSet, time::Instant};
 
 use super::{App, SearchCommand, SearchInput, SearchMode, SearchOptions};
@@ -170,13 +170,13 @@ impl App {
     }
     pub(in crate::app) fn select_last_search_relative(&mut self, delta: isize) {
         if self.search_is_open() && self.search_target == self.last_search_target {
-            self.handle_search_key(crossterm::event::KeyEvent::new(
+            self.handle_search_key(crate::event::KeyEvent::new(
                 if delta > 0 {
-                    crossterm::event::KeyCode::Down
+                    crate::event::KeyCode::Down
                 } else {
-                    crossterm::event::KeyCode::Up
+                    crate::event::KeyCode::Up
                 },
-                crossterm::event::KeyModifiers::NONE,
+                crate::event::KeyModifiers::NONE,
             ));
             return;
         }

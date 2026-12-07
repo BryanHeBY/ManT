@@ -4,6 +4,7 @@
 mod app;
 mod clipboard;
 mod document;
+pub mod event;
 mod highlight;
 mod layout;
 mod navigation;

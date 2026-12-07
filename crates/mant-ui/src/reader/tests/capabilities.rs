@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use crossterm::event::{
+use crate::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::{Terminal, backend::TestBackend};

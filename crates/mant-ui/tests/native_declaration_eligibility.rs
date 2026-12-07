@@ -1,5 +1,5 @@
 //! Declaration name filtering preserves painted and selectable HEAD text.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest, DocumentView};
 use ratatui::{Terminal, backend::TestBackend};
 use unicode_width::UnicodeWidthStr;

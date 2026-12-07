@@ -1,5 +1,5 @@
 //! Overlay input routing and menu actions over the existing app state.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::super::{App, Overlay, UpdateOutcome};
 use super::presentation::{menu_overlay_left, menu_overlay_width};

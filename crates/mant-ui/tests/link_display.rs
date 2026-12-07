@@ -1,8 +1,8 @@
 //! Typed targets never synthesize body text. Real terminal cells, pointer
 //! activation and visual copy all consume the executed link-label range.
 
-use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ui::{App, CopyRequest, DocumentView, ReaderServices};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 

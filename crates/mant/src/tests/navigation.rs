@@ -1,6 +1,6 @@
 //! Exercise a real pointer activation through the application's loading policy.
 use super::*;
-use crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use mant_ui::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ui::{App, ReaderServices};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 

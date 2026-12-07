@@ -1,8 +1,8 @@
 //! Explicit-input live-search scheduling probe; no host corpus dependency in CI.
 //! Run: `cargo run -p mant-ui --example live_search_profile -- FILE QUERY`
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, ReaderOptions};
 use ratatui::{Terminal, backend::TestBackend};
 use std::{

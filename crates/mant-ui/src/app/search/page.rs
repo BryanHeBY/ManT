@@ -2,7 +2,7 @@
 use super::repaint::{SEARCH_BYTES_PER_SLICE, SEARCH_DEBOUNCE, SEARCH_SLICE_DELAY, SearchRepaint};
 use super::{App, SearchCommand, SearchInput, SearchMode, SearchOptions, SearchTarget};
 use crate::RenderedSearchMatch;
-use crossterm::event::KeyEvent;
+use crate::event::KeyEvent;
 use std::{
     ops::{Deref, DerefMut, Range},
     sync::Arc,

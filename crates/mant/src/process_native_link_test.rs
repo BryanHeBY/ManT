@@ -1,6 +1,6 @@
 //! The normal native file-selector entry plus real application clicks.
 use super::*;
-use crossterm::event::{
+use mant_ui::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::{Terminal, backend::TestBackend};

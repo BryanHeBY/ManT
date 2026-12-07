@@ -119,7 +119,7 @@ fn copied_visual_selections(app: &mut App) -> Vec<String> {
 
 #[test]
 fn narrow_display_can_be_revealed_without_changing_its_copy_source() {
-    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+    use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
     let case = cases()
         .into_iter()
         .find(|case| case["id"] == "m3-tag-enum-d1")

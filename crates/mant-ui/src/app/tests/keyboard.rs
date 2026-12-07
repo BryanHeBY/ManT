@@ -195,7 +195,7 @@ fn less_page_aliases_preserve_outline_folds_and_half_page_keys_agree() {
 
 #[test]
 fn uppercase_sidebar_binding_uses_character_not_shift_or_caps_lock_provenance() {
-    use crossterm::event::KeyEventState;
+    use crate::event::KeyEventState;
     let mut app = App::new(&navigation_bundle());
     let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
     terminal.draw(|frame| app.draw(frame)).unwrap();
@@ -239,7 +239,7 @@ fn uppercase_sidebar_binding_uses_character_not_shift_or_caps_lock_provenance() 
 
 #[test]
 fn resize_corrects_focus_before_paint_and_rejects_a_hidden_tab_target() {
-    use crossterm::event::Event;
+    use crate::event::Event;
     let mut app = App::new(&navigation_bundle());
     let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
     terminal.draw(|frame| app.draw(frame)).unwrap();

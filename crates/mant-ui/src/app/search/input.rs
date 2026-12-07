@@ -1,5 +1,5 @@
 //! Shared search-field editing, options and less-style confirmation.
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_protocol::{SearchCase, SearchSyntax};
 use unicode_width::UnicodeWidthChar;
 

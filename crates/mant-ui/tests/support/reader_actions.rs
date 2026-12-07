@@ -1,6 +1,6 @@
 //! Real reader input and service actions shared by integration tests.
 
-use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use mant_ui::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ui::{App, CopyRequest, ReaderServices};
 use ratatui::buffer::Buffer;
 use unicode_width::UnicodeWidthStr;

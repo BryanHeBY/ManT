@@ -218,7 +218,7 @@ fn exact_domain_failure_does_not_poison_a_later_compatible_citation() {
 #[cfg(feature = "tui")]
 #[test]
 fn native_citation_click_loads_the_selected_extension_through_the_request_boundary() {
-    use crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use mant_ui::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     use mant_ui::{App, ReaderServices};
     use ratatui::{Terminal, backend::TestBackend};
 

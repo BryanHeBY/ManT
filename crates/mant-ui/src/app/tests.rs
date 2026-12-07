@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ir::{
     Block as AstBlock, DefinitionItem, Document, DocumentMeta, DocumentSource, EntryFacts,
     EntryKind, Inline, LayoutHint, NameCase, ResolvedContent, Section, SourceFormat, TldrDocument,

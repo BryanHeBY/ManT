@@ -12,5 +12,4 @@ resolver = "3"
 mant-ui = { path = "../../../crates/mant-ui", default-features = false }
 mant-ir = { path = "../../../crates/mant-ir" }
 mant-protocol = { path = "../../../crates/mant-protocol" }
-ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
-crossterm = "0.29.0"
+ratatui = { version = "0.30.2", default-features = false }

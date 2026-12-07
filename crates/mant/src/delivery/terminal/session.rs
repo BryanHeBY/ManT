@@ -47,7 +47,7 @@ pub(super) fn run_app(
             if !event::poll(timeout)? {
                 continue;
             }
-            redraw |= app.handle_event(&event::read()?).needs_redraw();
+            redraw |= app.handle_crossterm_event(&event::read()?).needs_redraw();
             redraw |= service_pending(&mut app, services);
         }
     }));

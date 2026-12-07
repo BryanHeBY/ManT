@@ -1,6 +1,6 @@
 //! Maintains the bounded, first-opened document tab stack.
 
-use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     Frame,
     layout::{Alignment, Rect},

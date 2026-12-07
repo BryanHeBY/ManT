@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ir::ResolvedContent;
 use mant_protocol::OutlineNode;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use mant_ui::{App, DocumentView, NavKind, NavNode};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 

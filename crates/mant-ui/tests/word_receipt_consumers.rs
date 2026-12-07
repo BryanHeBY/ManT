@@ -1,8 +1,8 @@
 //! Stable source owners and accepted rows reach the reader's actual cells.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_codec::encode::{MarkdownOptions, render_markdown_with_options};
 use mant_ir::ResolvedContent;
+use mant_ui::event::{KeyCode, KeyEvent, KeyModifiers};
 use mant_ui::{App, CopyRequest, DocumentView};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use unicode_width::UnicodeWidthStr;
