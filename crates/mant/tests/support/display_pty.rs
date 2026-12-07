@@ -26,7 +26,7 @@ use std::{
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     fs::{Mode, OFlags, fcntl_getfl, fcntl_setfl, open},
-    io::{Errno, read as rustix_read, write as rustix_write},
+    io::{Errno, FdFlags, fcntl_setfd, read as rustix_read, write as rustix_write},
     process::{Pid, Signal, ioctl_tiocsctty, kill_process, kill_process_group, setsid},
     pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt},
     termios::{
@@ -125,8 +125,8 @@ where
 }
 
 pub(crate) fn open_pty() -> io::Result<(OwnedFd, OwnedFd)> {
-    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)
-        .map_err(io::Error::from)?;
+    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).map_err(io::Error::from)?;
+    fcntl_setfd(&master, FdFlags::CLOEXEC).map_err(io::Error::from)?;
     grantpt(&master).map_err(io::Error::from)?;
     unlockpt(&master).map_err(io::Error::from)?;
     let slave_name = ptsname(&master, Vec::new()).map_err(io::Error::from)?;
@@ -179,10 +179,10 @@ pub(crate) fn write_all_fd(fd: &OwnedFd, mut bytes: &[u8]) -> io::Result<()> {
 
 pub(crate) fn poll_readable(fd: &OwnedFd, timeout: Duration) -> io::Result<bool> {
     let mut fds = [PollFd::new(fd, PollFlags::IN | PollFlags::HUP)];
-    let ts = Timespec {
-        tv_sec: i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX),
-        tv_nsec: i64::from(timeout.subsec_nanos()),
-    };
+    let ts = Timespec::try_from(timeout).unwrap_or(Timespec {
+        tv_sec: i64::MAX,
+        tv_nsec: 0,
+    });
     let ready = poll(&mut fds, Some(&ts)).map_err(io::Error::from)?;
     Ok(ready > 0)
 }
