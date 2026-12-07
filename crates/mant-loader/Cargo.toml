@@ -17,7 +17,8 @@ all-features = true
 
 [features]
 default = []
-roff = ["mant-codec/roff", "dep:libmandoc-rs", "dep:flate2", "dep:zstd"]
+roff = ["mant-codec/roff", "dep:libmandoc-rs", "dep:flate2"]
+zstd = ["roff", "dep:zstd"]
 
 [dependencies]
 mant-ir = { path = "../mant-ir", version = "^0.14.1" }

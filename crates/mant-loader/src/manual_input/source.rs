@@ -84,12 +84,26 @@ fn load_manual_source_with_budget(
     if stored.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
         || path.extension().is_some_and(|value| value == "zst")
     {
-        let decoder = zstd::stream::read::Decoder::new(Cursor::new(stored))
-            .map_err(|error| decompression_error(path, "zstd", &error))?;
-        let source = read_capped(decoder, budget.decoded_remaining)
-            .map_err(|error| decompression_error(path, "zstd", &error))?;
-        budget.charge_decoded(path, source.len())?;
-        return Ok(LoadedManualSource { source });
+        #[cfg(feature = "zstd")]
+        {
+            let decoder = zstd::stream::read::Decoder::new(Cursor::new(stored))
+                .map_err(|error| decompression_error(path, "zstd", &error))?;
+            let source = read_capped(decoder, budget.decoded_remaining)
+                .map_err(|error| decompression_error(path, "zstd", &error))?;
+            budget.charge_decoded(path, source.len())?;
+            return Ok(LoadedManualSource { source });
+        }
+        #[cfg(not(feature = "zstd"))]
+        {
+            return Err(decompression_error(
+                path,
+                "zstd",
+                &io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "zstd manual decompression requires the 'zstd' feature",
+                ),
+            ));
+        }
     }
     budget.charge_decoded(path, stored.len())?;
     Ok(LoadedManualSource { source: stored })
@@ -343,16 +357,28 @@ mod tests {
         fs::write(&gzip_path, gzip.finish().expect("finish gzip fixture"))
             .expect("write gzip fixture");
 
-        let zstd_path = base.join("zstd.1");
-        fs::write(
-            &zstd_path,
-            zstd::stream::encode_all(source.as_slice(), 1).expect("encode zstd fixture"),
-        )
-        .expect("write zstd fixture");
+        let document = parse_manual_source(&gzip_path).expect("decode gzip manual by magic");
+        assert_eq!(document.meta.title.as_deref(), Some("COMPRESSED"));
 
-        for path in [&gzip_path, &zstd_path] {
-            let document = parse_manual_source(path).expect("decode compressed manual by magic");
+        #[cfg(feature = "zstd")]
+        {
+            let zstd_path = base.join("zstd.1");
+            fs::write(
+                &zstd_path,
+                zstd::stream::encode_all(source.as_slice(), 1).expect("encode zstd fixture"),
+            )
+            .expect("write zstd fixture");
+            let document = parse_manual_source(&zstd_path).expect("decode zstd manual by magic");
             assert_eq!(document.meta.title.as_deref(), Some("COMPRESSED"));
+        }
+        #[cfg(not(feature = "zstd"))]
+        {
+            let zstd_path = base.join("zstd.1.zst");
+            fs::write(&zstd_path, [0x28, 0xb5, 0x2f, 0xfd, 0x00]).expect("write zstd fixture");
+            let error = parse_manual_source(&zstd_path)
+                .expect_err("reject zstd manual when zstd feature is disabled");
+            assert_eq!(error.kind(), ManualErrorKind::Decompression);
+            assert!(error.to_string().contains("requires the 'zstd' feature"));
         }
         fs::remove_dir_all(base).expect("remove compressed fixtures");
     }
@@ -445,6 +471,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "zstd")]
     #[test]
     fn redirect_chains_find_compressed_targets_under_the_manual_root() {
         let root = std::env::temp_dir().join(format!("mant-root-so-{}", process::id()));

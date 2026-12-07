@@ -140,6 +140,7 @@ fn output_limit_rejects_partial_results() {
     assert_eq!(error.kind, RenderErrorKind::OutputLimit);
 }
 
+#[cfg(feature = "zstd")]
 #[test]
 fn renderer_rejects_oversized_decoded_sources_before_native_rendering() {
     let source = vec![b'x'; MAX_DECOMPRESSED_SOURCE_BYTES + 1];

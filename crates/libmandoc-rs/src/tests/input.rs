@@ -4,6 +4,7 @@ use super::*;
 #[cfg(windows)]
 use std::io::Write;
 
+#[cfg(feature = "zstd")]
 #[test]
 fn parser_decompresses_zstd_sources_before_calling_libmandoc() {
     let path = source_path("zstd-mandoc-session").with_extension("1.zst");
@@ -109,6 +110,7 @@ fn invalid_zstd_sources_fail_before_reaching_libmandoc() {
     assert!(!error.message.contains("unsupported control character"));
 }
 
+#[cfg(feature = "zstd")]
 #[test]
 fn oversized_zstd_sources_fail_without_returning_partial_input() {
     let source = vec![b'x'; crate::MAX_DECOMPRESSED_SOURCE_BYTES + 1];
@@ -162,11 +164,23 @@ fn parser_accepts_owned_bytes_and_detects_zstd_frames() {
         .expect("parse plain byte input");
     assert_eq!(plain.document.metadata.title.as_deref(), Some("BYTES"));
 
-    let compressed = zstd::stream::encode_all(source.as_slice(), 1).expect("compress source");
-    let zstd = Parser::default()
-        .parse_bytes("memory.1", &compressed)
-        .expect("detect and parse zstd byte input");
-    assert_eq!(zstd.document.metadata.title.as_deref(), Some("BYTES"));
+    #[cfg(feature = "zstd")]
+    {
+        let compressed = zstd::stream::encode_all(source.as_slice(), 1).expect("compress source");
+        let zstd = Parser::default()
+            .parse_bytes("memory.1", &compressed)
+            .expect("detect and parse zstd byte input");
+        assert_eq!(zstd.document.metadata.title.as_deref(), Some("BYTES"));
+    }
+    #[cfg(not(feature = "zstd"))]
+    {
+        let magic = [0x28, 0xb5, 0x2f, 0xfd, 0x00];
+        let error = Parser::default()
+            .parse_bytes("memory.1", &magic)
+            .expect_err("reject zstd frame without zstd feature");
+        assert_eq!(error.kind, crate::ParseErrorKind::Decompression);
+        assert!(error.message.contains("requires the 'zstd' feature"));
+    }
 }
 
 #[test]

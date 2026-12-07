@@ -20,6 +20,7 @@ static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
 #[derive(Clone, Copy)]
 enum Encoding {
     Gzip,
+    #[cfg(feature = "zstd")]
     Zstd,
 }
 
@@ -27,6 +28,7 @@ impl Encoding {
     fn extension(self) -> &'static str {
         match self {
             Self::Gzip => "gz",
+            #[cfg(feature = "zstd")]
             Self::Zstd => "zst",
         }
     }
@@ -38,6 +40,7 @@ impl Encoding {
                 encoder.write_all(source).expect("encode gzip source");
                 encoder.finish().expect("finish gzip member")
             }
+            #[cfg(feature = "zstd")]
             Self::Zstd => {
                 let mut encoder =
                     zstd::stream::write::Encoder::new(Vec::new(), 1).expect("create zstd encoder");
@@ -53,6 +56,7 @@ impl Encoding {
     fn damage_checksum(self, encoded: &mut [u8]) {
         let footer_length = match self {
             Self::Gzip => 8,
+            #[cfg(feature = "zstd")]
             Self::Zstd => 4,
         };
         let checksum_start = encoded.len() - footer_length;
@@ -184,6 +188,7 @@ fn gzip_reads_all_members_including_empty_members() {
     accepts_all_members(Encoding::Gzip);
 }
 
+#[cfg(feature = "zstd")]
 #[test]
 fn zstd_reads_all_frames_including_empty_frames() {
     accepts_all_members(Encoding::Zstd);
@@ -194,6 +199,7 @@ fn gzip_rejects_malformed_members_before_producing_ir() {
     rejects_malformed_members_without_partial_ir(Encoding::Gzip);
 }
 
+#[cfg(feature = "zstd")]
 #[test]
 fn zstd_rejects_malformed_frames_before_producing_ir() {
     rejects_malformed_members_without_partial_ir(Encoding::Zstd);
@@ -204,6 +210,7 @@ fn gzip_expansion_is_bounded_before_producing_ir() {
     expansion_limits_precede_ir_construction(Encoding::Gzip);
 }
 
+#[cfg(feature = "zstd")]
 #[test]
 fn zstd_expansion_is_bounded_before_producing_ir() {
     expansion_limits_precede_ir_construction(Encoding::Zstd);

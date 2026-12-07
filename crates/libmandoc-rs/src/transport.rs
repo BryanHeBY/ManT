@@ -127,17 +127,27 @@ mod tests {
                 std::borrow::Cow::Borrowed(_)
             ));
         }
-        let encoded = zstd::stream::encode_all(&plain[..], 1).unwrap();
-        assert_eq!(
-            prepare_bytes(&encoded, Compression::Auto).unwrap().as_ref(),
-            plain
-        );
-        assert_eq!(
-            prepare_bytes(&encoded, Compression::Plain)
-                .unwrap()
-                .as_ref(),
-            encoded
-        );
+        #[cfg(feature = "zstd")]
+        {
+            let encoded = zstd::stream::encode_all(&plain[..], 1).unwrap();
+            assert_eq!(
+                prepare_bytes(&encoded, Compression::Auto).unwrap().as_ref(),
+                plain
+            );
+            assert_eq!(
+                prepare_bytes(&encoded, Compression::Plain)
+                    .unwrap()
+                    .as_ref(),
+                encoded
+            );
+        }
+        #[cfg(not(feature = "zstd"))]
+        {
+            let magic = [0x28, 0xb5, 0x2f, 0xfd, 0x00];
+            let error = prepare_bytes(&magic, Compression::Auto).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+            assert!(error.to_string().contains("requires the 'zstd' feature"));
+        }
         assert!(prepare_bytes(plain, Compression::Zstd).is_err());
     }
 

@@ -45,8 +45,9 @@ include = [
 all-features = true
 
 [features]
-default = ["roff"]
+default = ["roff", "zstd"]
 roff = ["mant-loader/roff"]
+zstd = ["roff", "mant-loader/zstd"]
 
 [dependencies]
 mant-ir = { path = "../mant-ir", version = "^0.14.1" }

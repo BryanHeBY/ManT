@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[cfg(unix)]
+#[cfg(all(unix, feature = "zstd"))]
 #[test]
 fn zstd_sources_keep_their_original_include_root() {
     let root = std::env::temp_dir().join(format!(

@@ -33,17 +33,18 @@ links = "libmandoc_rs"
 all-features = true
 
 [features]
-default = ["compat-pandoc", "compat-libbsd", "compat-gnu-eqn"]
+default = ["compat-pandoc", "compat-libbsd", "compat-gnu-eqn", "zstd"]
 compat-pandoc = []
 compat-libbsd = []
 compat-gnu-eqn = []
 render = ["dep:unicode-width"]
 serde = ["dep:serde"]
+zstd = ["dep:zstd"]
 
 [dependencies]
 serde = { workspace = true, optional = true, features = ["rc"] }
 unicode-width = { workspace = true, optional = true }
-zstd.workspace = true
+zstd = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 flate2.workspace = true

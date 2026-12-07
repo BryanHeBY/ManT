@@ -427,7 +427,8 @@ emphasis
         path.extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| {
-                matches!(extension, "gz" | "zst")
+                extension == "gz"
+                    || (cfg!(feature = "zstd") && extension == "zst")
                     || extension.as_bytes().first().is_some_and(u8::is_ascii_digit)
             })
     }
@@ -441,6 +442,7 @@ emphasis
                     .expect("decode gzip fixture");
                 decoded
             }
+            #[cfg(feature = "zstd")]
             Some("zst") => {
                 zstd::stream::decode_all(fs::File::open(path).expect("open zstd fixture"))
                     .expect("decode zstd fixture")

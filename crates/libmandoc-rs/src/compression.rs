@@ -8,9 +8,18 @@ use std::{fs::File, path::Path};
 /// Maximum decoded bytes retained from one Rust-managed compressed source.
 pub const MAX_DECOMPRESSED_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 
+#[cfg(feature = "zstd")]
 pub(crate) fn decode_zstd(reader: impl Read) -> io::Result<Vec<u8>> {
     let decoder = zstd::stream::read::Decoder::new(reader)?;
     read_bounded(decoder, MAX_DECOMPRESSED_SOURCE_BYTES)
+}
+
+#[cfg(not(feature = "zstd"))]
+pub(crate) fn decode_zstd(_reader: impl Read) -> io::Result<Vec<u8>> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "zstd manual decompression requires the 'zstd' feature",
+    ))
 }
 
 #[cfg(windows)]
@@ -40,6 +49,7 @@ pub(crate) fn open_auto_file(path: &Path) -> io::Result<(File, bool)> {
     }
 }
 
+#[cfg(any(feature = "zstd", windows, test))]
 fn read_bounded(reader: impl Read, limit: usize) -> io::Result<Vec<u8>> {
     let byte_budget = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
     let mut output = Vec::new();
