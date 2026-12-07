@@ -119,14 +119,14 @@ impl DocumentLoader {
         let documents = self.available.get_or_init(|| {
             #[cfg(feature = "markdown")]
             {
-                crate::catalog::list_available_documents_from(
+                crate::catalog::list_available_documents_from_index(
                     registered.documents().to_vec(),
-                    manuals.pages(),
+                    manuals,
                 )
             }
             #[cfg(not(feature = "markdown"))]
             {
-                crate::catalog::list_available_documents_from(manuals.pages())
+                crate::catalog::list_available_documents_from_index(manuals)
             }
         });
         Ok(plan.apply(documents))

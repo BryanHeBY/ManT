@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FEATURES = {
     "roff",
     "zstd",
+    "host-manual-db",
     "manual-scan",
     "manual-extended-paths",
     "markdown",
@@ -31,6 +32,7 @@ FEATURES = {
 }
 IMPLIED_FEATURES = {
     "zstd": {"roff"},
+    "host-manual-db": {"roff"},
     "markdown-update": {"markdown"},
     "tldr-update": {"tldr"},
     "desktop": {"tui"},

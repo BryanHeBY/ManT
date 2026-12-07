@@ -132,6 +132,7 @@ fn man_db_maps_path_then_appends_mandatory_roots_and_systems() {
                 (binary.clone(), shared.clone()),
             ],
             mandatory: vec![mandatory.clone()],
+            db_maps: Vec::new(),
         }
     );
     let environment = HashMap::from([

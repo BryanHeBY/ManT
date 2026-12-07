@@ -17,11 +17,15 @@ use bsd::{BsdManConfig, macos_configuration_roots, parse_bsd_man_config, parse_m
 #[cfg(test)]
 use macos::developer_manual_roots;
 use macos::macos_configured_manual_roots;
+#[cfg(all(test, not(feature = "host-manual-db")))]
+use man_db::ManDbConfig;
 use man_db::linux_configured_manual_roots;
 #[cfg(unix)]
 use man_db::unmapped_man_db_roots;
+#[cfg(feature = "host-manual-db")]
+pub(crate) use man_db::{ManDbConfig, load_active_man_db_config, man_db_cache_dir_for_root};
 #[cfg(test)]
-use man_db::{ManDbConfig, expand_man_db_systems, man_db_manual_roots, parse_man_db_config};
+use man_db::{expand_man_db_systems, man_db_manual_roots, parse_man_db_config};
 mod expansion;
 mod path_rules;
 #[cfg(feature = "manual-extended-paths")]

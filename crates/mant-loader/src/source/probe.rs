@@ -111,6 +111,20 @@ fn locale_prefixes(locale: Option<&str>) -> Vec<Option<&str>> {
     }
 }
 
+#[cfg(feature = "host-manual-db")]
+pub(crate) fn probe_in_root_default(
+    root: &Path,
+    locale: Option<&str>,
+    name: &str,
+    section: &str,
+) -> Option<PathBuf> {
+    if !is_safe_manual_name(name) {
+        return None;
+    }
+    let locales = locale_prefixes(locale);
+    probe_in_root(root, &locales, name, section)
+}
+
 fn probe_in_root(
     root: &Path,
     locales: &[Option<&str>],

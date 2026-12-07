@@ -7,6 +7,8 @@ mod catalog;
 mod executable;
 mod loading;
 mod manual;
+#[cfg(feature = "host-manual-db")]
+mod manual_db;
 #[cfg(feature = "roff")]
 mod manual_input;
 mod manual_paths;

@@ -45,9 +45,10 @@ include = [
 all-features = true
 
 [features]
-default = ["roff", "zstd", "manual-scan", "manual-extended-paths", "markdown", "tldr"]
+default = ["roff", "zstd", "host-manual-db", "manual-scan", "manual-extended-paths", "markdown", "tldr"]
 roff = ["mant-loader/roff"]
 zstd = ["roff", "mant-loader/zstd"]
+host-manual-db = ["roff", "mant-loader/host-manual-db"]
 manual-scan = ["mant-loader/manual-scan"]
 manual-extended-paths = ["mant-loader/manual-extended-paths"]
 markdown = ["mant-loader/markdown"]

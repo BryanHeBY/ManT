@@ -34,6 +34,7 @@ all-features = true
 default = [
   "roff",
   "zstd",
+  "host-manual-db",
   "manual-scan",
   "manual-extended-paths",
   "markdown",
@@ -48,6 +49,7 @@ default = [
 ]
 roff = ["mant-engine/roff", "mant-ui?/native-link-layout"]
 zstd = ["roff", "mant-engine/zstd"]
+host-manual-db = ["roff", "mant-engine/host-manual-db", "mant-loader/host-manual-db"]
 manual-scan = ["mant-engine/manual-scan", "mant-loader/manual-scan"]
 manual-extended-paths = ["mant-engine/manual-extended-paths", "mant-loader/manual-extended-paths", "dep:mant-sources"]
 markdown = ["mant-engine/markdown", "mant-loader/markdown", "mant-codec/markdown", "dep:mant-sources"]

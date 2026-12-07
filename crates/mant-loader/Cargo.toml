@@ -23,6 +23,7 @@ manual-scan = []
 manual-extended-paths = ["dep:mant-sources"]
 roff = ["mant-codec/roff", "dep:libmandoc-rs", "dep:flate2"]
 zstd = ["roff", "dep:zstd"]
+host-manual-db = ["roff"]
 
 [dependencies]
 mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }

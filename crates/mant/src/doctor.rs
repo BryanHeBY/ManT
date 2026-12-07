@@ -468,6 +468,7 @@ fn inspect_manuals(builder: &mut DoctorBuilder) {
     let existing = roots.iter().filter(|root| root.is_dir()).count();
     let index = mant_loader::ManualIndex::from_roots(roots);
     let pages = index.pages().len();
+    let db_roots = index.database_roots().len();
     let sections = index
         .pages()
         .iter()
@@ -484,6 +485,10 @@ fn inspect_manuals(builder: &mut DoctorBuilder) {
     let message = if pages == 0 && !cfg!(feature = "manual-scan") {
         format!(
             "discovered {existing} existing manual root(s) for direct lookup; recursive directory scanning is disabled"
+        )
+    } else if db_roots > 0 {
+        format!(
+            "indexed {pages} native manual page(s) in {sections} section(s) from {existing} existing root(s) ({db_roots} via host manual database)"
         )
     } else {
         format!(

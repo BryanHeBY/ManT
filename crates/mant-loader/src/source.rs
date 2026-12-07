@@ -1,20 +1,18 @@
 //! Discovers and resolves local manual sources without invoking a man program.
 
 mod ordering;
-mod probe;
+pub(crate) mod probe;
 mod scan;
 #[cfg(test)]
 mod tests;
 
-#[cfg(feature = "manual-scan")]
-use std::collections::BTreeMap;
-use std::{env, fmt, path::PathBuf};
+use std::{collections::BTreeMap, env, fmt, path::PathBuf};
 
-#[cfg(feature = "manual-scan")]
+#[cfg(any(feature = "manual-scan", feature = "host-manual-db"))]
 use ordering::compare_manual_sections;
-#[cfg(feature = "manual-scan")]
-use ordering::manual_name_key;
-use ordering::{default_manual_section_order, manual_names_equal, parse_manual_section_order};
+use ordering::{
+    default_manual_section_order, manual_name_key, manual_names_equal, parse_manual_section_order,
+};
 #[cfg(not(feature = "manual-scan"))]
 use probe::{probe_available_sections, probe_manual_page};
 use scan::current_locale;
@@ -89,6 +87,8 @@ pub struct ManualPage {
 pub struct ManualIndex {
     roots: Vec<PathBuf>,
     pages: Vec<ManualPage>,
+    descriptions: BTreeMap<(String, String), String>,
+    database_roots: Vec<PathBuf>,
     locale: Option<String>,
     section_order: Vec<String>,
 }
@@ -98,6 +98,8 @@ impl Default for ManualIndex {
         Self {
             roots: Vec::new(),
             pages: Vec::new(),
+            descriptions: BTreeMap::new(),
+            database_roots: Vec::new(),
             locale: None,
             section_order: default_manual_section_order(),
         }
@@ -124,10 +126,34 @@ impl ManualIndex {
         section_order: &[String],
     ) -> Self {
         let roots = deduplicate_paths(roots);
-        #[cfg(feature = "manual-scan")]
+        #[allow(unused_mut)]
+        let mut descriptions = BTreeMap::<(String, String), String>::new();
+        #[allow(unused_mut)]
+        let mut database_roots = Vec::new();
+        #[cfg(any(feature = "manual-scan", feature = "host-manual-db"))]
         let pages = {
+            #[cfg(feature = "host-manual-db")]
+            let db_context = crate::manual_db::HostDbContext::from_system();
             let mut effective = BTreeMap::<(String, String), ManualPage>::new();
             for root in &roots {
+                #[cfg(feature = "host-manual-db")]
+                if let Some(entries) = db_context.load_root(root, locale) {
+                    database_roots.push(root.clone());
+                    for entry in entries {
+                        let key = (manual_name_key(&entry.name), entry.section.clone());
+                        if let Some(description) = entry.description {
+                            descriptions.entry(key.clone()).or_insert(description);
+                        }
+                        effective.entry(key).or_insert(ManualPage {
+                            name: entry.name,
+                            section: entry.section,
+                            path: entry.path,
+                            manual_root: entry.manual_root,
+                        });
+                    }
+                    continue;
+                }
+                #[cfg(feature = "manual-scan")]
                 for page in scan_manual_root(root, locale) {
                     effective
                         .entry((manual_name_key(&page.name), page.section.clone()))
@@ -144,11 +170,13 @@ impl ManualIndex {
             });
             pages
         };
-        #[cfg(not(feature = "manual-scan"))]
+        #[cfg(not(any(feature = "manual-scan", feature = "host-manual-db")))]
         let pages = Vec::new();
         Self {
             roots,
             pages,
+            descriptions,
+            database_roots,
             locale: locale.map(ToOwned::to_owned),
             section_order: section_order.to_vec(),
         }
@@ -160,10 +188,25 @@ impl ManualIndex {
         &self.roots
     }
 
+    /// Roots whose entries were loaded from a host manual database.
+    #[must_use]
+    pub fn database_roots(&self) -> &[PathBuf] {
+        &self.database_roots
+    }
+
     /// Effective pages sorted by name and section.
     #[must_use]
     pub fn pages(&self) -> &[ManualPage] {
         &self.pages
+    }
+
+    /// Optional one-line `whatis` description associated with `(name, section)`
+    /// when loaded from a host manual database.
+    #[must_use]
+    pub fn description(&self, name: &str, section: &str) -> Option<&str> {
+        self.descriptions
+            .get(&(manual_name_key(name), section.to_owned()))
+            .map(String::as_str)
     }
 
     /// Resolve one page using an optional exact manual category.

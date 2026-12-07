@@ -70,46 +70,80 @@ pub(super) fn compare_precedence(
         })
 }
 
-#[cfg(feature = "markdown")]
+#[cfg(all(test, feature = "markdown"))]
 pub(crate) fn list_available_documents_from(
     registered: Vec<RegisteredDocument>,
     manuals: &[crate::ManualPage],
 ) -> Vec<AvailableDocument> {
     let mut documents = registered
         .into_iter()
-        .map(|document| AvailableDocument {
-            name: document
-                .logical_path
-                .rsplit('/')
-                .next()
-                .unwrap_or(&document.logical_path)
-                .to_owned(),
-            logical_path: document.logical_path,
-            kind: AvailableDocumentKind::Markdown,
-            manual_section: None,
-            path: document.path,
-            source_priority: document.source_priority,
-            origin: match document.origin {
-                RegisteredDocumentOrigin::Documents => AvailableDocumentOrigin::Documents,
-                RegisteredDocumentOrigin::Source(source) => AvailableDocumentOrigin::Source(source),
-            },
-        })
-        .chain(manuals.iter().map(manual_to_available))
+        .map(registered_to_available)
+        .chain(manuals.iter().map(|page| manual_to_available(page, None)))
+        .collect::<Vec<_>>();
+    sort_available_documents(&mut documents);
+    documents
+}
+
+#[cfg(feature = "markdown")]
+pub(crate) fn list_available_documents_from_index(
+    registered: Vec<RegisteredDocument>,
+    manuals: &crate::ManualIndex,
+) -> Vec<AvailableDocument> {
+    let mut documents = registered
+        .into_iter()
+        .map(registered_to_available)
+        .chain(manuals.pages().iter().map(|page| {
+            let description = manuals
+                .description(&page.name, &page.section)
+                .map(ToOwned::to_owned);
+            manual_to_available(page, description)
+        }))
         .collect::<Vec<_>>();
     sort_available_documents(&mut documents);
     documents
 }
 
 #[cfg(not(feature = "markdown"))]
-pub(crate) fn list_available_documents_from(
-    manuals: &[crate::ManualPage],
+pub(crate) fn list_available_documents_from_index(
+    manuals: &crate::ManualIndex,
 ) -> Vec<AvailableDocument> {
-    let mut documents = manuals.iter().map(manual_to_available).collect::<Vec<_>>();
+    let mut documents = manuals
+        .pages()
+        .iter()
+        .map(|page| {
+            let description = manuals
+                .description(&page.name, &page.section)
+                .map(ToOwned::to_owned);
+            manual_to_available(page, description)
+        })
+        .collect::<Vec<_>>();
     sort_available_documents(&mut documents);
     documents
 }
 
-fn manual_to_available(page: &crate::ManualPage) -> AvailableDocument {
+#[cfg(feature = "markdown")]
+fn registered_to_available(document: RegisteredDocument) -> AvailableDocument {
+    AvailableDocument {
+        name: document
+            .logical_path
+            .rsplit('/')
+            .next()
+            .unwrap_or(&document.logical_path)
+            .to_owned(),
+        logical_path: document.logical_path,
+        kind: AvailableDocumentKind::Markdown,
+        manual_section: None,
+        path: document.path,
+        source_priority: document.source_priority,
+        description: None,
+        origin: match document.origin {
+            RegisteredDocumentOrigin::Documents => AvailableDocumentOrigin::Documents,
+            RegisteredDocumentOrigin::Source(source) => AvailableDocumentOrigin::Source(source),
+        },
+    }
+}
+
+fn manual_to_available(page: &crate::ManualPage, description: Option<String>) -> AvailableDocument {
     AvailableDocument {
         name: page.name.clone(),
         logical_path: page.name.clone(),
@@ -118,6 +152,7 @@ fn manual_to_available(page: &crate::ManualPage) -> AvailableDocument {
         path: page.path.clone(),
         origin: AvailableDocumentOrigin::ManualPath,
         source_priority: None,
+        description,
     }
 }
 

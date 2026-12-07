@@ -65,32 +65,43 @@ impl<'query> PreparedCatalogQuery<'query> {
                     .pattern
                     .as_deref()
                     .is_some_and(|pattern| pattern.contains('/'));
-                let matched = self.compiled_pattern.as_ref().map_or(Ok(true), |matcher| {
-                    matcher
-                        .is_match(document.name.as_bytes())
-                        .and_then(|matched| {
-                            if matched {
-                                Ok(true)
-                            } else {
-                                matcher.is_match(document.logical_path.as_bytes())
-                            }
-                        })
-                        .and_then(|matched| {
-                            if matched {
-                                Ok(true)
-                            } else if !match_catalog_path {
-                                Ok(false)
-                            } else {
-                                matcher.is_match(available_catalog_path(document).as_bytes())
-                            }
-                        })
-                });
-                matched.ok().filter(|matched| *matched).map(|_| document)
+                let Some(matcher) = self.compiled_pattern.as_ref() else {
+                    return Some((0u8, document));
+                };
+                let primary_matched = matcher
+                    .is_match(document.name.as_bytes())
+                    .and_then(|matched| {
+                        if matched {
+                            Ok(true)
+                        } else {
+                            matcher.is_match(document.logical_path.as_bytes())
+                        }
+                    })
+                    .and_then(|matched| {
+                        if matched {
+                            Ok(true)
+                        } else if !match_catalog_path {
+                            Ok(false)
+                        } else {
+                            matcher.is_match(available_catalog_path(document).as_bytes())
+                        }
+                    })
+                    .ok()?;
+                if primary_matched {
+                    return Some((0u8, document));
+                }
+                let description_matched = document
+                    .description
+                    .as_deref()
+                    .and_then(|description| matcher.is_match(description.as_bytes()).ok())
+                    .unwrap_or(false);
+                description_matched.then_some((1u8, document))
             })
             .collect::<Vec<_>>();
-        filtered.sort_by(|left, right| {
-            match_score(left, query)
-                .cmp(&match_score(right, query))
+        filtered.sort_by(|(left_tier, left), (right_tier, right)| {
+            left_tier
+                .cmp(right_tier)
+                .then_with(|| match_score(left, query).cmp(&match_score(right, query)))
                 .then_with(|| {
                     left.logical_path
                         .to_lowercase()
@@ -113,8 +124,7 @@ impl<'query> PreparedCatalogQuery<'query> {
         let coverage = catalog_coverage(documents, scope_total);
         let documents = filtered[offset..end]
             .iter()
-            .copied()
-            .map(document_summary)
+            .map(|(_, document)| document_summary(document))
             .collect::<Vec<_>>();
         DocumentCatalog {
             schema: CatalogSchema::V0Dot14,

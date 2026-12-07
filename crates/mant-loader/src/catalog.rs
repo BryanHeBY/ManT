@@ -30,7 +30,9 @@ mod selection;
 #[cfg(test)]
 mod tests;
 
+#[cfg(all(test, feature = "markdown"))]
 pub(crate) use inventory::list_available_documents_from;
+pub(crate) use inventory::list_available_documents_from_index;
 pub use selection::{PreparedCatalogQuery, query_available_documents};
 
 /// Source family used to resolve one available document.
@@ -70,6 +72,8 @@ pub struct AvailableDocument {
     pub origin: AvailableDocumentOrigin,
     /// Configured priority relative to native manuals, or `None` otherwise.
     pub source_priority: Option<i32>,
+    /// Optional one-line `whatis` description supplied by a host manual database.
+    pub description: Option<String>,
 }
 
 /// Invalid document-catalog filter or regular expression.
@@ -121,11 +125,11 @@ pub fn list_available_documents() -> Result<Vec<AvailableDocument>, CatalogLoadE
     #[cfg(feature = "markdown")]
     {
         let registered = list_registered_documents()?;
-        Ok(list_available_documents_from(registered, manuals.pages()))
+        Ok(list_available_documents_from_index(registered, &manuals))
     }
     #[cfg(not(feature = "markdown"))]
     {
-        Ok(list_available_documents_from(manuals.pages()))
+        Ok(list_available_documents_from_index(&manuals))
     }
 }
 

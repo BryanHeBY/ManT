@@ -7,6 +7,21 @@ use super::{bsd::mandoc_configured_manual_roots, config_directive, config_lines}
 pub(super) fn linux_configured_manual_roots(
     environment: &HashMap<OsString, OsString>,
 ) -> ManualRootDiscovery {
+    if let Some(config) = load_man_db_config_from_environment(environment) {
+        let roots = man_db_manual_roots(environment, &config);
+        if !roots.is_empty() {
+            return ManualRootDiscovery {
+                roots,
+                diagnostics: Vec::new(),
+            };
+        }
+    }
+    mandoc_configured_manual_roots(Path::new("/etc/man.conf"))
+}
+
+pub(crate) fn load_man_db_config_from_environment(
+    environment: &HashMap<OsString, OsString>,
+) -> Option<ManDbConfig> {
     let user_config = environment_value(environment, "HOME")
         .map(PathBuf::from)
         .map(|home| home.join(".manpath"));
@@ -19,26 +34,30 @@ pub(super) fn linux_configured_manual_roots(
         system_configurations
             .into_iter()
             .find(|path| path.is_file())
-    });
-    if let Some(configuration) = configuration {
-        let config = read_config(&configuration)
-            .map(|text| parse_man_db_config(&text))
-            .unwrap_or_default();
-        let roots = man_db_manual_roots(environment, &config);
-        if !roots.is_empty() {
-            return ManualRootDiscovery {
-                roots,
-                diagnostics: Vec::new(),
-            };
-        }
-    }
-    mandoc_configured_manual_roots(Path::new("/etc/man.conf"))
+    })?;
+    read_config(&configuration).map(|text| parse_man_db_config(&text))
+}
+
+#[cfg(feature = "host-manual-db")]
+pub(crate) fn load_active_man_db_config() -> Option<ManDbConfig> {
+    let environment = env::vars_os().collect::<HashMap<_, _>>();
+    load_man_db_config_from_environment(&environment)
+}
+
+#[cfg(feature = "host-manual-db")]
+pub(crate) fn man_db_cache_dir_for_root(root: &Path, config: &ManDbConfig) -> Option<PathBuf> {
+    config
+        .db_maps
+        .iter()
+        .find(|(manpath, _)| paths_equivalent(manpath, root))
+        .map(|(_, catpath)| catpath.clone())
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct ManDbConfig {
+pub(crate) struct ManDbConfig {
     pub(super) mappings: Vec<(PathBuf, PathBuf)>,
     pub(super) mandatory: Vec<PathBuf>,
+    pub(crate) db_maps: Vec<(PathBuf, PathBuf)>,
 }
 
 pub(super) fn parse_man_db_config(text: &str) -> ManDbConfig {
@@ -59,6 +78,15 @@ pub(super) fn parse_man_db_config(text: &str) -> ManDbConfig {
             "MANDATORY_MANPATH" => {
                 if let Some(manual) = value.split_whitespace().next() {
                     configuration.mandatory.push(PathBuf::from(manual));
+                }
+            }
+            "MANDB_MAP" => {
+                let mut fields = value.split_whitespace();
+                if let Some(manpath) = fields.next() {
+                    let catpath = fields.next().unwrap_or(manpath);
+                    configuration
+                        .db_maps
+                        .push((PathBuf::from(manpath), PathBuf::from(catpath)));
                 }
             }
             _ => {}

@@ -72,6 +72,7 @@ fn catalog_pages_an_immutable_inventory_without_losing_scope_coverage() {
             path: PathBuf::from(format!("/not-opened/{name}.md")),
             origin: AvailableDocumentOrigin::Documents,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
     let snapshot = documents.clone();
@@ -115,6 +116,7 @@ fn prepared_catalog_query_reuses_filters_without_loading_or_recompiling() {
             path: PathBuf::from(format!("/never-opened/{name}.md")),
             origin: AvailableDocumentOrigin::Documents,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
     let query = CatalogQuery {
@@ -277,6 +279,7 @@ fn catalog_search_ranks_exact_prefix_and_substring_matches() {
             path: PathBuf::from(format!("/data/{name}.md")),
             origin: AvailableDocumentOrigin::Source("pwsh7".to_owned()),
             source_priority: Some(1),
+            description: None,
         })
         .collect::<Vec<_>>();
     let catalog = query_available_documents(
@@ -307,6 +310,7 @@ fn catalog_prefers_case_faithful_prefixes_before_folded_prefixes() {
             path: PathBuf::from(format!("/man/{name}.1")),
             origin: AvailableDocumentOrigin::ManualPath,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
     let catalog = query_available_documents(
@@ -341,6 +345,7 @@ fn catalog_distinguishes_unindexed_scopes_from_empty_name_matches() {
             path: PathBuf::from(format!("/man/{name}.{section}")),
             origin: AvailableDocumentOrigin::ManualPath,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
 
@@ -384,6 +389,7 @@ fn catalog_puts_an_exact_manual_before_every_prefix_and_substring() {
             path: PathBuf::from(format!("/man/{name}.1")),
             origin: AvailableDocumentOrigin::ManualPath,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
     let catalog = query_available_documents(
@@ -416,6 +422,7 @@ fn catalog_ranks_hierarchical_exact_suffix_prefix_and_substring_matches() {
             path: PathBuf::from(format!("/documents/{logical_path}.md")),
             origin: AvailableDocumentOrigin::Documents,
             source_priority: None,
+            description: None,
         })
         .collect::<Vec<_>>();
     let catalog = query_available_documents(
@@ -449,6 +456,7 @@ fn catalog_ranks_hierarchical_exact_suffix_prefix_and_substring_matches() {
         path: PathBuf::from("/documents/en/tool.md"),
         origin: AvailableDocumentOrigin::Documents,
         source_priority: None,
+        description: None,
     };
     let catalog = query_available_documents(
         &[exact, documents[1].clone()],
@@ -483,6 +491,7 @@ fn catalog_filters_keep_manual_sections_and_exact_addresses() {
             path: PathBuf::from("/man/printf.1"),
             origin: AvailableDocumentOrigin::ManualPath,
             source_priority: None,
+            description: None,
         },
         AvailableDocument {
             name: "printf".to_owned(),
@@ -492,6 +501,7 @@ fn catalog_filters_keep_manual_sections_and_exact_addresses() {
             path: PathBuf::from("/man/printf.3"),
             origin: AvailableDocumentOrigin::ManualPath,
             source_priority: None,
+            description: None,
         },
     ];
     let catalog = query_available_documents(
@@ -516,4 +526,55 @@ fn catalog_filters_keep_manual_sections_and_exact_addresses() {
             manual_section: "3".to_owned(),
         }
     );
+}
+
+#[test]
+fn catalog_matches_host_db_descriptions_after_name_matches() {
+    let documents = vec![
+        AvailableDocument {
+            name: "awk".to_owned(),
+            logical_path: "awk".to_owned(),
+            kind: AvailableDocumentKind::Manual,
+            manual_section: Some("1".to_owned()),
+            path: PathBuf::from("/man/man1/awk.1"),
+            origin: AvailableDocumentOrigin::ManualPath,
+            source_priority: None,
+            description: Some("pattern scanning and text compression tool".to_owned()),
+        },
+        AvailableDocument {
+            name: "gzip".to_owned(),
+            logical_path: "gzip".to_owned(),
+            kind: AvailableDocumentKind::Manual,
+            manual_section: Some("1".to_owned()),
+            path: PathBuf::from("/man/man1/gzip.1"),
+            origin: AvailableDocumentOrigin::ManualPath,
+            source_priority: None,
+            description: Some("compress or expand files".to_owned()),
+        },
+        AvailableDocument {
+            name: "compress".to_owned(),
+            logical_path: "compress".to_owned(),
+            kind: AvailableDocumentKind::Manual,
+            manual_section: Some("1".to_owned()),
+            path: PathBuf::from("/man/man1/compress.1"),
+            origin: AvailableDocumentOrigin::ManualPath,
+            source_priority: None,
+            description: Some("legacy utility".to_owned()),
+        },
+    ];
+
+    let catalog = query_available_documents(
+        &documents,
+        &CatalogQuery {
+            pattern: Some("compress".to_owned()),
+            ..CatalogQuery::default()
+        },
+    )
+    .expect("catalog query");
+    let names: Vec<_> = catalog
+        .documents
+        .iter()
+        .map(|doc| doc.address.name())
+        .collect();
+    assert_eq!(names, ["compress", "awk", "gzip"]);
 }
