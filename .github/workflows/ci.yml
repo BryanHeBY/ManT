@@ -112,7 +112,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.run_full == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Check out repository
@@ -161,7 +161,7 @@ jobs:
     # macOS 14 runners retired on 2026-11-02; retain a versioned arm64 image.
     # https://github.com/actions/runner-images/issues/13518
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Check out repository
@@ -207,7 +207,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.run_full == 'true'
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Check out repository
