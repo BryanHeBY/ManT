@@ -10,7 +10,7 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["man", "markdown", "cli", "mcp", "documentation"]
 categories = ["command-line-utilities", "text-processing"]
-include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**", "/tests/support/display_pty.py"]
+include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**", "/tests/support/display_pty.rs"]
 
 [package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
 pkg-url = "{ repo }/releases/download/v{ version }/mant-{ version }-linux-x64.tar.gz"
@@ -105,6 +105,7 @@ signal-hook = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dev-dependencies]
 libc.workspace = true
+rustix = { version = "1.1", default-features = false, features = ["event", "fs", "process", "pty", "termios"] }
 
 [dev-dependencies]
 toml.workspace = true

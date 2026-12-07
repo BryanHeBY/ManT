@@ -48,7 +48,7 @@ elif command == "package":
     destination.parent.mkdir(parents=True, exist_ok=True)
     files = {"Cargo.toml": b"[package]\n", "Cargo.toml.orig": b"[package]\n"}
     if package == "mant":
-        files.update({"tests/support/display_pty.py": b"# fixture\n",
+        files.update({"tests/support/display_pty.rs": b"// fixture\n",
                       "src/delivery/pager/vendor/LICENSE-APACHE": b"fixture\n",
                       "src/delivery/pager/vendor/LICENSE-MIT": b"fixture\n"})
     with tarfile.open(destination, "w:gz") as archive:

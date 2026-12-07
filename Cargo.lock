@@ -980,6 +980,7 @@ dependencies = [
  "regex",
  "rmcp",
  "rmcp-macros",
+ "rustix",
  "schemars",
  "serde",
  "serde_json",

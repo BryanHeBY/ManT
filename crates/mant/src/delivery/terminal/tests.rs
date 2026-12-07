@@ -1,9 +1,19 @@
 //! Real terminal acquisition/restoration with failures in the production UI.
 #![cfg(all(unix, feature = "markdown"))]
 
+#[path = "../../../tests/support/display_pty.rs"]
+mod display_pty;
+
+use std::{env, os::fd::OwnedFd, process::Child};
+
+use display_pty::{
+    SessionCheck, base_environment, check_in_session, enter_session, run_in_session_child,
+    write_all_fd,
+};
+
 #[test]
 fn recovery_child() {
-    let Ok(case) = std::env::var("MANT_RECOVERY_TEST_CASE") else {
+    let Ok(case) = env::var("MANT_RECOVERY_TEST_CASE") else {
         return;
     };
     let content = mant_loader::load_markdown_text("# Recovery\n\nBody.\n", None).unwrap();
@@ -24,40 +34,53 @@ fn recovery_child() {
 }
 
 #[test]
-fn panic_and_initialization_failure_restore_a_real_pty() {
-    let harness = include_str!("../../../tests/support/display_pty.py");
-    let program = format!(
-        "__name__ = 'recovery_harness'\n{harness}\n{}",
-        r#"
-environment = dict(os.environ, TERM="xterm-256color", NO_COLOR="1")
-for case in ["panic", "initialization"]:
-    env = dict(environment, MANT_RECOVERY_TEST_CASE=case)
-    in_session(lambda: check_in_session(
-        [sys.argv[1], "--exact", "delivery::terminal::tests::recovery_child", "--nocapture"], True, env,
-        action=lambda _process, master: os.write(master, b"\x0f") if case == "panic" else None,
-        returncodes=(101,) if case == "panic" else (0,),
-        diagnostic=b"injected host callback panic" if case == "panic" else None,
-    ))
-    print("Rust UI recovery", case, "passed", flush=True)
-"#
+fn recovery_supervisor_child() {
+    let Ok(case) = env::var("MANT_RECOVERY_SUPERVISOR_CASE") else {
+        return;
+    };
+    enter_session();
+    let exe = env::current_exe().expect("current test executable");
+    let exe_str = exe.to_str().expect("utf8 exe path");
+    let mut env_map = base_environment();
+    env_map.insert("MANT_RECOVERY_TEST_CASE".into(), case.clone().into());
+
+    let returncodes: &[i32] = if case == "panic" { &[101] } else { &[0] };
+    let diagnostic: Option<&[u8]> = if case == "panic" {
+        Some(b"injected host callback panic")
+    } else {
+        None
+    };
+
+    check_in_session(
+        &SessionCheck {
+            program: exe_str,
+            args: &[
+                "--exact",
+                "delivery::terminal::tests::recovery_child",
+                "--nocapture",
+            ],
+            expected_interactive: true,
+            env: &env_map,
+            stdin_bytes: None,
+            returncodes,
+            diagnostic,
+            wait_for_raw: false,
+        },
+        Some(|_child: &Child, master: &OwnedFd| {
+            if case == "panic" {
+                write_all_fd(master, b"\x0f").expect("write Ctrl+O trigger");
+            }
+        }),
     );
-    let mut child = std::process::Command::new("python3")
-        .args(["-c", &program])
-        .arg(std::env::current_exe().unwrap())
-        .spawn()
-        .expect("Python 3 PTY harness");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(65);
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            assert!(status.success(), "PTY recovery failed: {status}");
-            break;
-        }
-        if std::time::Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("PTY recovery supervisor timed out");
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+}
+
+#[test]
+fn panic_and_initialization_failure_restore_a_real_pty() {
+    for case in ["panic", "initialization"] {
+        run_in_session_child(
+            "delivery::terminal::tests::recovery_supervisor_child",
+            &[("MANT_RECOVERY_SUPERVISOR_CASE", case)],
+        );
     }
 }
 

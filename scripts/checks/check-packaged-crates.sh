@@ -78,7 +78,7 @@ for package in "${PACKAGES[@]}"; do
   if [[ $package == mant ]]; then
     # Private unit tests exercise the production terminal boundary. Their shared
     # PTY harness and the embedded pager's complete licenses must ship too.
-    test -f "$destination/tests/support/display_pty.py"
+    test -f "$destination/tests/support/display_pty.rs"
     test -f "$destination/src/delivery/pager/vendor/LICENSE-APACHE"
     test -f "$destination/src/delivery/pager/vendor/LICENSE-MIT"
   fi
