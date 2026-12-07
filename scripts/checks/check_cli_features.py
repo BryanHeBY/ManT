@@ -117,6 +117,21 @@ def verify(name, enabled, inputs, log):
         require("zstd-sys" in packages, f"{name}: missing zstd-sys")
     else:
         require("zstd-sys" not in packages, f"{name}: leaked zstd-sys")
+    if name == "wasm-online":
+        wasi_tree = subprocess.check_output(
+            ["cargo", "tree", "--locked", "--package", "mant", *flags,
+             "--edges", "normal,build", "--target", "wasm32-wasip1", "--prefix", "none",
+             "--format", "{p}"],
+            cwd=ROOT, env=environment, encoding="utf-8",
+        )
+        wasi_packages = {line.split()[0] for line in wasi_tree.splitlines() if line.strip()}
+        require(
+            not wasi_packages.intersection(
+                {"crossterm", "ratatui-crossterm", "signal-hook", "arboard", "zstd-sys"}
+            ),
+            f"{name}: leaked native/terminal dependencies on wasm32-wasip1: "
+            f"{wasi_packages.intersection({'crossterm', 'ratatui-crossterm', 'signal-hook', 'arboard', 'zstd-sys'})}",
+        )
     if not enabled:
         require(not packages.intersection({"cc", "zstd-sys", "flate2", "crossterm"}),
                 f"{name}: minimal build acquired native/terminal dependencies")

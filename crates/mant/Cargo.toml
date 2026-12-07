@@ -56,7 +56,7 @@ markdown = ["mant-engine/markdown", "mant-loader/markdown", "mant-codec/markdown
 markdown-update = ["markdown", "mant-sources/update"]
 tldr = ["mant-engine/tldr", "mant-loader/tldr", "mant-codec/tldr"]
 tldr-update = ["tldr"]
-tui = ["dep:mant-ui", "mant-ui/crossterm", "dep:ratatui", "dep:crossterm", "dep:base64", "dep:signal-hook"]
+tui = ["dep:mant-ui", "dep:ratatui", "dep:crossterm", "dep:base64", "dep:signal-hook"]
 desktop = ["tui", "dep:arboard"]
 pager = ["dep:crossterm", "dep:crossbeam-channel", "dep:parking_lot", "dep:regex", "dep:textwrap", "dep:thiserror", "dep:signal-hook"]
 schema = ["mant-ir/schema", "mant-protocol/schema", "dep:schemars"]
@@ -68,13 +68,11 @@ anstyle.workspace = true
 arboard = { workspace = true, optional = true }
 base64 = { workspace = true, optional = true }
 clap.workspace = true
-crossterm = { workspace = true, optional = true }
 crossbeam-channel = { version = "^0.5", optional = true }
 parking_lot = { version = "^0.12.1", optional = true }
 regex = { version = "^1", optional = true }
 textwrap = { version = "~0.16", default-features = false, features = ["unicode-width"], optional = true }
 thiserror = { version = "^2", optional = true }
-ratatui = { workspace = true, features = ["crossterm"], optional = true }
 mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }
 mant-protocol = { path = "../mant-protocol", version = "^0.14.0", default-features = false }
 mant-render = { path = "../mant-render", version = "^0.15.0" }
@@ -83,13 +81,21 @@ mant-engine = { path = "../mant-engine", version = "^0.15.0", default-features =
 mant-loader = { path = "../mant-loader", version = "^0.15.0", default-features = false }
 mant-query = { path = "../mant-query", version = "^0.14.1", default-features = false }
 mant-sources = { path = "../mant-sources", version = "^0.10.3", default-features = false, optional = true }
-mant-ui = { path = "../mant-ui", version = "^0.15.0", optional = true }
 rmcp = { workspace = true, optional = true }
 rmcp-macros = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, optional = true }
+
+[target.'cfg(not(target_os = "wasi"))'.dependencies]
+crossterm = { workspace = true, optional = true }
+ratatui = { workspace = true, features = ["crossterm"], optional = true }
+mant-ui = { path = "../mant-ui", version = "^0.15.0", features = ["crossterm"], optional = true }
+
+[target.'cfg(target_os = "wasi")'.dependencies]
+ratatui = { workspace = true, optional = true }
+mant-ui = { path = "../mant-ui", version = "^0.15.0", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 crossterm_winapi.workspace = true

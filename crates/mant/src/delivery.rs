@@ -6,6 +6,6 @@ pub(crate) mod pager;
 mod signals;
 #[cfg(feature = "tui")]
 pub(crate) mod terminal;
-#[cfg(any(feature = "tui", feature = "pager"))]
+#[cfg(all(not(target_os = "wasi"), any(feature = "tui", feature = "pager")))]
 mod terminal_lease;
 pub(crate) mod tldr;

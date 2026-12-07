@@ -229,11 +229,18 @@ fn known_terminal_width(output_terminal: bool) -> Option<usize> {
     if !output_terminal {
         return None;
     }
-    #[cfg(any(feature = "tui", feature = "pager"))]
+    #[cfg(all(not(target_os = "wasi"), any(feature = "tui", feature = "pager")))]
     {
         crossterm::terminal::size()
             .ok()
             .map(|(width, _)| usize::from(width))
+    }
+    #[cfg(all(target_os = "wasi", any(feature = "tui", feature = "pager")))]
+    {
+        std::env::var("COLUMNS")
+            .ok()
+            .and_then(|value| value.parse::<usize>().ok())
+            .filter(|&width| width > 0)
     }
     #[cfg(not(any(feature = "tui", feature = "pager")))]
     {
