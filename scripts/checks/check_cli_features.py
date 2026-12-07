@@ -14,7 +14,12 @@ else:
 
 
 ROOT = Path(__file__).resolve().parents[2]
-FEATURES = {"roff", "tui", "pager", "mcp", "update"}
+FEATURES = {"roff", "zstd", "tui", "desktop", "pager", "schema", "mcp", "update"}
+IMPLIED_FEATURES = {
+    "zstd": {"roff"},
+    "desktop": {"tui"},
+    "mcp": {"schema"},
+}
 MATRIX = [("minimal", set()), *[(name, {name}) for name in sorted(FEATURES)],
           ("default", FEATURES), ("all", FEATURES)]
 
@@ -48,17 +53,26 @@ def verify(name, enabled, inputs, log):
         cwd=ROOT, env=environment, encoding="utf-8",
     )
     packages = {line.split()[0] for line in tree.splitlines() if line.strip()}
+    effective = set(enabled)
+    for feature in list(effective):
+        effective.update(IMPLIED_FEATURES.get(feature, set()))
     for feature, names in {
         "roff": {"libmandoc-rs"},
-        "tui": {"mant-ui", "ratatui", "arboard"},
+        "tui": {"mant-ui", "ratatui"},
+        "desktop": {"arboard"},
         "pager": {"crossbeam-channel", "textwrap"},
+        "schema": {"schemars"},
         "mcp": {"rmcp", "rmcp-macros", "tokio"},
         "update": {"ureq", "tar", "zip"},
     }.items():
-        if feature in enabled:
+        if feature in effective:
             require(names <= packages, f"{name}: missing enabled dependencies {names - packages}")
         else:
             require(not packages.intersection(names), f"{name}: leaked {packages.intersection(names)}")
+    if "zstd" in effective or "update" in effective:
+        require("zstd-sys" in packages, f"{name}: missing zstd-sys")
+    else:
+        require("zstd-sys" not in packages, f"{name}: leaked zstd-sys")
     if not enabled:
         require(not packages.intersection({"cc", "zstd-sys", "flate2", "crossterm"}),
                 f"{name}: minimal build acquired native/terminal dependencies")
@@ -92,13 +106,14 @@ def verify(name, enabled, inputs, log):
     require(help_result.returncode == 0, f"{name}: help failed")
     for feature, args in {
         "roff": ["--manual", "--man-section"],
+        "schema": ["--schema"],
         "mcp": ["--mcp"],
         "update": ["--update-docs", "--prune-docs", "--update-tldr", "--dry-run"],
     }.items():
         for flag in args:
-            require((flag in help_result.stdout) == (feature in enabled),
+            require((flag in help_result.stdout) == (feature in effective),
                     f"{name}: wrong help for {flag}")
-            if feature not in enabled:
+            if feature not in effective:
                 failure = run([flag])
                 require(failure.returncode != 0 and "unexpected argument" in failure.stderr,
                         f"{name}: disabled flag accepted: {flag}")
@@ -113,15 +128,16 @@ def verify(name, enabled, inputs, log):
     for display in ["tui", "pager"]:
         result = run(["--input", str(inputs / "probe.md"), "--display", display])
         require(result.returncode != 0, f"{name}: interactive display accepted redirected streams")
-        if display not in enabled:
+        if display not in effective:
             require("invalid value" in result.stderr, f"{name}: disabled display still parsed")
-    result = run(["--schema", "all", "--compact"])
-    require(result.returncode == 0 and json.loads(result.stdout), f"{name}: schema unavailable")
-    require('"roff"' in result.stdout, f"{name}: wire schema was narrowed by features")
+    if "schema" in effective:
+        result = run(["--schema", "all", "--compact"])
+        require(result.returncode == 0 and json.loads(result.stdout), f"{name}: schema unavailable")
+        require('"roff"' in result.stdout, f"{name}: wire schema was narrowed by features")
     result = run(["--doctor", "--format", "json", "--compact"])
     report = json.loads(result.stdout)
     native = next(check for check in report["checks"] if check["code"] == "runtime.libmandoc")
-    require(native["status"] == ("ok" if "roff" in enabled else "info"),
+    require(native["status"] == ("ok" if "roff" in effective else "info"),
             f"{name}: doctor misreported native capability")
     result = run(["--list", "--kind", "manual", "--format", "json", "--compact"])
     require(result.returncode == 0 and json.loads(result.stdout)["total"] == 1,
@@ -130,7 +146,7 @@ def verify(name, enabled, inputs, log):
         "kind": "file", "path": str(inputs / "probe.1"), "format": "roff"},
         "view": {"kind": "full"}}
     result = run(["--request-json", "--format", "json"], json.dumps(request))
-    if "roff" in enabled:
+    if "roff" in effective:
         require(result.returncode == 0 and json.loads(result.stdout), f"{name}: native input failed")
     else:
         require(result.returncode != 0 and "requires the 'roff' feature" in result.stderr,
@@ -154,7 +170,7 @@ def main():
             print(f"Checking CLI features: {name}", flush=True)
             with (logs / f"{name}.log").open("w", encoding="utf-8") as log:
                 verify(name, features, inputs, log)
-    print("CLI capability matrix passed (8 builds and process probes)")
+    print(f"CLI capability matrix passed ({len(MATRIX)} builds and process probes)")
 
 
 if __name__ == "__main__":

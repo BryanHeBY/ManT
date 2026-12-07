@@ -316,7 +316,6 @@ dependencies = [
  "mant-protocol",
  "mant-sources",
  "serde_json",
- "zstd",
 ]
 
 [[package]]
