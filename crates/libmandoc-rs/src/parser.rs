@@ -10,7 +10,7 @@ use std::{
 
 use crate::transport::{IncludeSettings, PreparedInput};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 use std::io::Read;
 
 use crate::{
@@ -295,7 +295,7 @@ impl Parser {
         self.parse_native_file(path)
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "wasi"))]
     fn parse_auto_file(&self, path: &Path) -> Result<ParseReport, ParseError> {
         let (source, gzip) =
             compression::open_auto_file(path).map_err(|error| read_error(path, &error))?;
@@ -340,7 +340,7 @@ impl Parser {
         })
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "wasi"))]
     fn parse_plain_bytes(&self, path: &Path, source: &[u8]) -> Result<ParseReport, ParseError> {
         self.finish(path, |c_path, includes| {
             ffi::parse_buffer(
@@ -405,7 +405,7 @@ fn decompression_error(path: &Path, error: &io::Error) -> ParseError {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 fn gzip_decompression_error(path: &Path, error: &io::Error) -> ParseError {
     ParseError {
         path: path.to_path_buf(),

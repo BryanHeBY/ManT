@@ -7,7 +7,7 @@ use super::{
     session::{BundleSources, DocumentHandle, input_format_code},
 };
 use crate::{InputFormat, RawRender, SourceBundle};
-#[cfg(windows)]
+#[cfg(all(feature = "render", any(windows, target_os = "wasi")))]
 use std::path::Path;
 use std::{ffi::CStr, ptr::NonNull};
 #[cfg(all(feature = "render", test))]
@@ -115,6 +115,40 @@ pub(crate) fn render_buffer(
             output_limit,
             callback,
             context,
+        )
+    };
+    copy_render(pointer)
+}
+
+#[cfg(all(feature = "render", target_os = "wasi"))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_buffer(
+    path: &CStr,
+    buffer: &[u8],
+    _include_root: Option<&Path>,
+    allow_includes: bool,
+    input_format: InputFormat,
+    operating_system: Option<&CStr>,
+    render_format: i32,
+    width: usize,
+    html_fragment: bool,
+    output_limit: usize,
+) -> Result<RawRender, NativeRenderError> {
+    let pointer = unsafe {
+        raw::mant_mandoc_render_buffer(
+            path.as_ptr(),
+            buffer.as_ptr(),
+            buffer.len(),
+            std::ptr::null(),
+            i32::from(allow_includes),
+            input_format_code(input_format),
+            operating_system.map_or(std::ptr::null(), CStr::as_ptr),
+            render_format,
+            width,
+            i32::from(html_fragment),
+            output_limit,
+            None,
+            std::ptr::null_mut(),
         )
     };
     copy_render(pointer)

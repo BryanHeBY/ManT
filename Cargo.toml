@@ -55,7 +55,7 @@ libc = "0.2.191"
 regex-syntax = "0.8.11"
 regex-automata = { version = "0.4.18", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
-ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+ratatui = { version = "0.30.2", default-features = false }
 # Keep the SDK and its generated glue on the same upstream release.
 rmcp = { version = "=3.9.0", default-features = false, features = ["macros", "server", "transport-io"] }
 rmcp-macros = "=3.9.0"

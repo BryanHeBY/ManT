@@ -3,7 +3,7 @@
 use crate::{Compression, IncludePolicy, ParseError, ParseErrorKind};
 #[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 use std::path::PathBuf;
 use std::{ffi::CString, io, path::Path};
 pub(crate) struct PreparedInput {
@@ -56,7 +56,7 @@ pub(crate) fn include_settings(
             root: None,
             allow_includes: true,
         }),
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "wasi"))]
         IncludePolicy::SourceTree => Err(unsupported_includes(source_path.to_path_buf())),
         IncludePolicy::Root(root) if root.as_os_str().is_empty() => Err(ParseError {
             path: root.clone(),
@@ -74,7 +74,7 @@ pub(crate) fn include_settings(
                 kind: ParseErrorKind::InvalidPath,
                 message: "manual include root contains a NUL byte".into(),
             }),
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "wasi"))]
         IncludePolicy::Root(root) => Ok(IncludeSettings {
             root: Some(root.clone()),
             allow_includes: true,
@@ -85,7 +85,7 @@ pub(crate) fn include_settings(
 pub(crate) struct IncludeSettings {
     #[cfg(unix)]
     pub(crate) root: Option<CString>,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "wasi"))]
     pub(crate) root: Option<PathBuf>,
     pub(crate) allow_includes: bool,
 }
@@ -95,17 +95,17 @@ pub(crate) fn path_label(path: &Path) -> Result<CString, std::ffi::NulError> {
     CString::new(path.as_os_str().as_bytes())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 pub(crate) fn path_label(path: &Path) -> Result<CString, std::ffi::NulError> {
     CString::new(path.to_string_lossy().as_bytes())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 fn unsupported_includes(path: PathBuf) -> ParseError {
     ParseError {
         path,
         kind: ParseErrorKind::Unsupported,
-        message: "libmandoc-compatible source-tree inclusion is unavailable on Windows; use IncludePolicy::Root or SourceBundle"
+        message: "libmandoc-compatible source-tree inclusion is unavailable on this platform; use IncludePolicy::Root or SourceBundle"
             .into(),
     }
 }

@@ -74,7 +74,7 @@ fn main() {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     let target_os = env::var("CARGO_CFG_TARGET_OS").expect("target operating system");
     let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
-    let memory_only = target_os == "windows";
+    let memory_only = target_os == "windows" || target_os == "wasi";
     let thread_sanitizer = env::var_os("LIBMANDOC_RS_TSAN").is_some();
     let address_sanitizer = env::var_os("LIBMANDOC_RS_ASAN").is_some();
     let deny_native_warnings = env::var_os("LIBMANDOC_RS_DENY_WARNINGS").is_some();
@@ -140,7 +140,7 @@ fn main() {
             .flag("-fno-omit-frame-pointer")
             .flag("-g");
     }
-    if !memory_only {
+    if target_env != "msvc" {
         // The local libmandoc patch uses C11 thread-local storage for the
         // parser's mutable static state. Windows/MSVC uses its native static
         // TLS spelling and does not need this language-mode flag.
@@ -168,7 +168,7 @@ fn main() {
     if render {
         owned_sources.push(crate_dir.join("shim/mant_mandoc_output.c"));
     }
-    if memory_only {
+    if target_os == "windows" {
         owned_sources.push(crate_dir.join("shim/windows_compat.c"));
     }
     owned_sources.push(crate_dir.join("shim/mant_mandoc_shim.c"));

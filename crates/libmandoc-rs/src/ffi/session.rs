@@ -3,7 +3,7 @@
 use super::windows_root;
 use super::{owned::copy_document, raw};
 use crate::{InputFormat, RawDocument, SourceBundle};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 use std::path::Path;
 use std::{
     ffi::{CStr, CString},
@@ -84,6 +84,31 @@ pub(crate) fn parse_buffer(
             operating_system.map_or(std::ptr::null(), CStr::as_ptr),
             callback,
             context,
+        )
+    };
+    copy_document(pointer)
+}
+
+#[cfg(target_os = "wasi")]
+pub(crate) fn parse_buffer(
+    path: &CStr,
+    buffer: &[u8],
+    _include_root: Option<&Path>,
+    allow_includes: bool,
+    input_format: InputFormat,
+    operating_system: Option<&CStr>,
+) -> Result<RawDocument, String> {
+    let pointer = unsafe {
+        raw::mant_mandoc_parse_buffer(
+            path.as_ptr(),
+            buffer.as_ptr(),
+            buffer.len(),
+            std::ptr::null(),
+            i32::from(allow_includes),
+            input_format_code(input_format),
+            operating_system.map_or(std::ptr::null(), CStr::as_ptr),
+            None,
+            std::ptr::null_mut(),
         )
     };
     copy_document(pointer)

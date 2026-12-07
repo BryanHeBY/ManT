@@ -29,6 +29,17 @@ const WINDOWS_MSVC_COMPAT_SOURCES: &[&str] = &[
     "compat_vasprintf.c",
 ];
 
+const WASI_COMPAT_SOURCES: &[&str] = &[
+    "compat_err.c",
+    "compat_ohash.c",
+    "compat_progname.c",
+    "compat_reallocarray.c",
+    "compat_recallocarray.c",
+    "compat_strlcat.c",
+    "compat_strlcpy.c",
+    "compat_strtonum.c",
+];
+
 pub(crate) fn target_configuration(
     target_os: &str,
     target_env: &str,
@@ -37,11 +48,12 @@ pub(crate) fn target_configuration(
         ("linux", "gnu") => ("config/linux-gnu.h", LINUX_COMPAT_SOURCES),
         ("macos", _) => ("config/macos.h", MACOS_COMPAT_SOURCES),
         ("windows", "msvc") => ("config/windows-msvc.h", WINDOWS_MSVC_COMPAT_SOURCES),
+        ("wasi", _) => ("config/wasi.h", WASI_COMPAT_SOURCES),
         ("linux", env) => {
             panic!("libmandoc-rs does not yet provide a checked configuration for Linux/{env}")
         }
         (os, env) => panic!(
-            "libmandoc-rs only supports Linux/glibc, macOS, and Windows/MSVC, not {os}/{env}"
+            "libmandoc-rs only supports Linux/glibc, macOS, Windows/MSVC, and WASI, not {os}/{env}"
         ),
     }
 }
@@ -49,8 +61,8 @@ pub(crate) fn target_configuration(
 #[cfg(test)]
 mod tests {
     use super::{
-        LINUX_COMPAT_SOURCES, MACOS_COMPAT_SOURCES, WINDOWS_MSVC_COMPAT_SOURCES,
-        target_configuration,
+        LINUX_COMPAT_SOURCES, MACOS_COMPAT_SOURCES, WASI_COMPAT_SOURCES,
+        WINDOWS_MSVC_COMPAT_SOURCES, target_configuration,
     };
 
     #[test]
@@ -66,6 +78,10 @@ mod tests {
         assert_eq!(
             target_configuration("windows", "msvc"),
             ("config/windows-msvc.h", WINDOWS_MSVC_COMPAT_SOURCES)
+        );
+        assert_eq!(
+            target_configuration("wasi", ""),
+            ("config/wasi.h", WASI_COMPAT_SOURCES)
         );
     }
 
@@ -86,6 +102,7 @@ mod tests {
             include_str!("../config/linux-gnu.h"),
             include_str!("../config/macos.h"),
             include_str!("../config/windows-msvc.h"),
+            include_str!("../config/wasi.h"),
         ];
         for config in configs {
             assert!(config.contains("#include \"mant_ascii_ctype.h\""));
@@ -109,6 +126,7 @@ mod tests {
             include_str!("../config/linux-gnu.h"),
             include_str!("../config/macos.h"),
             include_str!("../config/windows-msvc.h"),
+            include_str!("../config/wasi.h"),
         ];
         for config in configs {
             assert!(config.contains("#include \"mant_symbol_prefix.h\""));
@@ -160,6 +178,7 @@ mod tests {
                 include_str!("../config/windows-msvc.h"),
                 WINDOWS_MSVC_COMPAT_SOURCES,
             ),
+            (include_str!("../config/wasi.h"), WASI_COMPAT_SOURCES),
         ];
 
         for (config, sources) in targets {

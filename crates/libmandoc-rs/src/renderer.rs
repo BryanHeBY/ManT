@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 use std::io::Read;
 
 use crate::{
@@ -283,7 +283,7 @@ impl Renderer {
         )
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "wasi"))]
     fn render_auto_file(&self, path: &Path) -> Result<RenderReport, RenderError> {
         let (source, gzip) =
             compression::open_auto_file(path).map_err(|error| read_error(path, &error))?;
@@ -334,7 +334,7 @@ impl Renderer {
         )
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "wasi"))]
     fn render_plain_bytes(&self, path: &Path, source: &[u8]) -> Result<RenderReport, RenderError> {
         let prepared =
             PreparedInput::new(path, &self.parser.options().includes).map_err(map_parse_error)?;

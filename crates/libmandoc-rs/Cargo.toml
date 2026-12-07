@@ -50,6 +50,9 @@ zstd = { workspace = true, optional = true }
 flate2.workspace = true
 windows-sys.workspace = true
 
+[target.'cfg(target_os = "wasi")'.dependencies]
+flate2.workspace = true
+
 [build-dependencies]
 cc = "1"
 

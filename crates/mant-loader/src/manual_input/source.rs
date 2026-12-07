@@ -192,7 +192,7 @@ fn resolve_redirect_target(
 ) -> Result<PathBuf, ManualError> {
     #[cfg(unix)]
     let target_path = PathBuf::from(OsStr::from_bytes(target));
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     let target_path = redirect_path(source_path, target)?;
     if target_path
         .components()
@@ -249,7 +249,7 @@ fn resolve_redirect_target(
     ))
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn redirect_path(source_path: &Path, target: &[u8]) -> Result<PathBuf, ManualError> {
     std::str::from_utf8(target)
         .map(PathBuf::from)

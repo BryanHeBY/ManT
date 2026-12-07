@@ -2,7 +2,7 @@
 
 use std::io::{self, Read};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 use std::{fs::File, path::Path};
 
 /// Maximum decoded bytes retained from one Rust-managed compressed source.
@@ -22,7 +22,7 @@ pub(crate) fn decode_zstd(_reader: impl Read) -> io::Result<Vec<u8>> {
     ))
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 pub(crate) fn decode_gzip(reader: impl Read) -> io::Result<Vec<u8>> {
     read_bounded(
         flate2::read::MultiGzDecoder::new(reader),
@@ -30,7 +30,7 @@ pub(crate) fn decode_gzip(reader: impl Read) -> io::Result<Vec<u8>> {
     )
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "wasi"))]
 pub(crate) fn open_auto_file(path: &Path) -> io::Result<(File, bool)> {
     match File::open(path) {
         Ok(file) => Ok((
@@ -49,7 +49,7 @@ pub(crate) fn open_auto_file(path: &Path) -> io::Result<(File, bool)> {
     }
 }
 
-#[cfg(any(feature = "zstd", windows, test))]
+#[cfg(any(feature = "zstd", windows, target_os = "wasi", test))]
 fn read_bounded(reader: impl Read, limit: usize) -> io::Result<Vec<u8>> {
     let byte_budget = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
     let mut output = Vec::new();

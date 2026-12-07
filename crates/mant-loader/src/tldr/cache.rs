@@ -48,7 +48,7 @@ impl HostPlatform {
     ///
     /// Returns [`TldrCacheError::UnsupportedPlatform`] outside supported hosts.
     pub fn current() -> Result<Self, TldrCacheError> {
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", target_os = "wasi")) {
             Ok(Self::Linux)
         } else if cfg!(target_os = "macos") {
             Ok(Self::Macos)
