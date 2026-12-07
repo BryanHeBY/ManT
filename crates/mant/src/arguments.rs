@@ -13,7 +13,9 @@ use clap::{
 };
 use mant_ir::is_manual_section;
 use mant_ir::{EntryKind, ParameterKind};
-use mant_loader::{LoadPolicy, normalize_tldr_topic, parenthesized_manual_reference};
+#[cfg(feature = "tldr")]
+use mant_loader::normalize_tldr_topic;
+use mant_loader::{LoadPolicy, parenthesized_manual_reference};
 use mant_protocol::{
     CatalogDocumentKind, CatalogQuery, ContentSelector, DocumentScope, DocumentSelector,
     DocumentTraversal, EntryProjection, InputFormat, QueryInput, QueryRequest, QueryView,
@@ -245,6 +247,7 @@ enum SearchScopeMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum InputFormatMode {
     Auto,
+    #[cfg(feature = "markdown")]
     Markdown,
     #[cfg(feature = "roff")]
     Roff,
@@ -254,6 +257,7 @@ impl From<InputFormatMode> for InputFormat {
     fn from(value: InputFormatMode) -> Self {
         match value {
             InputFormatMode::Auto => Self::Auto,
+            #[cfg(feature = "markdown")]
             InputFormatMode::Markdown => Self::Markdown,
             #[cfg(feature = "roff")]
             InputFormatMode::Roff => Self::Roff,
@@ -441,13 +445,14 @@ struct Cli {
     man_section: Option<String>,
 
     /// Select exactly one configured Markdown source.
-    #[arg(
+    #[cfg_attr(feature = "markdown", arg(
         long,
         value_name = "SOURCE",
         value_parser = non_empty,
         conflicts_with_all = capabilities::argument_ids(["man_section", "manual", "input"]),
         help_heading = "Document selection"
-    )]
+    ))]
+    #[cfg_attr(not(feature = "markdown"), arg(skip))]
     source: Option<String>,
 
     /// Print only a native manual, bypassing Markdown and tldr content.
@@ -461,12 +466,13 @@ struct Cli {
     manual: bool,
 
     /// Print only the available tldr quick reference.
-    #[arg(
+    #[cfg_attr(feature = "tldr", arg(
         long,
         requires = "selector",
         conflicts_with_all = capabilities::argument_ids(["manual", "outline", "node", "explain", "search", "input"]),
         help_heading = "Document selection"
-    )]
+    ))]
+    #[cfg_attr(not(feature = "tldr"), arg(skip))]
     tldr: bool,
 
     /// Print the addressable outline tree with compact semantic summaries.
@@ -657,38 +663,38 @@ struct Cli {
     doctor: bool,
 
     /// Update tldr data through the installed client or `ManT` cache.
-    #[cfg_attr(feature = "update", arg(
+    #[cfg_attr(feature = "tldr-update", arg(
         long,
         conflicts_with_all = capabilities::argument_ids(["man_section", "outline", "node", "search", "format"]),
         help_heading = "Data"
     ))]
-    #[cfg_attr(not(feature = "update"), arg(skip))]
+    #[cfg_attr(not(feature = "tldr-update"), arg(skip))]
     update_tldr: bool,
 
     /// Update configured Markdown repositories from sources.toml.
-    #[cfg_attr(feature = "update", arg(
+    #[cfg_attr(feature = "markdown-update", arg(
         long,
         conflicts_with_all = capabilities::argument_ids(["man_section", "source", "outline", "node", "search", "format"]),
         help_heading = "Data"
     ))]
-    #[cfg_attr(not(feature = "update"), arg(skip))]
+    #[cfg_attr(not(feature = "markdown-update"), arg(skip))]
     update_docs: bool,
 
     /// Remove installed document sources absent from sources.toml.
-    #[cfg_attr(feature = "update", arg(
+    #[cfg_attr(feature = "markdown-update", arg(
         long,
         conflicts_with_all = capabilities::argument_ids(["man_section", "source", "outline", "node", "search", "format"]),
         help_heading = "Data"
     ))]
-    #[cfg_attr(not(feature = "update"), arg(skip))]
+    #[cfg_attr(not(feature = "markdown-update"), arg(skip))]
     prune_docs: bool,
 
     /// Report exact orphaned source targets without removing them.
     #[cfg_attr(
-        feature = "update",
+        feature = "markdown-update",
         arg(long, requires = "prune_docs", help_heading = "Data")
     )]
-    #[cfg_attr(not(feature = "update"), arg(skip))]
+    #[cfg_attr(not(feature = "markdown-update"), arg(skip))]
     dry_run: bool,
 
     /// Print the native protocol description as JSON.

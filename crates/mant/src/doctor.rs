@@ -1,11 +1,14 @@
 //! Read-only installation diagnostics for the native CLI.
 
+#[cfg(feature = "markdown")]
+use std::fs;
 #[cfg(feature = "roff")]
 use std::path::Path;
-use std::{collections::BTreeSet, fmt::Write as _, fs};
+use std::{collections::BTreeSet, fmt::Write as _};
 
 use anstyle::{AnsiColor, Style};
 use mant_protocol::{DoctorCheck, DoctorCheckStatus, DoctorEnvironment, DoctorReport};
+#[cfg(feature = "markdown")]
 use mant_sources::{
     ConfiguredSourceInspection, DocumentPaths, RegisteredDocumentOrigin, SourceInstallationStatus,
     SourceTransport,
@@ -209,6 +212,7 @@ fn inspect_libmandoc(builder: &mut DoctorBuilder) {
     );
 }
 
+#[cfg(feature = "markdown")]
 fn inspect_sources(builder: &mut DoctorBuilder) {
     let paths = match mant_sources::document_paths() {
         Ok(paths) => paths,
@@ -281,12 +285,12 @@ fn inspect_sources(builder: &mut DoctorBuilder) {
             check.details.push(error.clone());
         }
         check.remediation = Some(if source.removable {
-            maintenance_hint("mant --prune-docs --dry-run")
+            markdown_maintenance_hint("mant --prune-docs --dry-run")
         } else {
             "inspect the reported entry manually".to_owned()
         });
     }
-    if git_required && cfg!(feature = "update") {
+    if git_required && cfg!(feature = "markdown-update") {
         if let Some(path) = mant_loader::find_host_executable("git") {
             let check = builder.push(
                 "tools.git",
@@ -305,6 +309,16 @@ fn inspect_sources(builder: &mut DoctorBuilder) {
     }
 }
 
+#[cfg(not(feature = "markdown"))]
+fn inspect_sources(builder: &mut DoctorBuilder) {
+    builder.push(
+        "runtime.markdown",
+        DoctorCheckStatus::Info,
+        "Markdown document loading is not enabled in this build",
+    );
+}
+
+#[cfg(feature = "markdown")]
 fn record_paths(builder: &mut DoctorBuilder, paths: &DocumentPaths) {
     builder.environment.data_root = Some(paths.root.to_string_lossy().into_owned());
     builder.environment.config_path = Some(paths.config.to_string_lossy().into_owned());
@@ -312,6 +326,7 @@ fn record_paths(builder: &mut DoctorBuilder, paths: &DocumentPaths) {
     builder.environment.sources_root = Some(paths.sources.to_string_lossy().into_owned());
 }
 
+#[cfg(feature = "markdown")]
 fn inspect_data_root(builder: &mut DoctorBuilder, paths: &DocumentPaths) {
     match fs::symlink_metadata(&paths.root) {
         Ok(metadata) if metadata.file_type().is_dir() => {
@@ -349,6 +364,7 @@ fn inspect_data_root(builder: &mut DoctorBuilder, paths: &DocumentPaths) {
     }
 }
 
+#[cfg(feature = "markdown")]
 fn inspect_registered_documents(builder: &mut DoctorBuilder) {
     match mant_sources::list_registered_documents() {
         Ok(documents) => {
@@ -378,6 +394,7 @@ fn inspect_registered_documents(builder: &mut DoctorBuilder) {
     }
 }
 
+#[cfg(feature = "markdown")]
 fn push_configured_source(builder: &mut DoctorBuilder, source: &ConfiguredSourceInspection) {
     let (status, message, remediation) = match source.status {
         SourceInstallationStatus::Ready => (
@@ -425,7 +442,7 @@ fn push_configured_source(builder: &mut DoctorBuilder, source: &ConfiguredSource
     if let Some(detail) = &source.detail {
         check.details.push(detail.clone());
     }
-    check.remediation = remediation.map(maintenance_hint);
+    check.remediation = remediation.map(markdown_maintenance_hint);
 }
 
 fn inspect_manuals(builder: &mut DoctorBuilder) {
@@ -482,6 +499,7 @@ fn push_manual_path_diagnostic(
     check.remediation = Some("fix or remove the reported man.conf directive".to_owned());
 }
 
+#[cfg(feature = "tldr")]
 fn inspect_tldr(builder: &mut DoctorBuilder) {
     let environment = std::env::vars().collect::<std::collections::BTreeMap<_, _>>();
     let platform = match mant_loader::HostPlatform::current() {
@@ -540,15 +558,34 @@ fn inspect_tldr(builder: &mut DoctorBuilder) {
             .push(format!("client={}", client.to_string_lossy()));
     }
     if readable == 0 {
-        check.remediation = Some(maintenance_hint("mant --update-tldr"));
+        check.remediation = Some(tldr_maintenance_hint("mant --update-tldr"));
     }
 }
 
-fn maintenance_hint(command: &str) -> String {
-    if cfg!(feature = "update") {
+#[cfg(not(feature = "tldr"))]
+fn inspect_tldr(builder: &mut DoctorBuilder) {
+    builder.push(
+        "runtime.tldr",
+        DoctorCheckStatus::Info,
+        "tldr quick references are not enabled in this build",
+    );
+}
+
+#[cfg(any(feature = "markdown", test))]
+fn markdown_maintenance_hint(command: &str) -> String {
+    if cfg!(feature = "markdown-update") {
         command.to_owned()
     } else {
-        format!("use a ManT build with the update feature to run {command}")
+        format!("use a ManT build with the markdown-update feature to run {command}")
+    }
+}
+
+#[cfg(any(feature = "tldr", test))]
+fn tldr_maintenance_hint(command: &str) -> String {
+    if cfg!(feature = "tldr-update") {
+        command.to_owned()
+    } else {
+        format!("use a ManT build with the tldr-update feature to run {command}")
     }
 }
 
@@ -631,12 +668,12 @@ mod tests {
     use mant_protocol::{
         DoctorCheck, DoctorCheckStatus, DoctorEnvironment, DoctorReport, Producer,
     };
+    #[cfg(feature = "markdown")]
     use mant_sources::{ConfiguredSourceInspection, SourceInstallationStatus, SourceTransport};
 
-    use super::{
-        DoctorBuilder, push_configured_source, push_manual_path_diagnostic, render_text,
-        terminal_safe,
-    };
+    #[cfg(feature = "markdown")]
+    use super::push_configured_source;
+    use super::{DoctorBuilder, push_manual_path_diagnostic, render_text, terminal_safe};
 
     fn report() -> DoctorReport {
         DoctorReport::new(
@@ -687,6 +724,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "markdown")]
     fn ready_sources_claim_only_local_consistency() {
         let mut builder = DoctorBuilder::new();
         push_configured_source(
@@ -718,13 +756,22 @@ mod tests {
 
     #[test]
     fn maintenance_remediation_respects_the_compiled_capability() {
-        let hint = super::maintenance_hint("mant --update-tldr");
-        if cfg!(feature = "update") {
-            assert_eq!(hint, "mant --update-tldr");
+        let tldr_hint = super::tldr_maintenance_hint("mant --update-tldr");
+        if cfg!(feature = "tldr-update") {
+            assert_eq!(tldr_hint, "mant --update-tldr");
         } else {
             assert_eq!(
-                hint,
-                "use a ManT build with the update feature to run mant --update-tldr"
+                tldr_hint,
+                "use a ManT build with the tldr-update feature to run mant --update-tldr"
+            );
+        }
+        let md_hint = super::markdown_maintenance_hint("mant --update-docs");
+        if cfg!(feature = "markdown-update") {
+            assert_eq!(md_hint, "mant --update-docs");
+        } else {
+            assert_eq!(
+                md_hint,
+                "use a ManT build with the markdown-update feature to run mant --update-docs"
             );
         }
     }

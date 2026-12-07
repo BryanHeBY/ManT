@@ -1,11 +1,13 @@
 //! Converts clap's syntax model into `ManT`'s validated command model.
 
+#[cfg(feature = "tldr")]
+use super::normalize_tldr_topic;
 use super::{
     CatalogKindMode, CatalogQuery, Cli, ColorMode, Command, CommandFactory, ContentSelector,
     DisplayMode, DocumentScope, DocumentSelector, DocumentTraversal, EntryProjection, ErrorKind,
     InputFormat, InputFormatMode, LoadPolicy, MarkdownMathMode, OutputOptions, QueryFormat,
     QueryInput, QueryRequest, QuerySource, QueryView, RequestSchema, ScopeQueryView, SearchCase,
-    SearchScope, SearchSyntax, default_search_limit, is_manual_section, normalize_tldr_topic,
+    SearchScope, SearchSyntax, default_search_limit, is_manual_section,
     parenthesized_manual_reference,
 };
 
@@ -636,8 +638,12 @@ fn normalize_document_operands(
         if let Some((name, section)) = inline_manual {
             return merge_manual_section(name, section, explicit_manual_section.is_some(), color);
         }
+        #[cfg(feature = "tldr")]
+        let name = normalize_tldr_topic(&operands.join(" "));
+        #[cfg(not(feature = "tldr"))]
+        let name = operands.join(" ");
         return Ok(NormalizedDocumentSelector {
-            name: normalize_tldr_topic(&operands.join(" ")),
+            name,
             manual_section: explicit_manual_section,
         });
     }

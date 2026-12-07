@@ -64,8 +64,15 @@ fn check_manual_coverage(
     let groups = public_flags(command);
     let query = load_markdown_text(manual, None).map_err(|error| error.to_string())?;
     let document = query.document.as_ref().ok_or("missing manual document")?;
-    if !document.diagnostics.is_empty() {
-        return Err(format!("manual diagnostics: {:?}", document.diagnostics));
+    let unexpected_diagnostics: Vec<_> = document
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            cfg!(feature = "tldr") || diagnostic.code.as_deref() != Some("markdown.tldr-disabled")
+        })
+        .collect();
+    if !unexpected_diagnostics.is_empty() {
+        return Err(format!("manual diagnostics: {unexpected_diagnostics:?}"));
     }
     let outline = build_outline_with_detail(&query, OutlineDetail::Entries)
         .map_err(|error| error.to_string())?;
@@ -163,11 +170,14 @@ fn self_manual_covers_every_public_clap_option_and_alias() {
         &manual,
         cfg!(all(
             feature = "roff",
+            feature = "markdown",
+            feature = "tldr",
             feature = "tui",
             feature = "pager",
             feature = "schema",
             feature = "mcp",
-            feature = "update"
+            feature = "markdown-update",
+            feature = "tldr-update"
         )),
     )
     .unwrap();

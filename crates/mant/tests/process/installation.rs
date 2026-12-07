@@ -23,7 +23,7 @@ impl Drop for Fixture {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "update"))]
+#[cfg(all(target_os = "linux", feature = "markdown-update"))]
 mod unix_upgrade {
     use super::*;
     use std::{os::unix::fs::PermissionsExt, path::Path, process::Command};
@@ -267,7 +267,7 @@ fn installer_paths_resolve_toml_and_environment_without_creating_storage() {
     assert!(!output.status.success());
 }
 
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 #[test]
 fn installer_bridge_migrates_but_ordinary_path_resolution_does_not() {
     let fixture = Fixture::new();

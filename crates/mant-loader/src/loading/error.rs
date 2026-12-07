@@ -10,6 +10,10 @@ pub enum LoadError {
         /// Optional cached quick reference available through explicit tldr policy.
         tldr_topic: Option<String>,
     },
+    /// Markdown input or catalog lookup was selected without the markdown feature.
+    MarkdownBackendUnavailable,
+    /// A tldr quick reference was explicitly requested without the tldr feature.
+    TldrBackendUnavailable,
     /// A document selector was empty after trimming.
     EmptyName,
     /// A native manual category was empty or malformed.
@@ -122,6 +126,12 @@ impl fmt::Display for LoadError {
                     )?;
                 }
                 Ok(())
+            }
+            Self::MarkdownBackendUnavailable => {
+                formatter.write_str("Markdown document loading requires the 'markdown' feature")
+            }
+            Self::TldrBackendUnavailable => {
+                formatter.write_str("tldr quick references require the 'tldr' feature")
             }
             Self::EmptyName => formatter.write_str("name must not be empty"),
             Self::InvalidManualSection => formatter.write_str(

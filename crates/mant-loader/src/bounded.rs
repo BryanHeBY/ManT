@@ -1,3 +1,4 @@
+#![cfg(any(feature = "roff", feature = "markdown", feature = "tldr", test))]
 //! Small bounded-I/O primitives shared by local document source families.
 
 use std::io::{self, Read};
@@ -44,6 +45,7 @@ pub(crate) fn read_bytes(reader: impl Read, limit: u64, label: &str) -> io::Resu
 }
 
 /// Read bounded UTF-8 while preserving failures from the underlying reader.
+#[cfg(any(feature = "markdown", feature = "tldr", test))]
 pub(crate) fn read_utf8(reader: impl Read, limit: u64, label: &str) -> io::Result<String> {
     let bytes = read_bytes(reader, limit, label)?;
     String::from_utf8(bytes)

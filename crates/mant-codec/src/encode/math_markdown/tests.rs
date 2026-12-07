@@ -54,10 +54,24 @@ fn display(expression: Option<Expr>, value: &str) -> Block {
 }
 
 fn query(blocks: Vec<Block>) -> ResolvedContent {
-    let mut document = crate::markdown::parse_markdown("# Math\n", None)
-        .unwrap()
-        .document;
-    document.blocks = blocks;
+    let document = mant_ir::Document {
+        parser: None,
+        meta: mant_ir::DocumentMeta::default(),
+        source: mant_ir::DocumentSource {
+            format: mant_ir::SourceFormat::Markdown,
+            path: None,
+        },
+        heading: Some(mant_ir::Heading {
+            content: vec![Inline::Text {
+                value: "Math".into(),
+            }],
+            ..Default::default()
+        }),
+        fragment_aliases: Vec::new(),
+        blocks,
+        sections: Vec::new(),
+        diagnostics: Vec::new(),
+    };
     ResolvedContent {
         label: "math".into(),
         address: None,

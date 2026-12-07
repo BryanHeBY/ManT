@@ -72,19 +72,23 @@ fn terminal_capabilities_resolve_interactivity_and_text_colour() {
         } if display == partial_display
     ));
 
-    let mut tldr = arguments::parse(&["git".to_owned(), "--tldr".to_owned()]).expect("tldr query");
-    resolve_process_presentation(&mut tldr, terminal).expect("tldr remains non-interactive");
-    assert!(matches!(
-        tldr,
-        Command::Query {
-            presentation: OutputOptions {
-                format: None,
-                color: ColorMode::Always,
+    #[cfg(feature = "tldr")]
+    {
+        let mut tldr =
+            arguments::parse(&["git".to_owned(), "--tldr".to_owned()]).expect("tldr query");
+        resolve_process_presentation(&mut tldr, terminal).expect("tldr remains non-interactive");
+        assert!(matches!(
+            tldr,
+            Command::Query {
+                presentation: OutputOptions {
+                    format: None,
+                    color: ColorMode::Always,
+                    ..
+                },
                 ..
-            },
-            ..
-        }
-    ));
+            }
+        ));
+    }
 }
 
 #[test]

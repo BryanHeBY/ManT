@@ -273,12 +273,26 @@ Document introduction.
     )
     .expect("embedded tldr");
 
-    let tldr = parsed.tldr.expect("quick reference");
-    assert_eq!(tldr.title, "demo");
-    assert_eq!(tldr.description, ["A demonstration command."]);
-    assert_eq!(tldr.examples[0].description, "Show command help");
-    assert_eq!(tldr.examples[0].command, "demo --help");
-    assert_eq!(tldr.origin, TldrOrigin::Embedded);
+    #[cfg(feature = "tldr")]
+    {
+        let tldr = parsed.tldr.expect("quick reference");
+        assert_eq!(tldr.title, "demo");
+        assert_eq!(tldr.description, ["A demonstration command."]);
+        assert_eq!(tldr.examples[0].description, "Show command help");
+        assert_eq!(tldr.examples[0].command, "demo --help");
+        assert_eq!(tldr.origin, TldrOrigin::Embedded);
+    }
+    #[cfg(not(feature = "tldr"))]
+    {
+        assert!(parsed.tldr.is_none());
+        assert!(
+            parsed
+                .document
+                .diagnostics
+                .iter()
+                .any(|d| d.code.as_deref() == Some("markdown.tldr-disabled"))
+        );
+    }
 
     assert_eq!(parsed.document.display_title().as_deref(), Some("Demo"));
     assert!(matches!(
@@ -330,7 +344,10 @@ fn a_leading_byte_order_mark_hides_neither_the_directive_nor_the_title() {
         None,
     )
     .expect("embedded tldr behind a BOM");
+    #[cfg(feature = "tldr")]
     assert_eq!(parsed.tldr.expect("quick reference").title, "demo");
+    #[cfg(not(feature = "tldr"))]
+    assert!(parsed.tldr.is_none());
     assert_eq!(parsed.document.display_title().as_deref(), Some("Demo"));
 
     let plain = parse_markdown("\u{feff}# Demo\n\nBody.\n", None).expect("plain document");

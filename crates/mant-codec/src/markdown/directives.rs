@@ -119,7 +119,7 @@ fn extract_semantic_directives<'a>(
         })
         .collect::<Vec<_>>();
     let (events, metadata_origins) =
-        super::canonical_br::prepare_events(source, super::markdown_options());
+        crate::canonical_br::prepare_events(source, super::markdown_options());
     declarations.bindings = ItemBindings::collect(&events);
     declarations.bindings.metadata =
         super::metadata::collect(&events, source, &mut masked, diagnostics);

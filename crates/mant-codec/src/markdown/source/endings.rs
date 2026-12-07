@@ -4,55 +4,37 @@ use mant_ir::{
     Block, Document, EntryFacts, Inline, SourceSpan, ValueDomain,
     visit::{self, VisitMut},
 };
-use std::{borrow::Cow, ops::Range};
+use std::borrow::Cow;
 
 /// LF is the parser input spelling; sparse removed-byte checkpoints recover
 /// original UTF-8 byte boundaries. A CRLF is one physical line, not two spaces
 /// in a code span (`CommonMark` 0.31.2, characters-and-lines / code-spans).
 pub(in crate::markdown) struct LineEndings<'a> {
+    inner: crate::line_endings::LineEndings<'a>,
     pub(in crate::markdown) text: Cow<'a, str>,
-    removed: Vec<usize>,
 }
 
 impl<'a> LineEndings<'a> {
     pub(in crate::markdown) fn new(source: &'a str) -> Self {
-        if !source.contains('\r') {
-            return Self {
-                text: Cow::Borrowed(source),
-                removed: Vec::new(),
-            };
-        }
-        let mut text = String::with_capacity(source.len());
-        let mut removed = Vec::new();
-        let mut rest = source;
-        while let Some(position) = rest.find('\r') {
-            text.push_str(&rest[..position]);
-            text.push('\n');
-            rest = &rest[position + 1..];
-            if let Some(next) = rest.strip_prefix('\n') {
-                removed.push(text.len());
-                rest = next;
-            }
-        }
-        text.push_str(rest);
-        Self {
-            text: Cow::Owned(text),
-            removed,
-        }
+        let inner = crate::line_endings::LineEndings::new(source);
+        let text = inner.text.clone();
+        Self { inner, text }
     }
 
-    pub(in crate::markdown) fn range(&self, range: Range<usize>) -> Range<usize> {
-        let offset =
-            |at: usize| at.saturating_add(self.removed.partition_point(|removed| *removed <= at));
-        offset(range.start)..offset(range.end)
+    #[cfg(test)]
+    pub(in crate::markdown) fn range(
+        &self,
+        range: std::ops::Range<usize>,
+    ) -> std::ops::Range<usize> {
+        self.inner.range(range)
     }
 
     pub(in crate::markdown) fn restore_sources(&self, document: &mut Document, original: &str) {
-        if self.removed.is_empty() {
+        if self.inner.is_empty() {
             return;
         }
         let mut restore = RestoreSources {
-            endings: self,
+            endings: &self.inner,
             source: MarkdownSource::new(original),
         };
         restore.visit_document_mut(document);
@@ -63,7 +45,7 @@ impl<'a> LineEndings<'a> {
 }
 
 struct RestoreSources<'a, 's> {
-    endings: &'a LineEndings<'s>,
+    endings: &'a crate::line_endings::LineEndings<'s>,
     source: MarkdownSource<'s>,
 }
 impl RestoreSources<'_, '_> {

@@ -45,9 +45,11 @@ include = [
 all-features = true
 
 [features]
-default = ["roff", "zstd"]
+default = ["roff", "zstd", "markdown", "tldr"]
 roff = ["mant-loader/roff"]
 zstd = ["roff", "mant-loader/zstd"]
+markdown = ["mant-loader/markdown"]
+tldr = ["mant-loader/tldr"]
 
 [dependencies]
 mant-ir = { path = "../mant-ir", version = "^0.14.1", default-features = false }
@@ -56,7 +58,7 @@ mant-query = { path = "../mant-query", version = "^0.14.1", default-features = f
 mant-protocol = { path = "../mant-protocol", version = "^0.14.0", default-features = false }
 
 [dev-dependencies]
-mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false }
+mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false, features = ["markdown", "tldr"] }
 mant-render = { path = "../mant-render", version = "^0.15.0" }
 pulldown-cmark.workspace = true
 serde.workspace = true

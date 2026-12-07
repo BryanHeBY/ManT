@@ -1,13 +1,17 @@
 //! CLI input adaptation and presentation around complete document requests.
+#[cfg(any(feature = "markdown", feature = "roff"))]
+use crate::error::query_execution_failure;
+#[cfg(feature = "markdown")]
+use crate::request_input::read_utf8_input;
 use crate::{
     application,
     arguments::{ColorMode, OutputOptions, QueryFormat, QuerySource},
     delivery,
-    error::{Failure, query_execution_failure},
+    error::Failure,
     host::CliHost,
     presentation::{self, render_query_result},
     provenance,
-    request_input::{NativeRequest, read_native_request, read_query_request, read_utf8_input},
+    request_input::{NativeRequest, read_native_request, read_query_request},
 };
 #[cfg(feature = "roff")]
 use crate::{error::query_failure, request_input::read_input_bytes};
@@ -69,29 +73,7 @@ pub(super) fn execute_query(
     };
     let mut result = match source {
         QuerySource::InputStdin { format, view } => {
-            validate_markdown_policy(policy)?;
-            let query = match format {
-                InputFormat::Markdown => {
-                    let source =
-                        read_utf8_input(input, mant_loader::MAX_MARKDOWN_BYTES, "Markdown input")?;
-                    host.query_markdown(&source)?
-                }
-                InputFormat::Roff => {
-                    #[cfg(feature = "roff")]
-                    {
-                        let source =
-                            read_input_bytes(input, mant_loader::MAX_MANUAL_BYTES, "roff input")?;
-                        mant_loader::load_roff_bytes(&source)
-                            .map_err(|error| query_failure(mant_engine::QueryError::Load(error)))?
-                    }
-                    #[cfg(not(feature = "roff"))]
-                    return Err(Failure::usage(
-                        "native roff input is unavailable in this build",
-                    ));
-                }
-                InputFormat::Auto => unreachable!("stdin input format is validated by clap"),
-            };
-            mant_engine::project_query_view(query, &view).map_err(query_execution_failure)?
+            execute_stdin_input(format, &view, policy, input, host)?
         }
         source => {
             let request = read_query_request(source, input)?;
@@ -188,6 +170,61 @@ fn execute_scope_request(
         provenance::identify_scope_query(&mut response);
     }
     presentation::render_scope_query_result(&response, options)
+}
+
+fn execute_stdin_input(
+    format: InputFormat,
+    view: &mant_protocol::QueryView,
+    policy: LoadPolicy,
+    input: &mut dyn Read,
+    host: &dyn CliHost,
+) -> Result<mant_engine::QueryViewResult, Failure> {
+    validate_markdown_policy(policy)?;
+    #[cfg(not(any(feature = "markdown", feature = "roff")))]
+    {
+        let _ = (view, input, host);
+        return Err(match format {
+            InputFormat::Markdown => {
+                Failure::operational("Markdown document loading requires the 'markdown' feature")
+            }
+            InputFormat::Roff => Failure::usage("native roff input is unavailable in this build"),
+            InputFormat::Auto => unreachable!("stdin input format is validated by clap"),
+        });
+    }
+    #[cfg(any(feature = "markdown", feature = "roff"))]
+    {
+        #[cfg(not(feature = "markdown"))]
+        let _ = host;
+        let query = match format {
+            InputFormat::Markdown => {
+                #[cfg(feature = "markdown")]
+                {
+                    let source =
+                        read_utf8_input(input, mant_loader::MAX_MARKDOWN_BYTES, "Markdown input")?;
+                    host.query_markdown(&source)?
+                }
+                #[cfg(not(feature = "markdown"))]
+                return Err(Failure::operational(
+                    "Markdown document loading requires the 'markdown' feature",
+                ));
+            }
+            InputFormat::Roff => {
+                #[cfg(feature = "roff")]
+                {
+                    let source =
+                        read_input_bytes(input, mant_loader::MAX_MANUAL_BYTES, "roff input")?;
+                    mant_loader::load_roff_bytes(&source)
+                        .map_err(|error| query_failure(mant_engine::QueryError::Load(error)))?
+                }
+                #[cfg(not(feature = "roff"))]
+                return Err(Failure::usage(
+                    "native roff input is unavailable in this build",
+                ));
+            }
+            InputFormat::Auto => unreachable!("stdin input format is validated by clap"),
+        };
+        mant_engine::project_query_view(query, view).map_err(query_execution_failure)
+    }
 }
 
 fn validate_markdown_policy(policy: LoadPolicy) -> Result<(), Failure> {

@@ -31,15 +31,30 @@ pkg-fmt = "zip"
 all-features = true
 
 [features]
-default = ["roff", "zstd", "tui", "desktop", "pager", "schema", "mcp", "update"]
+default = [
+  "roff",
+  "zstd",
+  "markdown",
+  "markdown-update",
+  "tldr",
+  "tldr-update",
+  "tui",
+  "desktop",
+  "pager",
+  "schema",
+  "mcp",
+]
 roff = ["mant-engine/roff", "mant-ui?/native-link-layout"]
 zstd = ["roff", "mant-engine/zstd"]
+markdown = ["mant-engine/markdown", "mant-loader/markdown", "mant-codec/markdown"]
+markdown-update = ["markdown", "mant-sources/update"]
+tldr = ["mant-engine/tldr", "mant-loader/tldr", "mant-codec/tldr"]
+tldr-update = ["tldr"]
 tui = ["dep:mant-ui", "dep:ratatui", "dep:crossterm", "dep:base64", "dep:signal-hook"]
 desktop = ["tui", "dep:arboard"]
 pager = ["dep:crossterm", "dep:crossbeam-channel", "dep:parking_lot", "dep:regex", "dep:textwrap", "dep:thiserror", "dep:signal-hook"]
 schema = ["mant-ir/schema", "mant-protocol/schema", "dep:schemars"]
 mcp = ["schema", "dep:rmcp", "dep:rmcp-macros", "dep:tokio"]
-update = ["mant-sources/update"]
 
 [dependencies]
 anstream.workspace = true

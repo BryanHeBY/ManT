@@ -16,7 +16,9 @@ include = ["/Cargo.toml", "/LICENSE", "/README.md", "/src/**"]
 all-features = true
 
 [features]
-default = []
+default = ["markdown", "tldr"]
+markdown = []
+tldr = []
 roff = ["dep:libmandoc-rs"]
 
 [dependencies]

@@ -120,6 +120,8 @@ fn load_failure(error: LoadError) -> Failure {
         ),
         LoadError::Markdown { .. }
         | LoadError::NativeBackendUnavailable { tldr_topic: None }
+        | LoadError::MarkdownBackendUnavailable
+        | LoadError::TldrBackendUnavailable
         | LoadError::EmptyMarkdown { .. }
         | LoadError::Registry { .. }
         | LoadError::Manual(_)

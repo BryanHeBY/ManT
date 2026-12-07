@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
 
+#[cfg(any(feature = "roff", feature = "markdown", feature = "tldr", test))]
 mod bounded;
 mod catalog;
 mod executable;
@@ -11,6 +12,7 @@ mod manual_input;
 mod manual_paths;
 mod scope_load;
 mod source;
+#[cfg(feature = "tldr")]
 mod tldr;
 
 pub use catalog::{
@@ -18,9 +20,11 @@ pub use catalog::{
     PreparedCatalogQuery, discover_documents, list_available_documents, query_available_documents,
 };
 pub use executable::{ExecutableLookup, find_host_executable};
+#[cfg(feature = "markdown")]
+pub use loading::load_markdown_text;
 pub use loading::{
     DocumentLoader, LoadError, LoadPolicy, LoadSpec, MAX_MARKDOWN_BYTES, ManualLoadError,
-    ResolvedWithLinkLayout, load_markdown_text, validate_load_spec,
+    ResolvedWithLinkLayout, validate_load_spec,
 };
 #[cfg(feature = "roff")]
 pub use loading::{load_roff_bytes, load_roff_bytes_with_link_layout};
@@ -38,6 +42,7 @@ pub use scope_load::{LoadedDocumentScope, ScopeLoadError, validate_document_scop
 pub use source::{
     LocateError, ManualIndex, ManualLookupMode, ManualPage, ManualRequest, locate_manual_source_in,
 };
+#[cfg(feature = "tldr")]
 pub use tldr::{
     HostPlatform, TldrCacheError, get_system_tldr_cache_dirs, get_tldr_cache_dir,
     get_tldr_languages, get_tldr_platforms, get_tldr_read_cache_dirs, normalize_tldr_topic,

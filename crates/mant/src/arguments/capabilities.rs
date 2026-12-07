@@ -7,12 +7,16 @@ pub(super) const fn enabled(feature: &str) -> bool {
     // A normal match (rather than environment inspection) keeps help deterministic.
     match feature.as_bytes() {
         b"roff" => cfg!(feature = "roff"),
+        b"zstd" => cfg!(feature = "zstd"),
+        b"markdown" => cfg!(feature = "markdown"),
+        b"markdown-update" => cfg!(feature = "markdown-update"),
+        b"tldr" => cfg!(feature = "tldr"),
+        b"tldr-update" => cfg!(feature = "tldr-update"),
         b"tui" => cfg!(feature = "tui"),
         b"desktop" => cfg!(feature = "desktop"),
         b"pager" => cfg!(feature = "pager"),
         b"schema" => cfg!(feature = "schema"),
         b"mcp" => cfg!(feature = "mcp"),
-        b"update" => cfg!(feature = "update"),
         _ => false,
     }
 }
@@ -23,9 +27,12 @@ pub(super) fn argument_ids<const N: usize>(ids: [&'static str; N]) -> Vec<&'stat
     ids.into_iter()
         .filter(|id| match *id {
             "manual" | "man_section" => enabled("roff"),
+            "source" => enabled("markdown"),
+            "tldr" => enabled("tldr"),
             "schema" => enabled("schema"),
             "mcp" => enabled("mcp"),
-            "update_docs" | "update_tldr" | "prune_docs" | "dry_run" => enabled("update"),
+            "update_docs" | "prune_docs" | "dry_run" => enabled("markdown-update"),
+            "update_tldr" => enabled("tldr-update"),
             _ => true,
         })
         .collect()
@@ -48,12 +55,14 @@ pub(super) fn usage() -> String {
     if enabled("schema") {
         lines.push("mant --schema <CONTRACT> [--compact]");
     }
-    if enabled("update") {
+    if enabled("markdown-update") {
         lines.extend([
             "mant --update-docs [--compact]",
             "mant --prune-docs [--dry-run] [--compact]",
-            "mant --update-tldr [--compact]",
         ]);
+    }
+    if enabled("tldr-update") {
+        lines.push("mant --update-tldr [--compact]");
     }
     lines.push("mant --protocol-version [--compact]");
     if enabled("mcp") {

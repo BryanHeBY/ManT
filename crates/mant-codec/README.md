@@ -3,9 +3,14 @@
 In-memory source decoding and portable Markdown encoding for `ManT`'s semantic IR. The default build supports Markdown, semantic annotations, and tldr without a native parser or C compiler; the explicit `roff` feature adds libmandoc-backed man/mdoc lowering.
 
 ```rust
+# #[cfg(feature = "markdown")]
+# fn main() -> Result<(), mant_codec::MarkdownParseError> {
 let parsed = mant_codec::parse_markdown("## Example\n\nHello.\n", None)?;
 assert_eq!(parsed.document.sections.len(), 1);
-# Ok::<(), mant_codec::MarkdownParseError>(())
+# Ok(())
+# }
+# #[cfg(not(feature = "markdown"))]
+# fn main() {}
 ```
 
 ## Boundaries

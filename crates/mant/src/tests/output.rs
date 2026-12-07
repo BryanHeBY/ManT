@@ -2,6 +2,7 @@
 
 use super::*;
 #[test]
+#[cfg(feature = "markdown")]
 fn markdown_checks_untrusted_heading_controls_without_mutating_input() {
     let mut document = semantic_markdown();
     document.heading = Some("ris\u{1b}c".into());
@@ -56,7 +57,7 @@ fn mathematical_markdown_accepts_full_partial_and_scope_json() {
         assert_eq!(diagnostics, "");
         assert_eq!(host.query_calls.get(), 1);
     }
-    #[cfg(feature = "roff")]
+    #[cfg(all(feature = "roff", feature = "tldr"))]
     {
         let host = FakeHost::with_manual_and_tldr();
         let (status, output, diagnostics) =

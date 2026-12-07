@@ -18,10 +18,16 @@ fn clap_capability_surface_has_no_dangling_relationships() {
     for (feature, flag, args) in [
         ("roff", "manual", vec!["demo", "--manual"]),
         ("roff", "man-section", vec!["demo", "--man-section", "1"]),
-        ("update", "update-docs", vec!["--update-docs"]),
-        ("update", "update-tldr", vec!["--update-tldr"]),
-        ("update", "prune-docs", vec!["--prune-docs"]),
-        ("update", "dry-run", vec!["--prune-docs", "--dry-run"]),
+        ("markdown", "source", vec!["demo", "--source", "team"]),
+        ("tldr", "tldr", vec!["demo", "--tldr"]),
+        ("markdown-update", "update-docs", vec!["--update-docs"]),
+        ("tldr-update", "update-tldr", vec!["--update-tldr"]),
+        ("markdown-update", "prune-docs", vec!["--prune-docs"]),
+        (
+            "markdown-update",
+            "dry-run",
+            vec!["--prune-docs", "--dry-run"],
+        ),
         ("schema", "schema", vec!["--schema", "all"]),
         ("mcp", "mcp", vec!["--mcp"]),
     ] {
@@ -30,7 +36,9 @@ fn clap_capability_surface_has_no_dangling_relationships() {
     }
     // Formerly conflicting identifiers must not break basic modes when skipped.
     for args in [
+        #[cfg(feature = "markdown")]
         vec!["demo", "--source", "team"],
+        #[cfg(feature = "tldr")]
         vec!["demo", "--tldr"],
         vec!["--doctor"],
         vec!["--request-json"],
@@ -64,18 +72,23 @@ fn value_enumeration_and_parser_share_the_same_capabilities() {
             .any(|value| value.get_name() == "roff"),
         enabled("roff")
     );
+    assert_eq!(
+        InputFormatMode::value_variants()
+            .iter()
+            .filter_map(ValueEnum::to_possible_value)
+            .any(|value| value.get_name() == "markdown"),
+        enabled("markdown")
+    );
     assert!(CatalogKindMode::Manual.to_possible_value().is_some());
     assert_eq!(
         parses(&["--input", "probe.1", "--input-format", "roff"]),
         enabled("roff")
     );
     assert!(parses(&["--list", "--kind", "manual"]));
-    assert!(parses(&[
-        "--input",
-        "probe.md",
-        "--input-format",
-        "markdown"
-    ]));
+    assert_eq!(
+        parses(&["--input", "probe.md", "--input-format", "markdown"]),
+        enabled("markdown")
+    );
     assert!(parses(&["demo", "--format", "man"]));
 }
 
@@ -83,7 +96,8 @@ fn value_enumeration_and_parser_share_the_same_capabilities() {
 fn full_build_usage_is_byte_identical_and_partial_usage_omits_unavailable_actions() {
     if cfg!(all(
         feature = "roff",
-        feature = "update",
+        feature = "markdown-update",
+        feature = "tldr-update",
         feature = "schema",
         feature = "mcp"
     )) {
@@ -91,7 +105,14 @@ fn full_build_usage_is_byte_identical_and_partial_usage_omits_unavailable_action
     }
     assert_eq!(usage().contains("mant --schema"), enabled("schema"));
     assert_eq!(usage().contains("mant --mcp"), enabled("mcp"));
-    assert_eq!(usage().contains("mant --update-docs"), enabled("update"));
+    assert_eq!(
+        usage().contains("mant --update-docs"),
+        enabled("markdown-update")
+    );
+    assert_eq!(
+        usage().contains("mant --update-tldr"),
+        enabled("tldr-update")
+    );
     assert_eq!(usage().contains("<MAN_SECTION>"), enabled("roff"));
 }
 
@@ -105,7 +126,10 @@ fn help_examples_use_explicit_capability_metadata() {
             "{description}"
         );
     }
-    assert!(footer.contains("Validate a local Markdown manual"));
+    assert_eq!(
+        footer.contains("Validate a local Markdown manual"),
+        enabled("markdown")
+    );
     assert!(footer.contains("mant mant --outline"));
     assert!(!footer.contains("requires="));
 }

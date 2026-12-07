@@ -74,6 +74,7 @@ fn longest_backtick_run(value: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "markdown")]
     #[test]
     fn manual_code_projection_normalizes_line_endings_without_bare_controls() {
         for (value, span, literal) in [

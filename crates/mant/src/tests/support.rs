@@ -59,6 +59,7 @@ impl FakeHost {
         }
     }
 
+    #[cfg(feature = "markdown")]
     pub(super) fn with_semantic_markdown() -> Self {
         Self {
             document: Some(semantic_markdown()),
@@ -160,6 +161,7 @@ impl CliHost for FakeHost {
         ))
     }
 
+    #[cfg(feature = "markdown")]
     fn query_markdown(&self, _source: &str) -> Result<ResolvedContent, Failure> {
         self.query_calls.set(self.query_calls.get() + 1);
         Ok(ResolvedContent {
@@ -217,6 +219,7 @@ pub(super) fn invoke(arguments: &[&str], input: &[u8], host: &FakeHost) -> (u8, 
     )
 }
 
+#[cfg(feature = "markdown")]
 pub(super) fn invoke_with_terminal_output(
     arguments: &[&str],
     input: &[u8],
@@ -340,6 +343,7 @@ pub(super) fn explainable_manual() -> Document {
     manual
 }
 
+#[cfg(feature = "markdown")]
 pub(super) fn semantic_markdown() -> Document {
     mant_codec::parse_markdown(
             "# Tool\n\n## Query\n\nGeneral query behavior.\n\n<!-- mant:entries role=option case=insensitive -->\n- `/f`: Force a query.\n\n## Commands\n\n<!-- mant:entries role=command case=insensitive -->\n- `query`: Query registry data.\n\n## Options\n\n<!-- mant:entries role=option case=insensitive -->\n- `/S COMPUTER`: Select a remote computer.\n\n## Environment\n\n<!-- mant:entries role=environment-variable case=insensitive -->\n- `PATH`, `$env:PATH`: Control executable discovery.\n\n## Delete\n\n<!-- mant:entries role=option case=insensitive -->\n- `/F`: Force deletion.\n",

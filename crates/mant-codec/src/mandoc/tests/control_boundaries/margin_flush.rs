@@ -99,8 +99,10 @@ fn margin_flush_uses_actual_cells_and_preserves_exact_word_and_row_boundaries() 
         .unwrap();
         assert_eq!(body_rows(&document), case.utf8_rows, "{}: IR", case.id);
         let json = serde_json::to_string(&document).unwrap();
+        #[cfg_attr(not(feature = "markdown"), allow(unused_mut))]
         let mut restored: mant_ir::Document = serde_json::from_str(&json).unwrap();
         assert_eq!(body_rows(&restored), case.utf8_rows, "{}: JSON", case.id);
+        #[cfg(feature = "markdown")]
         for round in 1..=2 {
             let content = mant_ir::ResolvedContent {
                 address: None,

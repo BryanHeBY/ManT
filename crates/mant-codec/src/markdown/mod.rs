@@ -5,7 +5,6 @@
 
 mod bindings;
 mod blocks;
-pub(crate) mod canonical_br;
 mod container;
 mod decoded;
 mod directives;
@@ -27,9 +26,11 @@ pub(crate) use metadata::export_entry_metadata;
 
 use std::{error::Error, fmt};
 
+#[cfg(feature = "tldr")]
+use mant_ir::TldrOrigin;
 use mant_ir::{
     Diagnostic, DiagnosticLevel, Document, DocumentMeta, DocumentSource, ParserInfo, Section,
-    SourceFormat, TldrDocument, TldrOrigin, validate_document,
+    SourceFormat, TldrDocument, validate_document,
 };
 
 use self::{
@@ -43,6 +44,7 @@ use self::{
     structure::{ParsedDocumentStructure, lower_document_structure},
 };
 use crate::text_safety::mask_terminal_controls;
+#[cfg(feature = "tldr")]
 use crate::tldr::{TldrPageLocation, TldrParseError, parse_tldr_page};
 
 /// Complete result of parsing one `ManT`-flavoured Markdown input.
@@ -60,6 +62,7 @@ pub enum MarkdownParseError {
     /// The top-level `ManT` tldr container is malformed.
     TldrDirective(TldrDirectiveError),
     /// Embedded tldr Markdown is structurally invalid.
+    #[cfg(feature = "tldr")]
     TldrPage(TldrParseError),
 }
 
@@ -67,6 +70,7 @@ impl fmt::Display for MarkdownParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TldrDirective(error) => error.fmt(formatter),
+            #[cfg(feature = "tldr")]
             Self::TldrPage(error) => write!(formatter, "invalid embedded tldr page: {error}"),
         }
     }
@@ -102,6 +106,7 @@ pub fn parse_markdown(
         .as_ref()
         .map(|_| parts.source_for_target_checks(unrecovered));
     let recovery = recovery_source.as_deref().map(source::Recovery::new);
+    #[cfg(feature = "tldr")]
     let tldr = parts
         .tldr
         .map(|source| {
@@ -120,6 +125,21 @@ pub fn parse_markdown(
             .map_err(MarkdownParseError::TldrPage)
         })
         .transpose()?;
+    #[cfg(not(feature = "tldr"))]
+    let tldr: Option<TldrDocument> = {
+        if parts.tldr.is_some() {
+            sanitize_diagnostics.push(Diagnostic {
+                impact: mant_ir::DiagnosticImpact::None,
+                level: DiagnosticLevel::Warning,
+                code: Some("markdown.tldr-disabled".to_owned()),
+                message:
+                    "embedded tldr quick reference skipped because the 'tldr' feature is disabled"
+                        .to_owned(),
+                source: None,
+            });
+        }
+        None
+    };
     let mut entry_diagnostics = Vec::new();
     let prepared = PreparedMarkdown::new(parts.document.as_ref(), &mut entry_diagnostics);
     let mut document = parse_document_with_entries(
@@ -199,7 +219,8 @@ fn parse_document(source_text: &str, source_path: Option<String>) -> Document {
     let line_endings = source::LineEndings::new(source_text);
     let source_text = line_endings.text.as_ref();
     let mut diagnostics = Vec::new();
-    let (events, metadata_origins) = canonical_br::prepare_events(source_text, markdown_options());
+    let (events, metadata_origins) =
+        crate::canonical_br::prepare_events(source_text, markdown_options());
     let mut document = parse_document_with_entries(
         PreparedMarkdown {
             source: source_text,

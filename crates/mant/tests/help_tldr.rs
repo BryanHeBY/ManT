@@ -1,4 +1,5 @@
 //! Guard the shipped static help against drift from the authoritative manual.
+#![cfg(feature = "tldr")]
 
 #[path = "support/help_tldr_generation.rs"]
 mod help_tldr_generation;

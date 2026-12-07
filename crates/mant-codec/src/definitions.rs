@@ -34,9 +34,11 @@ use identity::{document_anchor_ids, identify_item, identify_list_item};
 use mant_ir::{Block, Section};
 pub(crate) use recognized::RecognizedName;
 use std::collections::{HashMap, HashSet};
+pub(crate) use syntax::option_prefix;
+#[cfg(any(feature = "markdown", test))]
 pub(crate) use syntax::{
     environment_variable_alias, option_names_from_terms, option_occurrences_from_terms,
-    option_prefix, slash_option_forms,
+    slash_option_forms,
 };
 #[cfg(test)]
 use syntax::{is_value_name, option_names};

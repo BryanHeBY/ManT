@@ -2,8 +2,8 @@
 
 use super::*;
 #[test]
-#[cfg(feature = "update")]
-fn update_results_are_stable_json_documents() {
+#[cfg(feature = "tldr-update")]
+fn tldr_update_result_is_a_stable_json_document() {
     let host = FakeHost::new();
     let (status, output, diagnostics) = invoke(&["--update-tldr", "--compact"], b"", &host);
     assert_eq!(status, 0);
@@ -13,7 +13,12 @@ fn update_results_are_stable_json_documents() {
     );
     assert_eq!(diagnostics.len(), 0);
     assert_eq!(host.update_calls.get(), 1);
+}
 
+#[test]
+#[cfg(feature = "markdown-update")]
+fn markdown_prune_result_is_a_stable_json_document() {
+    let host = FakeHost::new();
     let (status, output, diagnostics) =
         invoke(&["--prune-docs", "--dry-run", "--compact"], b"", &host);
     assert_eq!(status, 0);

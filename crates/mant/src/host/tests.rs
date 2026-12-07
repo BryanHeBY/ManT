@@ -1,10 +1,13 @@
 //! Real host construction is lazy even when no fake service is injected.
 use super::*;
-use crate::{application, cli::run_with_host};
+#[cfg(feature = "markdown")]
+use crate::application;
+use crate::cli::run_with_host;
+#[cfg(feature = "markdown")]
 use mant_loader::LoadPolicy;
-use mant_protocol::{
-    CatalogQuery, InputFormat, QueryInput, QueryRequest, QueryView, RequestSchema,
-};
+use mant_protocol::CatalogQuery;
+#[cfg(feature = "markdown")]
+use mant_protocol::{InputFormat, QueryInput, QueryRequest, QueryView, RequestSchema};
 
 fn invoke(host: &SystemHost, arguments: &[&str], input: &str) -> (u8, String, String) {
     let args = arguments
@@ -40,11 +43,13 @@ fn offline_commands_and_invalid_inputs_do_not_capture_a_system_snapshot() {
             r#"{"schema":"mant.request/v0.14","input":{"kind":"document","selector":"tool"},"view":{"kind":"excerpt","selectors":[]}}"#,
             false,
         ),
+        #[cfg(feature = "markdown")]
         (
             vec!["--input", "-", "--input-format", "markdown", "--manual"],
             "# Demo\n\nBody.",
             false,
         ),
+        #[cfg(feature = "markdown")]
         (
             vec![
                 "--input",
@@ -92,6 +97,7 @@ fn invalid_catalog_and_scope_requests_do_not_initialize_the_snapshot() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn valid_complete_requests_reuse_one_host_snapshot_without_sharing_between_hosts() {
     // Packaged crate source provides an existing Markdown file without changing
     // process environment, registering a source, or writing a temporary fixture.

@@ -2,7 +2,9 @@
 
 use crate::{ManualIndex, discover_manual_roots};
 use mant_protocol::{CatalogQuery, DocumentCatalog, MAX_CATALOG_PATTERN_CHARS};
-use mant_sources::{SourceConfigError, list_registered_documents};
+use mant_sources::SourceConfigError;
+#[cfg(feature = "markdown")]
+use mant_sources::list_registered_documents;
 use std::{error::Error, fmt, path::PathBuf};
 
 mod inventory;
@@ -98,10 +100,11 @@ impl Error for CatalogError {}
 /// be read or validated.
 pub fn list_available_documents() -> Result<Vec<AvailableDocument>, SourceConfigError> {
     let manuals = ManualIndex::from_roots(discover_manual_roots());
-    Ok(list_available_documents_from(
-        list_registered_documents()?,
-        manuals.pages(),
-    ))
+    #[cfg(feature = "markdown")]
+    let registered = list_registered_documents()?;
+    #[cfg(not(feature = "markdown"))]
+    let registered = Vec::new();
+    Ok(list_available_documents_from(registered, manuals.pages()))
 }
 
 /// Load and query the current local document catalog.

@@ -2,13 +2,37 @@
 
 use super::*;
 #[test]
-fn parses_grouped_lists_and_grep_like_catalog_searches() {
+#[cfg(feature = "markdown")]
+fn parses_source_filtered_catalog_lists() {
     assert_eq!(
-        parse(&args(&["--list", "--source", "pwsh7"])).expect("catalog list"),
+        parse(&args(&["--list", "--source", "pwsh7"])).expect("catalog list by source"),
         Command::Catalog {
             query: CatalogQuery {
                 pattern: None,
                 source: Some("pwsh7".to_owned()),
+                limit: 10_000,
+                ..CatalogQuery::default()
+            },
+            grouped: true,
+            presentation: OutputOptions {
+                format: Some(QueryFormat::Text),
+                color: ColorMode::Auto,
+                display: DisplayMode::Auto,
+                markdown_math: None,
+            },
+            pretty: true,
+        }
+    );
+}
+
+#[test]
+fn parses_grouped_lists_and_grep_like_catalog_searches() {
+    assert_eq!(
+        parse(&args(&["--list"])).expect("catalog list"),
+        Command::Catalog {
+            query: CatalogQuery {
+                pattern: None,
+                source: None,
                 limit: 10_000,
                 ..CatalogQuery::default()
             },
@@ -122,12 +146,12 @@ fn parses_long_option_actions_without_ad_hoc_subcommands() {
             pretty: false,
         }
     );
-    #[cfg(feature = "update")]
+    #[cfg(feature = "markdown-update")]
     assert_eq!(
         parse(&args(&["--update-docs", "--compact"])).expect("document update"),
         Command::UpdateDocs { pretty: false }
     );
-    #[cfg(feature = "update")]
+    #[cfg(feature = "markdown-update")]
     assert_eq!(
         parse(&args(&["--prune-docs", "--dry-run", "--compact"])).expect("document source prune"),
         Command::PruneDocs {
@@ -135,7 +159,7 @@ fn parses_long_option_actions_without_ad_hoc_subcommands() {
             dry_run: true,
         }
     );
-    #[cfg(feature = "update")]
+    #[cfg(feature = "tldr-update")]
     assert_eq!(
         parse(&args(&["--update-tldr"])).expect("update"),
         Command::UpdateTldr { pretty: true }

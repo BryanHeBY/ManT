@@ -10,5 +10,5 @@ publish = false
 resolver = "3"
 
 [dependencies]
-mant-loader = { path = "../../../crates/mant-loader", default-features = false }
+mant-loader = { path = "../../../crates/mant-loader", default-features = false, features = ["markdown", "tldr"] }
 mant-protocol = { path = "../../../crates/mant-protocol" }

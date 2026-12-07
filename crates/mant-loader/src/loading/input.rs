@@ -6,6 +6,7 @@ use super::{
     InputFormat, LoadError, LoadHost, LoadPolicy, LoadSpec, ManualLoadError, OsStr, Path,
     ResolvedContent, query_named_document,
 };
+#[cfg(feature = "markdown")]
 use mant_codec::parse_markdown;
 
 pub(super) fn load_with(
@@ -148,13 +149,23 @@ fn query_markdown_file(
             detail: "content-only policies do not apply to direct input".to_owned(),
         });
     }
-    let source = host
-        .read_markdown(Path::new(path))
-        .map_err(|detail| LoadError::Markdown {
-            path: path.to_owned(),
-            detail,
-        })?;
-    load_markdown_text(&source, Some(path.to_owned()))
+    if !host.markdown_available() {
+        return Err(LoadError::MarkdownBackendUnavailable);
+    }
+    #[cfg(feature = "markdown")]
+    {
+        let source = host
+            .read_markdown(Path::new(path))
+            .map_err(|detail| LoadError::Markdown {
+                path: path.to_owned(),
+                detail,
+            })?;
+        load_markdown_text(&source, Some(path.to_owned()))
+    }
+    #[cfg(not(feature = "markdown"))]
+    {
+        Err(LoadError::MarkdownBackendUnavailable)
+    }
 }
 
 /// Parse in-memory Markdown for the direct `mant -` command.
@@ -166,6 +177,7 @@ fn query_markdown_file(
 ///
 /// Returns [`LoadError::EmptyMarkdown`] when parsing yields no document heading,
 /// blocks, sections, or quick reference.
+#[cfg(feature = "markdown")]
 pub fn load_markdown_text(
     source: &str,
     source_path: Option<String>,

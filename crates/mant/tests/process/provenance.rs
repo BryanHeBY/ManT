@@ -1,9 +1,13 @@
 //! Process versions in the existing structured response families.
 
+#[cfg(any(feature = "markdown", feature = "roff"))]
 use super::process_support::run_text_input;
+#[cfg(any(feature = "markdown", feature = "roff"))]
 use mant_ir::ParserInfo;
+#[cfg(any(feature = "markdown", feature = "roff"))]
 use serde_json::{Value, json};
 
+#[cfg(any(feature = "markdown", feature = "roff"))]
 fn assert_process_provenance(source: &str, format: &str, entry: &str, parser: &ParserInfo) {
     for (view, schema, producer) in [
         (&[][..], "mant.query/v0.15", Some("/document/producer")),
@@ -38,6 +42,7 @@ fn assert_process_provenance(source: &str, format: &str, entry: &str, parser: &P
     }
 }
 
+#[cfg(feature = "markdown")]
 #[test]
 fn markdown_views_publish_the_process_version_and_keep_parser_identity() {
     let source = "# Version probe\n\n## Usage\n\nBODY\n";

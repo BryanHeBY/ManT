@@ -297,5 +297,5 @@ fn render_heading<'ctx>(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests;

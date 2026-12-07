@@ -278,7 +278,7 @@ fn project_rows(source: &str) -> Option<Projection> {
     let (safe, _) = crate::text_safety::mask_terminal_controls(source);
     let source = safe.as_deref().unwrap_or(source);
     project_events(
-        crate::markdown::canonical_br::parse_events(source, pulldown_cmark::Options::ENABLE_MATH)
+        crate::canonical_br::parse_events(source, pulldown_cmark::Options::ENABLE_MATH)
             .map(|(event, _)| event),
     )
 }

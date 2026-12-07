@@ -31,14 +31,14 @@ fn execute(
         let [root] = arguments else {
             return Err("--installer-migrate requires one legacy root".into());
         };
-        #[cfg(feature = "update")]
+        #[cfg(feature = "markdown-update")]
         {
             mant_sources::migration::migrate_legacy_storage(std::path::Path::new(root))?
         }
-        #[cfg(not(feature = "update"))]
+        #[cfg(not(feature = "markdown-update"))]
         {
             let _ = root;
-            return Err("installer migration requires the update feature".into());
+            return Err("installer migration requires the markdown-update feature".into());
         }
     } else {
         Settings::load()?

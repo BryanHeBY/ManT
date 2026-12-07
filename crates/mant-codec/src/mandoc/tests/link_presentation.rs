@@ -81,6 +81,7 @@ fn absent_accepted_descriptions_bind_only_the_accepted_uri() {
                 [(URI.to_owned(), URI.to_owned())],
                 "{source}"
             );
+            #[cfg_attr(not(feature = "markdown"), allow(unused_variables))]
             let markdown = crate::encode::render_inline_fragment(
                 children,
                 crate::encode::MarkdownFragmentOptions::default(),
@@ -136,6 +137,7 @@ fn zero_cell_descriptions_keep_native_content_and_a_readable_uri() {
             [(URI.to_owned(), label.to_owned())],
             "{source}\n{children:#?}"
         );
+        #[cfg_attr(not(feature = "markdown"), allow(unused_variables))]
         let markdown = crate::encode::render_inline_fragment(
             children,
             crate::encode::MarkdownFragmentOptions::default(),
@@ -223,6 +225,7 @@ fn accepted_descriptive_labels_keep_one_anchor_and_all_native_words() {
             [(URI.to_owned(), label.to_owned())],
             "{source}"
         );
+        #[cfg_attr(not(feature = "markdown"), allow(unused_variables))]
         let markdown = crate::encode::render_inline_fragment(
             children,
             crate::encode::MarkdownFragmentOptions::default(),
@@ -385,6 +388,7 @@ fn unusable_or_empty_targets_never_hide_accepted_native_text() {
         let document = parse(&source);
         let children = paragraph(&document);
         assert_eq!(inline_text(children), expected, "{source}\n{children:#?}");
+        #[cfg_attr(not(feature = "markdown"), allow(unused_variables))]
         let markdown = crate::encode::render_inline_fragment(
             children,
             crate::encode::MarkdownFragmentOptions::default(),
@@ -397,15 +401,18 @@ fn unusable_or_empty_targets_never_hide_accepted_native_text() {
                 "no identity was decoded: {children:#?}"
             );
         }
-        let restored = crate::parse_markdown(&markdown, None).unwrap().document;
-        let [Block::Paragraph { children, .. }] = restored.blocks.as_slice() else {
-            panic!("one literal export root: {markdown:?}");
-        };
-        assert_eq!(inline_text(children), expected, "{source}\n{markdown}");
-        assert!(
-            links(children).is_empty(),
-            "no invalid target is reactivated"
-        );
+        #[cfg(feature = "markdown")]
+        {
+            let restored = crate::parse_markdown(&markdown, None).unwrap().document;
+            let [Block::Paragraph { children, .. }] = restored.blocks.as_slice() else {
+                panic!("one literal export root: {markdown:?}");
+            };
+            assert_eq!(inline_text(children), expected, "{source}\n{markdown}");
+            assert!(
+                links(children).is_empty(),
+                "no invalid target is reactivated"
+            );
+        }
         assert_no_private_metadata(&document);
     }
 }
@@ -537,6 +544,7 @@ fn bsd_lifecycle_names_remain_authored_words_in_every_projection() {
         let children = paragraph(&document);
         let expected = format!("-{lifecycle}BSD AFTER");
         assert_eq!(inline_text(children), expected, "{source}");
+        #[cfg_attr(not(feature = "markdown"), allow(unused_variables))]
         let markdown = crate::encode::render_inline_fragment(
             children,
             crate::encode::MarkdownFragmentOptions::default(),

@@ -4,6 +4,7 @@ use crate::{
     error::{self, Failure, query_execution_failure},
 };
 use mant_engine::{DocumentResolver, PreparedQueryRequest, PreparedScopeQuery, QueryViewResult};
+#[cfg(feature = "markdown")]
 use mant_ir::ResolvedContent;
 use mant_protocol::{
     CatalogQuery, DoctorReport, DocumentCatalog, ScopeQueryResponse, TldrCacheUpdate,
@@ -11,7 +12,7 @@ use mant_protocol::{
 use mant_sources::{DocumentSourcesPrune, DocumentSourcesUpdate};
 use std::sync::OnceLock;
 
-#[cfg(feature = "update")]
+#[cfg(feature = "tldr-update")]
 pub(crate) mod maintenance;
 
 #[cfg(test)]
@@ -30,6 +31,7 @@ pub(crate) trait CliHost {
             "native interactive document loading is unavailable in this host",
         ))
     }
+    #[cfg(feature = "markdown")]
     fn query_markdown(&self, source: &str) -> Result<ResolvedContent, Failure>;
     #[cfg(any(feature = "tui", test))]
     fn resolve_scope(
@@ -95,8 +97,19 @@ impl CliHost for SystemHost {
             .map_err(crate::error::query_failure)
     }
 
+    #[cfg(feature = "markdown")]
     fn query_markdown(&self, source: &str) -> Result<ResolvedContent, Failure> {
-        mant_loader::load_markdown_text(source, None).map_err(Failure::operational)
+        #[cfg(feature = "markdown")]
+        {
+            mant_loader::load_markdown_text(source, None).map_err(Failure::operational)
+        }
+        #[cfg(not(feature = "markdown"))]
+        {
+            let _ = source;
+            Err(Failure::operational(
+                "Markdown document loading requires the 'markdown' feature",
+            ))
+        }
     }
 
     #[cfg(any(feature = "tui", test))]
@@ -119,41 +132,41 @@ impl CliHost for SystemHost {
     }
 
     fn update_tldr(&self) -> Result<TldrCacheUpdate, Failure> {
-        #[cfg(feature = "update")]
+        #[cfg(feature = "tldr-update")]
         {
             maintenance::tldr::update_tldr_cache().map_err(Failure::operational)
         }
-        #[cfg(not(feature = "update"))]
+        #[cfg(not(feature = "tldr-update"))]
         {
             Err(Failure::usage(
-                "source maintenance is unavailable in this build",
+                "tldr cache maintenance requires the 'tldr-update' feature",
             ))
         }
     }
 
     fn update_docs(&self) -> Result<DocumentSourcesUpdate, Failure> {
-        #[cfg(feature = "update")]
+        #[cfg(feature = "markdown-update")]
         {
             mant_sources::update_document_sources().map_err(Failure::operational)
         }
-        #[cfg(not(feature = "update"))]
+        #[cfg(not(feature = "markdown-update"))]
         {
             Err(Failure::usage(
-                "source maintenance is unavailable in this build",
+                "Markdown source maintenance requires the 'markdown-update' feature",
             ))
         }
     }
 
     fn prune_docs(&self, dry_run: bool) -> Result<DocumentSourcesPrune, Failure> {
-        #[cfg(feature = "update")]
+        #[cfg(feature = "markdown-update")]
         {
             mant_sources::prune_document_sources(dry_run).map_err(Failure::operational)
         }
-        #[cfg(not(feature = "update"))]
+        #[cfg(not(feature = "markdown-update"))]
         {
             let _ = dry_run;
             Err(Failure::usage(
-                "source maintenance is unavailable in this build",
+                "Markdown source maintenance requires the 'markdown-update' feature",
             ))
         }
     }

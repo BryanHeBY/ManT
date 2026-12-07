@@ -8,18 +8,37 @@
 use pulldown_cmark::{
     BrokenLink, Event, LinkType, OffsetIter, Options, Parser, RefDefs, Tag, TagEnd,
 };
+use std::ops::Range;
 
-use super::{SpannedEvent, inline::is_html_line_break};
+pub(crate) type SpannedEvent<'a> = (Event<'a>, Range<usize>);
+
+pub(crate) fn is_html_line_break(raw: &str) -> bool {
+    let Some(body) = raw.strip_prefix('<').and_then(|raw| raw.strip_suffix('>')) else {
+        return false;
+    };
+    let Some(name) = body.get(..2) else {
+        return false;
+    };
+    name.eq_ignore_ascii_case("br")
+        && matches!(
+            body[2..].trim_start_matches([' ', '\t', '\n', '\r', '\x0c']),
+            "" | "/"
+        )
+}
 
 /// Keep only the effective definition span for links actually emitted. The
 /// parser remains responsible for label normalization and first-definition wins.
-pub(super) fn prepare_events(
+#[cfg(feature = "markdown")]
+pub(crate) fn prepare_events(
     source: &str,
     options: Options,
-) -> (Vec<SpannedEvent<'_>>, super::events::MetadataOrigins) {
+) -> (
+    Vec<SpannedEvent<'_>>,
+    std::collections::BTreeMap<usize, Range<usize>>,
+) {
     let mut parser = CanonicalEvents::new(source, options);
     let mut events = Vec::new();
-    let mut origins = super::events::MetadataOrigins::default();
+    let mut origins = std::collections::BTreeMap::new();
     while let Some(event) = parser.next() {
         if let Event::Start(Tag::Link { link_type, id, .. }) = &event.0
             && matches!(
@@ -35,7 +54,7 @@ pub(super) fn prepare_events(
     (events, origins)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests;
 
 /// Stream ordinary events and retain their full-document reference context.
@@ -43,7 +62,7 @@ pub(crate) fn parse_events(
     source: &str,
     options: Options,
 ) -> impl Iterator<Item = SpannedEvent<'_>> {
-    let endings = super::source::LineEndings::new(source);
+    let endings = crate::line_endings::LineEndings::new(source);
     if matches!(endings.text, std::borrow::Cow::Owned(_)) {
         SourceEvents::Normalized(
             CanonicalEvents::new(&endings.text, options)

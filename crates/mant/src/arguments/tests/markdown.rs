@@ -45,11 +45,11 @@ fn mathematical_markdown_uses_the_same_policy_for_documents_and_reports() {
             #[cfg(feature = "schema")]
             vec!["--schema", "all"],
             vec!["--protocol-version"],
-            #[cfg(feature = "update")]
+            #[cfg(feature = "markdown-update")]
             vec!["--update-docs"],
-            #[cfg(feature = "update")]
+            #[cfg(feature = "tldr-update")]
             vec!["--update-tldr"],
-            #[cfg(feature = "update")]
+            #[cfg(feature = "markdown-update")]
             vec!["--prune-docs"],
             #[cfg(feature = "mcp")]
             vec!["--mcp"],

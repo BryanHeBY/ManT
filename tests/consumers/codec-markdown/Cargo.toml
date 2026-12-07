@@ -10,4 +10,4 @@ publish = false
 resolver = "3"
 
 [dependencies]
-mant-codec = { path = "../../../crates/mant-codec", default-features = false }
+mant-codec = { path = "../../../crates/mant-codec", default-features = false, features = ["markdown", "tldr"] }

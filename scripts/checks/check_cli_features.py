@@ -14,9 +14,23 @@ else:
 
 
 ROOT = Path(__file__).resolve().parents[2]
-FEATURES = {"roff", "zstd", "tui", "desktop", "pager", "schema", "mcp", "update"}
+FEATURES = {
+    "roff",
+    "zstd",
+    "markdown",
+    "markdown-update",
+    "tldr",
+    "tldr-update",
+    "tui",
+    "desktop",
+    "pager",
+    "schema",
+    "mcp",
+}
 IMPLIED_FEATURES = {
     "zstd": {"roff"},
+    "markdown-update": {"markdown"},
+    "tldr-update": {"tldr"},
     "desktop": {"tui"},
     "mcp": {"schema"},
 }
@@ -63,13 +77,13 @@ def verify(name, enabled, inputs, log):
         "pager": {"crossbeam-channel", "textwrap"},
         "schema": {"schemars"},
         "mcp": {"rmcp", "rmcp-macros", "tokio"},
-        "update": {"ureq", "tar", "zip"},
+        "markdown-update": {"ureq", "tar", "zip"},
     }.items():
         if feature in effective:
             require(names <= packages, f"{name}: missing enabled dependencies {names - packages}")
         else:
             require(not packages.intersection(names), f"{name}: leaked {packages.intersection(names)}")
-    if "zstd" in effective or "update" in effective:
+    if "zstd" in effective or "markdown-update" in effective:
         require("zstd-sys" in packages, f"{name}: missing zstd-sys")
     else:
         require("zstd-sys" not in packages, f"{name}: leaked zstd-sys")
@@ -106,9 +120,12 @@ def verify(name, enabled, inputs, log):
     require(help_result.returncode == 0, f"{name}: help failed")
     for feature, args in {
         "roff": ["--manual", "--man-section"],
+        "markdown": ["--source"],
+        "tldr": ["--tldr"],
         "schema": ["--schema"],
         "mcp": ["--mcp"],
-        "update": ["--update-docs", "--prune-docs", "--update-tldr", "--dry-run"],
+        "markdown-update": ["--update-docs", "--prune-docs", "--dry-run"],
+        "tldr-update": ["--update-tldr"],
     }.items():
         for flag in args:
             require((flag in help_result.stdout) == (feature in effective),
@@ -120,13 +137,23 @@ def verify(name, enabled, inputs, log):
 
     source = "# Probe\n\n## Options\n\nA Unicode body: café 日本.\n"
     result = run(["--input", "-", "--input-format", "markdown", "--outline", "--format", "json"], source)
-    require(result.returncode == 0, f"{name}: Markdown query failed: {result.stderr}")
-    require(json.loads(result.stdout), f"{name}: outline was not JSON")
-    result = run(["--input", "-", "--input-format", "markdown"], source)
-    require(result.returncode == 0 and "café 日本" in result.stdout,
-            f"{name}: direct text behavior changed")
+    if "markdown" in effective:
+        require(result.returncode == 0, f"{name}: Markdown query failed: {result.stderr}")
+        require(json.loads(result.stdout), f"{name}: outline was not JSON")
+        result = run(["--input", "-", "--input-format", "markdown"], source)
+        require(result.returncode == 0 and "café 日本" in result.stdout,
+                f"{name}: direct text behavior changed")
+    else:
+        require(result.returncode != 0 and "invalid value" in result.stderr,
+                f"{name}: disabled Markdown input format still parsed")
+        md_request = {"schema": "mant.request/v0.14", "input": {
+            "kind": "file", "path": str(inputs / "probe.md"), "format": "markdown"},
+            "view": {"kind": "full"}}
+        result = run(["--request-json", "--format", "json"], json.dumps(md_request))
+        require(result.returncode != 0 and "requires the 'markdown' feature" in result.stderr,
+                f"{name}: wire request did not report disabled Markdown capability")
     for display in ["tui", "pager"]:
-        result = run(["--input", str(inputs / "probe.md"), "--display", display])
+        result = run(["demo", "--display", display])
         require(result.returncode != 0, f"{name}: interactive display accepted redirected streams")
         if display not in effective:
             require("invalid value" in result.stderr, f"{name}: disabled display still parsed")
@@ -139,6 +166,12 @@ def verify(name, enabled, inputs, log):
     native = next(check for check in report["checks"] if check["code"] == "runtime.libmandoc")
     require(native["status"] == ("ok" if "roff" in effective else "info"),
             f"{name}: doctor misreported native capability")
+    has_md_disabled = any(check["code"] == "runtime.markdown" for check in report["checks"])
+    require(has_md_disabled == ("markdown" not in effective),
+            f"{name}: doctor misreported markdown capability")
+    has_tldr_disabled = any(check["code"] == "runtime.tldr" for check in report["checks"])
+    require(has_tldr_disabled == ("tldr" not in effective),
+            f"{name}: doctor misreported tldr capability")
     result = run(["--list", "--kind", "manual", "--format", "json", "--compact"])
     require(result.returncode == 0 and json.loads(result.stdout)["total"] == 1,
             f"{name}: read-only manual inventory must not require native parsing")

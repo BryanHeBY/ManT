@@ -51,6 +51,7 @@ fn removed_display_flags_offer_replacements_without_becoming_aliases() {
 #[test]
 fn noninteractive_input_modes_share_the_text_default() {
     for values in [
+        #[cfg(feature = "markdown")]
         vec!["--input", "-", "--input-format", "markdown"],
         vec!["--request-json"],
         vec!["--document", "git", "--explain=--help"],
@@ -134,6 +135,7 @@ fn parses_format_man_section_and_compact_json_options() {
             preserve_anchors: false,
         }
     );
+    #[cfg(feature = "markdown")]
     assert!(matches!(
         parse(&args(&["printf", "--source", "team"])).expect("source query"),
         Command::Query {
@@ -194,6 +196,7 @@ fn color_policy_is_global_without_changing_deterministic_presentations() {
             ..
         }
     ));
+    #[cfg(feature = "tldr")]
     assert!(matches!(
         parse(&args(&["git", "--tldr", "--color", "never"])).expect("plain tldr query"),
         Command::Query {

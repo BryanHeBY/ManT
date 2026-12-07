@@ -131,7 +131,10 @@ fn mixed_endings_and_embedded_preface_keep_exact_original_owner_positions() {
     for ending in ["\n", "\r\n", "\r"] {
         let source = source.replace('\n', ending);
         let parsed = parse_markdown(&source, None).unwrap();
+        #[cfg(feature = "tldr")]
         assert_eq!(parsed.tldr.unwrap().title, "tool");
+        #[cfg(not(feature = "tldr"))]
+        assert!(parsed.tldr.is_none());
         assert_eq!(parsed.document.heading.as_ref().unwrap().plain_text(), "中");
         verify_sources(&serde_json::to_value(parsed.document).unwrap(), &source);
     }

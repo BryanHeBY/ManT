@@ -111,7 +111,7 @@ fn changing_data_root_isolates_source_reads_updates_and_pruning() {
     fs::remove_dir_all(root).unwrap();
 }
 
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 fn run_git(directory: &std::path::Path, arguments: &[&str]) {
     let output = Command::new("git")
         .arg("-C")
@@ -127,7 +127,7 @@ fn run_git(directory: &std::path::Path, arguments: &[&str]) {
 }
 
 #[test]
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 fn document_sources_update_on_demand_and_support_explicit_selection() {
     let fixture_root = std::env::temp_dir().join(format!(
         "mant-document-source-process-{}",
@@ -237,7 +237,7 @@ fn document_sources_update_on_demand_and_support_explicit_selection() {
 }
 
 #[test]
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 fn document_source_pruning_is_explicit_and_preserves_personal_documents() {
     let fixture_root = std::env::temp_dir().join(format!(
         "mant-document-source-prune-process-{}",
@@ -290,7 +290,7 @@ fn document_source_pruning_is_explicit_and_preserves_personal_documents() {
 }
 
 #[test]
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 fn document_source_failures_keep_a_complete_json_report() {
     let fixture_root = std::env::temp_dir().join(format!(
         "mant-document-source-failure-process-{}",

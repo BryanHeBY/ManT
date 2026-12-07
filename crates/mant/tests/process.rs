@@ -47,7 +47,7 @@ mod document_scopes;
 #[path = "process/declaration_scopes.rs"]
 mod declaration_scopes;
 
-#[cfg(feature = "update")]
+#[cfg(feature = "markdown-update")]
 #[path = "process/source_updates.rs"]
 mod source_updates;
 

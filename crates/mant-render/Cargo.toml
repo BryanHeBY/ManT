@@ -28,5 +28,8 @@ serde_json.workspace = true
 unicode-segmentation.workspace = true
 unicode-width.workspace = true
 
+[dev-dependencies]
+mant-codec = { path = "../mant-codec", version = "^0.15.0", default-features = false, features = ["markdown", "tldr"] }
+
 [lints]
 workspace = true

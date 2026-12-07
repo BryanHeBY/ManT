@@ -1,9 +1,11 @@
 //! Resolves logical document names across registered sources, manuals, and tldr.
 
+#[cfg(feature = "markdown")]
+use super::load_markdown_text;
 use super::{
     DocumentAddress, FullDocumentMode, LoadError, LoadHost, LoadPolicy, LoadedManual,
     ManualLoadError, ManualRequest, QuickReferenceMode, RegisteredLookupPhase, RegisteredSelection,
-    RegisteredSelectionGroup, ResolvedContent, TldrDocument, load_markdown_text,
+    RegisteredSelectionGroup, ResolvedContent, TldrDocument,
 };
 use crate::ManualLookupMode;
 
@@ -64,6 +66,12 @@ fn query_named_with_mode(
     };
 
     if plan.quick_reference == QuickReferenceMode::Only {
+        if !host.tldr_available() {
+            return Err(LoadError::TldrBackendUnavailable);
+        }
+        if source.is_some() && !host.markdown_available() {
+            return Err(LoadError::MarkdownBackendUnavailable);
+        }
         if let Some(section) = section.as_deref()
             && !crate::is_command_manual_section(section)
         {
@@ -74,11 +82,15 @@ fn query_named_with_mode(
         return query_tldr_only(name, &candidates, source, host);
     }
 
+    if source.is_some() && !host.markdown_available() {
+        return Err(LoadError::MarkdownBackendUnavailable);
+    }
+
     // Personal documents and positive-priority sources form the preferred
     // registration phase. Explicit source selection always wins regardless of
     // its configured rank. Non-positive sources are consulted only after the
     // priority-zero native-manual phase fails.
-    if plan.document == FullDocumentMode::Priority {
+    if plan.document == FullDocumentMode::Priority && host.markdown_available() {
         let registered = host
             .locate_registered_document(&candidates, source, RegisteredLookupPhase::BeforeBuiltin)
             .map_err(|detail| LoadError::Registry { detail })?;
@@ -110,7 +122,7 @@ fn query_named_with_mode(
     };
 
     let tldr = match plan.quick_reference {
-        QuickReferenceMode::AttachToCommandManual => match &manual {
+        QuickReferenceMode::AttachToCommandManual if host.tldr_available() => match &manual {
             Ok(manual) if manual_accepts_tldr(manual) => host.read_tldr(name).ok().flatten(),
             Err(_)
                 if section
@@ -121,7 +133,7 @@ fn query_named_with_mode(
             }
             Ok(_) | Err(_) => None,
         },
-        QuickReferenceMode::Exclude => None,
+        QuickReferenceMode::AttachToCommandManual | QuickReferenceMode::Exclude => None,
         QuickReferenceMode::Only => unreachable!("tldr-only queries returned before manual I/O"),
     };
 
@@ -150,6 +162,12 @@ fn query_catalog_address(
 ) -> Result<ResolvedContent, LoadError> {
     match address {
         DocumentAddress::Markdown { .. } if policy == LoadPolicy::TldrOnly => {
+            if !host.tldr_available() {
+                return Err(LoadError::TldrBackendUnavailable);
+            }
+            if !host.markdown_available() {
+                return Err(LoadError::MarkdownBackendUnavailable);
+            }
             let registered = host
                 .locate_registered_address(address)
                 .map_err(|detail| LoadError::Registry { detail })?
@@ -168,6 +186,9 @@ fn query_catalog_address(
             Err(LoadError::ConflictingSourceSelectors)
         }
         DocumentAddress::Markdown { .. } => {
+            if !host.markdown_available() {
+                return Err(LoadError::MarkdownBackendUnavailable);
+            }
             let registered = host
                 .locate_registered_address(address)
                 .map_err(|detail| LoadError::Registry { detail })?
@@ -197,11 +218,17 @@ fn query_tldr_only(
     source: Option<&str>,
     host: &dyn LoadHost,
 ) -> Result<ResolvedContent, LoadError> {
-    let before = host
-        .locate_registered_document_groups(candidates, source, RegisteredLookupPhase::BeforeBuiltin)
-        .map_err(|detail| LoadError::Registry { detail })?;
-    if let Some(tldr) = first_registered_tldr(name, before, host)? {
-        return Ok(tldr);
+    if host.markdown_available() {
+        let before = host
+            .locate_registered_document_groups(
+                candidates,
+                source,
+                RegisteredLookupPhase::BeforeBuiltin,
+            )
+            .map_err(|detail| LoadError::Registry { detail })?;
+        if let Some(tldr) = first_registered_tldr(name, before, host)? {
+            return Ok(tldr);
+        }
     }
     if source.is_some() {
         return Err(LoadError::TldrNotFound {
@@ -221,10 +248,19 @@ fn query_tldr_only(
         });
     }
 
-    let after = host
-        .locate_registered_document_groups(candidates, None, RegisteredLookupPhase::AfterBuiltin)
-        .map_err(|detail| LoadError::Registry { detail })?;
-    first_registered_tldr(name, after, host)?.ok_or_else(|| LoadError::TldrNotFound {
+    if host.markdown_available() {
+        let after = host
+            .locate_registered_document_groups(
+                candidates,
+                None,
+                RegisteredLookupPhase::AfterBuiltin,
+            )
+            .map_err(|detail| LoadError::Registry { detail })?;
+        if let Some(tldr) = first_registered_tldr(name, after, host)? {
+            return Ok(tldr);
+        }
+    }
+    Err(LoadError::TldrNotFound {
         topic: name.to_owned(),
     })
 }
@@ -311,12 +347,19 @@ fn finish_unqualified_manual(
             tldr,
         }),
         Err(error) => {
-            let registered = host
-                .locate_registered_document(candidates, None, RegisteredLookupPhase::AfterBuiltin)
-                .map_err(|detail| LoadError::Registry { detail })?;
-            if let Some(registered) = registered {
-                query_registered_document(name, &registered, host)
-            } else if tldr.is_some() {
+            if host.markdown_available() {
+                let registered = host
+                    .locate_registered_document(
+                        candidates,
+                        None,
+                        RegisteredLookupPhase::AfterBuiltin,
+                    )
+                    .map_err(|detail| LoadError::Registry { detail })?;
+                if let Some(registered) = registered {
+                    return query_registered_document(name, &registered, host);
+                }
+            }
+            if tldr.is_some() {
                 Err(with_tldr_hint(error, name))
             } else {
                 Err(error)
@@ -343,18 +386,29 @@ fn query_registered_document(
     registered: &RegisteredSelection,
     host: &dyn LoadHost,
 ) -> Result<ResolvedContent, LoadError> {
-    let path = &registered.path;
-    let source_path = path.to_string_lossy().into_owned();
-    let source = host
-        .read_markdown(path)
-        .map_err(|detail| LoadError::Markdown {
-            path: source_path.clone(),
-            detail,
-        })?;
-    let mut query = load_markdown_text(&source, Some(source_path))?;
-    name.clone_into(&mut query.label);
-    query.address = Some(registered.address.clone());
-    Ok(query)
+    if !host.markdown_available() {
+        return Err(LoadError::MarkdownBackendUnavailable);
+    }
+    #[cfg(feature = "markdown")]
+    {
+        let path = &registered.path;
+        let source_path = path.to_string_lossy().into_owned();
+        let source = host
+            .read_markdown(path)
+            .map_err(|detail| LoadError::Markdown {
+                path: source_path.clone(),
+                detail,
+            })?;
+        let mut query = load_markdown_text(&source, Some(source_path))?;
+        name.clone_into(&mut query.label);
+        query.address = Some(registered.address.clone());
+        Ok(query)
+    }
+    #[cfg(not(feature = "markdown"))]
+    {
+        let _ = (name, registered);
+        Err(LoadError::MarkdownBackendUnavailable)
+    }
 }
 
 fn load_manual(

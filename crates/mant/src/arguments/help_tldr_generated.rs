@@ -20,7 +20,7 @@ pub(super) const EXAMPLES: &[HelpExample] = &[
         ("'^git'", true),
         (" --regex --kind manual --limit 20 --format json --compact", false),
     ]),
-    ("Validate a local Markdown manual's semantic outline and diagnostics", &[], &[
+    ("Validate a local Markdown manual's semantic outline and diagnostics", &["markdown"], &[
         ("mant --input ", false),
         ("./tool.md", true),
         (" --outline --outline-entries all --format json --compact", false),

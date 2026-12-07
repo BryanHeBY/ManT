@@ -275,7 +275,7 @@ const fn reference_edge_kind(reference: &DocumentReference) -> DocumentEdgeKind 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests {
     use super::*;
     use mant_ir::Block;

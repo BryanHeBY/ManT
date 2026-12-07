@@ -93,5 +93,5 @@ pub(super) fn append_safe_piece(output: &mut String, piece: &str) {
     output.push_str(piece);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests;

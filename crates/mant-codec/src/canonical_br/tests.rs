@@ -7,7 +7,7 @@ use mant_ir::{
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
 use crate::{
-    markdown::SpannedEvent,
+    canonical_br::SpannedEvent,
     markdown_mapping::{InlineMappingKind, map_inline_characters, markdown_source_events},
     parse_markdown,
 };

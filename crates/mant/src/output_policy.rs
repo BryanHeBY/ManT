@@ -184,7 +184,14 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "tui", feature = "pager", feature = "update"))]
+    #[cfg(all(
+        feature = "tui",
+        feature = "pager",
+        feature = "markdown",
+        feature = "tldr",
+        feature = "markdown-update",
+        feature = "tldr-update"
+    ))]
     fn display_policy_covers_every_operation_without_changing_formats() {
         for (args, expected) in [
             (vec!["git"], DisplayMode::Tui),
@@ -291,6 +298,7 @@ mod tests {
             (vec!["demo", "--format", "text"], text),
             (vec!["--list"], text),
             (vec!["--doctor"], DisplayMode::Direct),
+            #[cfg(feature = "markdown")]
             (
                 vec!["--input", "-", "--input-format", "markdown"],
                 DisplayMode::Direct,

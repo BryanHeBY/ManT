@@ -1,16 +1,22 @@
 //! Explicit local-environment snapshot for view-independent acquisition.
+#[cfg(feature = "tldr")]
+use super::read_cached_tldr_page;
 use super::{
     CatalogQuery, Document, DocumentAddress, DocumentCatalog, LoadError, LoadHost, LoadPolicy,
-    LoadSpec, MAX_MARKDOWN_BYTES, ManualIndex, ManualPage, ManualRequest, MarkdownOrigin, OnceLock,
-    Path, PathBuf, RegisteredDocumentIndex, RegisteredDocumentOrigin, RegisteredLookupPhase,
-    RegisteredSelection, RegisteredSelectionGroup, SourceConfigError, TldrDocument,
-    discover_manual_roots, fs, load_with, locate_manual_source_in, query_name_candidates,
-    read_cached_tldr_page, read_capped_utf8,
+    LoadSpec, ManualIndex, ManualPage, ManualRequest, OnceLock, Path, PathBuf,
+    RegisteredLookupPhase, RegisteredSelection, RegisteredSelectionGroup, TldrDocument,
+    discover_manual_roots, load_with, locate_manual_source_in, query_name_candidates,
+};
+#[cfg(feature = "markdown")]
+use super::{
+    MAX_MARKDOWN_BYTES, MarkdownOrigin, RegisteredDocumentIndex, RegisteredDocumentOrigin,
+    SourceConfigError, fs, read_capped_utf8,
 };
 #[cfg(feature = "roff")]
 use super::{parse_manual_page, parse_manual_source};
 use mant_ir::ResolvedContent;
 
+#[cfg(feature = "markdown")]
 fn registered_selection(document: &mant_sources::RegisteredDocument) -> RegisteredSelection {
     RegisteredSelection {
         path: document.path.clone(),
@@ -28,6 +34,7 @@ fn registered_selection(document: &mant_sources::RegisteredDocument) -> Register
 
 /// One explicit local document-environment snapshot.
 pub struct DocumentLoader {
+    #[cfg(feature = "markdown")]
     registered: OnceLock<Result<RegisteredDocumentIndex, SourceConfigError>>,
     manual_roots: Vec<PathBuf>,
     manuals: OnceLock<ManualIndex>,
@@ -40,6 +47,7 @@ impl DocumentLoader {
     #[must_use]
     pub fn from_system() -> Self {
         Self {
+            #[cfg(feature = "markdown")]
             registered: OnceLock::new(),
             manual_roots: discover_manual_roots(),
             manuals: OnceLock::new(),
@@ -99,6 +107,7 @@ impl DocumentLoader {
         &self,
         plan: &crate::PreparedCatalogQuery<'_>,
     ) -> Result<DocumentCatalog, String> {
+        #[cfg(feature = "markdown")]
         let registered = self
             .registered
             .get_or_init(RegisteredDocumentIndex::load)
@@ -108,10 +117,11 @@ impl DocumentLoader {
             .manuals
             .get_or_init(|| ManualIndex::from_roots(self.manual_roots.clone()));
         let documents = self.available.get_or_init(|| {
-            crate::catalog::list_available_documents_from(
-                registered.documents().to_vec(),
-                manuals.pages(),
-            )
+            #[cfg(feature = "markdown")]
+            let docs = registered.documents().to_vec();
+            #[cfg(not(feature = "markdown"))]
+            let docs = Vec::new();
+            crate::catalog::list_available_documents_from(docs, manuals.pages())
         });
         Ok(plan.apply(documents))
     }
@@ -120,6 +130,12 @@ impl DocumentLoader {
 impl LoadHost for DocumentLoader {
     fn native_available(&self) -> bool {
         cfg!(feature = "roff")
+    }
+    fn markdown_available(&self) -> bool {
+        cfg!(feature = "markdown")
+    }
+    fn tldr_available(&self) -> bool {
+        cfg!(feature = "tldr")
     }
     fn name_candidates(&self, name: &str) -> Vec<String> {
         query_name_candidates(name)
@@ -131,22 +147,30 @@ impl LoadHost for DocumentLoader {
         source: Option<&str>,
         phase: RegisteredLookupPhase,
     ) -> Result<Option<RegisteredSelection>, String> {
-        let index = self
-            .registered
-            .get_or_init(RegisteredDocumentIndex::load)
-            .as_ref()
-            .map_err(ToString::to_string)?;
-        let selected = if source.is_some() {
-            index.find(candidates, source)
-        } else {
-            match phase {
-                RegisteredLookupPhase::BeforeBuiltin => index.find_before_builtin(candidates),
-                RegisteredLookupPhase::AfterBuiltin => index.find_after_builtin(candidates),
-            }
-        };
-        selected
-            .map(|registered| registered.map(registered_selection))
-            .map_err(|error| error.to_string())
+        #[cfg(feature = "markdown")]
+        {
+            let index = self
+                .registered
+                .get_or_init(RegisteredDocumentIndex::load)
+                .as_ref()
+                .map_err(ToString::to_string)?;
+            let selected = if source.is_some() {
+                index.find(candidates, source)
+            } else {
+                match phase {
+                    RegisteredLookupPhase::BeforeBuiltin => index.find_before_builtin(candidates),
+                    RegisteredLookupPhase::AfterBuiltin => index.find_after_builtin(candidates),
+                }
+            };
+            selected
+                .map(|registered| registered.map(registered_selection))
+                .map_err(|error| error.to_string())
+        }
+        #[cfg(not(feature = "markdown"))]
+        {
+            let _ = (candidates, source, phase);
+            Ok(None)
+        }
     }
 
     fn locate_registered_document_groups(
@@ -155,53 +179,71 @@ impl LoadHost for DocumentLoader {
         source: Option<&str>,
         phase: RegisteredLookupPhase,
     ) -> Result<Vec<RegisteredSelectionGroup>, String> {
-        let index = self
-            .registered
-            .get_or_init(RegisteredDocumentIndex::load)
-            .as_ref()
-            .map_err(ToString::to_string)?;
-        let groups = if let Some(source) = source {
-            index.matches_in_source(candidates, source)
-        } else {
-            Ok(match phase {
-                RegisteredLookupPhase::BeforeBuiltin => index.matches_before_builtin(candidates),
-                RegisteredLookupPhase::AfterBuiltin => index.matches_after_builtin(candidates),
-            })
+        #[cfg(feature = "markdown")]
+        {
+            let index = self
+                .registered
+                .get_or_init(RegisteredDocumentIndex::load)
+                .as_ref()
+                .map_err(ToString::to_string)?;
+            let groups = if let Some(source) = source {
+                index.matches_in_source(candidates, source)
+            } else {
+                Ok(match phase {
+                    RegisteredLookupPhase::BeforeBuiltin => {
+                        index.matches_before_builtin(candidates)
+                    }
+                    RegisteredLookupPhase::AfterBuiltin => index.matches_after_builtin(candidates),
+                })
+            }
+            .map_err(|error| error.to_string())?;
+            Ok(groups
+                .into_iter()
+                .map(|group| RegisteredSelectionGroup {
+                    documents: group.documents.iter().map(registered_selection).collect(),
+                })
+                .collect())
         }
-        .map_err(|error| error.to_string())?;
-        Ok(groups
-            .into_iter()
-            .map(|group| RegisteredSelectionGroup {
-                documents: group.documents.iter().map(registered_selection).collect(),
-            })
-            .collect())
+        #[cfg(not(feature = "markdown"))]
+        {
+            let _ = (candidates, source, phase);
+            Ok(Vec::new())
+        }
     }
 
     fn locate_registered_address(
         &self,
         address: &DocumentAddress,
     ) -> Result<Option<RegisteredSelection>, String> {
-        let DocumentAddress::Markdown { path, origin } = address else {
-            return Ok(None);
-        };
-        let origin = match origin {
-            MarkdownOrigin::Documents => RegisteredDocumentOrigin::Documents,
-            MarkdownOrigin::Source { name } => RegisteredDocumentOrigin::Source(name.clone()),
-        };
-        let index = self
-            .registered
-            .get_or_init(RegisteredDocumentIndex::load)
-            .as_ref()
-            .map_err(ToString::to_string)?;
-        index
-            .find_address(path, &origin)
-            .map(|document| {
-                document.map(|document| RegisteredSelection {
-                    path: document.path.clone(),
-                    address: address.clone(),
+        #[cfg(feature = "markdown")]
+        {
+            let DocumentAddress::Markdown { path, origin } = address else {
+                return Ok(None);
+            };
+            let origin = match origin {
+                MarkdownOrigin::Documents => RegisteredDocumentOrigin::Documents,
+                MarkdownOrigin::Source { name } => RegisteredDocumentOrigin::Source(name.clone()),
+            };
+            let index = self
+                .registered
+                .get_or_init(RegisteredDocumentIndex::load)
+                .as_ref()
+                .map_err(ToString::to_string)?;
+            index
+                .find_address(path, &origin)
+                .map(|document| {
+                    document.map(|document| RegisteredSelection {
+                        path: document.path.clone(),
+                        address: address.clone(),
+                    })
                 })
-            })
-            .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())
+        }
+        #[cfg(not(feature = "markdown"))]
+        {
+            let _ = address;
+            Ok(None)
+        }
     }
 
     fn locate_manual(&self, request: &ManualRequest) -> Result<ManualPage, String> {
@@ -254,12 +296,86 @@ impl LoadHost for DocumentLoader {
     }
 
     fn read_tldr(&self, name: &str) -> Result<Option<TldrDocument>, String> {
-        read_cached_tldr_page(name).map_err(|error| error.to_string())
+        #[cfg(feature = "tldr")]
+        {
+            read_cached_tldr_page(name).map_err(|error| error.to_string())
+        }
+        #[cfg(not(feature = "tldr"))]
+        {
+            let _ = name;
+            Ok(None)
+        }
     }
 
+    #[cfg(feature = "markdown")]
     fn read_markdown(&self, path: &Path) -> Result<String, String> {
         let file = fs::File::open(path).map_err(|error| error.to_string())?;
         read_capped_utf8(file, MAX_MARKDOWN_BYTES)
+    }
+}
+
+#[cfg(all(test, not(feature = "markdown")))]
+mod no_markdown_tests {
+    use super::*;
+
+    #[test]
+    fn disabled_markdown_reports_unavailable_for_files_and_sources() {
+        let loader = DocumentLoader::from_system();
+        let file_err = loader
+            .load(
+                LoadSpec::File {
+                    path: "notes.md",
+                    format: crate::loading::InputFormat::Markdown,
+                },
+                LoadPolicy::Combined,
+            )
+            .expect_err("markdown file must report unavailable");
+        assert_eq!(file_err, crate::LoadError::MarkdownBackendUnavailable);
+
+        let source_err = loader
+            .load(
+                LoadSpec::Document {
+                    selector: "demo",
+                    source: Some("team"),
+                    manual_section: None,
+                },
+                LoadPolicy::Combined,
+            )
+            .expect_err("markdown source must report unavailable");
+        assert_eq!(source_err, crate::LoadError::MarkdownBackendUnavailable);
+
+        let addr_err = loader
+            .load(
+                LoadSpec::Document {
+                    selector: "documents/demo",
+                    source: None,
+                    manual_section: None,
+                },
+                LoadPolicy::Combined,
+            )
+            .expect_err("markdown catalog path must report unavailable");
+        assert_eq!(addr_err, crate::LoadError::MarkdownBackendUnavailable);
+    }
+}
+
+#[cfg(all(test, not(feature = "tldr")))]
+mod no_tldr_tests {
+    use super::*;
+
+    #[test]
+    fn disabled_tldr_reports_unavailable_for_explicit_tldr_policy() {
+        let loader = DocumentLoader::from_system();
+        let err = loader
+            .load(
+                LoadSpec::Document {
+                    selector: "git",
+                    source: None,
+                    manual_section: None,
+                },
+                LoadPolicy::TldrOnly,
+            )
+            .expect_err("explicit tldr query must report unavailable");
+        assert_eq!(err, crate::LoadError::TldrBackendUnavailable);
     }
 }
 
@@ -270,6 +386,7 @@ mod no_roff_tests {
     #[test]
     fn markdown_only_loader_never_opens_selected_native_inputs() {
         let loader = DocumentLoader {
+            #[cfg(feature = "markdown")]
             registered: OnceLock::new(),
             manual_roots: Vec::new(),
             manuals: OnceLock::new(),
@@ -292,6 +409,7 @@ mod no_roff_tests {
             );
         }
         assert!(loader.manuals.get().is_none());
+        #[cfg(feature = "markdown")]
         assert!(loader.registered.get().is_none());
     }
 }
@@ -309,10 +427,11 @@ mod tests {
         let clean = ".No HEAD\n.Lk https://z.test ZYU\nEND\n";
         let root = std::env::temp_dir().join(format!("mant-layout-{}", std::process::id()));
         let man1 = root.join("man1");
-        fs::create_dir_all(&man1).unwrap();
+        std::fs::create_dir_all(&man1).unwrap();
         let file = man1.join("glyphs.1");
-        fs::write(&file, format!("{HEADER}{split}")).unwrap();
+        std::fs::write(&file, format!("{HEADER}{split}")).unwrap();
         let loader = DocumentLoader {
+            #[cfg(feature = "markdown")]
             registered: OnceLock::new(),
             manual_roots: vec![root.clone()],
             manuals: OnceLock::new(),
@@ -356,7 +475,7 @@ mod tests {
         );
         assert_eq!(fallback.receipts(), []);
 
-        fs::write(&file, format!("{HEADER}{clean}")).unwrap();
+        std::fs::write(&file, format!("{HEADER}{clean}")).unwrap();
         let replaced = loader
             .load_with_link_layout(direct, LoadPolicy::Combined)
             .unwrap();
@@ -372,14 +491,15 @@ mod tests {
         assert!(direct_pair.receipts_for(&replaced.content_arc()).is_none());
         assert!(!std::ptr::eq(replaced.content(), direct_pair.content()));
         assert_eq!(direct_pair.receipts()[0].members, [0..1, 2..3]);
-        fs::remove_file(&file).unwrap();
-        fs::remove_dir(&man1).unwrap();
-        fs::remove_dir(&root).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        std::fs::remove_dir(&man1).unwrap();
+        std::fs::remove_dir(&root).unwrap();
     }
 
     #[test]
     fn invalid_discovery_preserves_uninitialized_snapshot_indexes() {
         let loader = DocumentLoader {
+            #[cfg(feature = "markdown")]
             registered: OnceLock::new(),
             manual_roots: Vec::new(),
             manuals: OnceLock::new(),
@@ -397,6 +517,7 @@ mod tests {
             },
         ] {
             assert!(loader.discover(&query).is_err());
+            #[cfg(feature = "markdown")]
             assert!(loader.registered.get().is_none());
             assert!(loader.manuals.get().is_none());
             assert!(loader.available.get().is_none());

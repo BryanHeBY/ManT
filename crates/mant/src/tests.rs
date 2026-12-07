@@ -18,11 +18,13 @@ use mant_protocol::{
     TldrCacheUpdate,
 };
 
+#[cfg(feature = "markdown")]
+use crate::cli::run_command;
 use crate::{
     CLI_PROTOCOL_VERSION,
     application::request_for_address,
     arguments::{self, ColorMode, Command, DisplayMode, OutputOptions},
-    cli::{run_command, run_with_host},
+    cli::run_with_host,
     error::Failure,
     host::CliHost,
     output_policy::{TerminalCapabilities, TerminalKind, resolve_process_presentation},

@@ -12,7 +12,7 @@ use std::{error::Error, fmt, io::Write};
 
 mod references;
 mod resolve;
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests;
 
 /// A logical scope together with the loaded documents in matching order.

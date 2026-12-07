@@ -24,7 +24,7 @@ pub fn generate(manual: &str) -> String {
             ),
             (
                 "mant --input ./tool.md --outline --outline-entries all --format json --compact",
-                &[],
+                &["markdown"],
             ),
             ("mant --mcp", &["mcp"]),
         ],
@@ -72,11 +72,20 @@ pub fn generate_with_requirements(manual: &str, requirements: &[(&str, &[&str])]
             command, *expected_command,
             "review help capability metadata when a command changes"
         );
-        assert!(
-            features
-                .iter()
-                .all(|feature| matches!(*feature, "roff" | "tui" | "pager" | "mcp" | "update"))
-        );
+        assert!(features.iter().all(|feature| matches!(
+            *feature,
+            "roff"
+                | "zstd"
+                | "markdown"
+                | "markdown-update"
+                | "tldr"
+                | "tldr-update"
+                | "tui"
+                | "desktop"
+                | "pager"
+                | "schema"
+                | "mcp"
+        )));
         writeln!(output, "    ({:?}, &{features:?}, &[", example.description).unwrap();
         for part in example.command_parts {
             let (text, placeholder) = match part {

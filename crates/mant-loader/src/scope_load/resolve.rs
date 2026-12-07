@@ -1,5 +1,5 @@
 //! Scope resolve: preserve request-local ownership and source order.
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests;
 use super::references::{ScopeReference, document_references};
 use super::{

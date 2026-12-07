@@ -14,9 +14,12 @@ fn help_groups_the_public_query_surface() {
     assert_eq!(output.stderr.len(), 0);
     let help = String::from_utf8(output.stdout).expect("UTF-8 help");
     assert!(help.contains("mant <SELECTOR> [OPTIONS]"));
-    assert!(help.contains(
-        "mant --input ./tool.md --outline --outline-entries all --format json --compact"
-    ));
+    assert_eq!(
+        help.contains(
+            "mant --input ./tool.md --outline --outline-entries all --format json --compact"
+        ),
+        cfg!(feature = "markdown")
+    );
     assert!(help.contains("mant --input <PATH|-> [--input-format <FORMAT>] [OPTIONS]"));
     assert!(help.contains("Document selection:"));
     assert!(help.contains("Search:"));
@@ -30,12 +33,27 @@ fn help_groups_the_public_query_surface() {
     assert!(help.contains("--format <FORMAT>"));
     assert!(help.contains("--preserve-anchors"));
     assert!(help.contains("--color <COLOR>"));
-    assert_eq!(help.contains("--update-tldr"), cfg!(feature = "update"));
-    assert_eq!(help.contains("--update-docs"), cfg!(feature = "update"));
-    assert_eq!(help.contains("--prune-docs"), cfg!(feature = "update"));
+    assert_eq!(
+        help.contains("--update-tldr"),
+        cfg!(feature = "tldr-update")
+    );
+    assert_eq!(
+        help.contains("--update-docs"),
+        cfg!(feature = "markdown-update")
+    );
+    assert_eq!(
+        help.contains("--prune-docs"),
+        cfg!(feature = "markdown-update")
+    );
     assert!(help.contains("--doctor"));
-    assert_eq!(help.contains("--dry-run"), cfg!(feature = "update"));
-    assert!(help.contains("--source <SOURCE>"));
+    assert_eq!(
+        help.contains("--dry-run"),
+        cfg!(feature = "markdown-update")
+    );
+    assert_eq!(
+        help.contains("--source <SOURCE>"),
+        cfg!(feature = "markdown")
+    );
     assert!(help.contains("--protocol-version"));
     assert_eq!(
         help.contains("--schema <CONTRACT>"),
@@ -45,7 +63,7 @@ fn help_groups_the_public_query_surface() {
     assert!(help.contains("--explain <ENTRY>"));
     assert!(help.contains("--search <PATTERN>"));
     assert_eq!(help.contains("--manual"), cfg!(feature = "roff"));
-    assert!(help.contains("--tldr"));
+    assert_eq!(help.contains("--tldr"), cfg!(feature = "tldr"));
     assert!(!help.contains("--force-libmandoc"));
     assert!(!help.contains("--force-groff"));
     assert!(!help.contains("--json"));

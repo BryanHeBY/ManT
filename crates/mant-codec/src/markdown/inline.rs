@@ -168,19 +168,7 @@ fn parse_inline_sequence(
     (output, end_offset)
 }
 
-pub(super) fn is_html_line_break(raw: &str) -> bool {
-    let Some(body) = raw.strip_prefix('<').and_then(|raw| raw.strip_suffix('>')) else {
-        return false;
-    };
-    let Some(name) = body.get(..2) else {
-        return false;
-    };
-    name.eq_ignore_ascii_case("br")
-        && matches!(
-            body[2..].trim_start_matches([' ', '\t', '\n', '\r', '\x0c']),
-            "" | "/"
-        )
-}
+pub(super) use crate::canonical_br::is_html_line_break;
 
 fn unescape_commonmark_punctuation(value: &str) -> String {
     let mut output = String::with_capacity(value.len());

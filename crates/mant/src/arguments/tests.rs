@@ -14,6 +14,7 @@ use super::{
     parse_process, requested_color,
 };
 
+#[cfg(feature = "markdown")]
 mod manual_coverage;
 
 use super::{CLI_STYLES, MarkdownMathMode, help, uses_removed_section_option};

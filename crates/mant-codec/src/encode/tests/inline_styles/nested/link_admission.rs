@@ -319,23 +319,26 @@ fn uri_metadata_is_explicit_and_checked_while_ordinary_tldr_text_stays_literal()
         assert_allowed_styles(&meaning(&expected), &meaning(&original), &markdown);
         checked_fragment_rounds(&original, &expected, false, false);
     }
-    let mut page = crate::parse_tldr_page(
-        "# probe\n> Description.\n> More information: <https://metadata.test>.\n\n- Example:\n\n`probe`\n",
-        crate::TldrPageLocation { platform: "common".into(), language: "en".into(), source_path: "probe.md".into() },
-    ).unwrap();
-    // The constrained tldr source parser has its own older presentation
-    // flattening policy. Here the already-admitted IR is the independent
-    // witness for ordinary descriptions and explicit URI metadata callers.
-    page.description = vec!["<https://literal.test>.".into()];
-    page.examples[0].description = "Keep <https://example.test> literal:".into();
-    let encoded = crate::encode::render_tldr(&page).join("\n\n");
-    let links = Parser::new(&encoded)
-        .filter_map(|event| match event {
-            Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(links, ["https://metadata.test"]);
-    assert!(encoded.contains(r"\<https\://literal.test\>"));
-    assert!(encoded.contains(r"\<https\://example.test\>"));
+    #[cfg(feature = "tldr")]
+    {
+        let mut page = crate::parse_tldr_page(
+            "# probe\n> Description.\n> More information: <https://metadata.test>.\n\n- Example:\n\n`probe`\n",
+            crate::TldrPageLocation { platform: "common".into(), language: "en".into(), source_path: "probe.md".into() },
+        ).unwrap();
+        // The constrained tldr source parser has its own older presentation
+        // flattening policy. Here the already-admitted IR is the independent
+        // witness for ordinary descriptions and explicit URI metadata callers.
+        page.description = vec!["<https://literal.test>.".into()];
+        page.examples[0].description = "Keep <https://example.test> literal:".into();
+        let encoded = crate::encode::render_tldr(&page).join("\n\n");
+        let links = Parser::new(&encoded)
+            .filter_map(|event| match event {
+                Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(links, ["https://metadata.test"]);
+        assert!(encoded.contains(r"\<https\://literal.test\>"));
+        assert!(encoded.contains(r"\<https\://example.test\>"));
+    }
 }

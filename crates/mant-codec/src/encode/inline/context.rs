@@ -362,7 +362,7 @@ fn code_rows(value: &str) -> String {
     output
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "markdown"))]
 mod tests {
     use super::*;
     use pulldown_cmark::{Event, Parser, Tag};

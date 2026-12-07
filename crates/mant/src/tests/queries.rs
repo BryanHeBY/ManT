@@ -162,11 +162,14 @@ fn direct_queries_render_outlines_and_selected_nodes_in_requested_formats() {
     assert!(value.get("diagnostics").is_none());
     assert_eq!(diagnostics.len(), 0);
 
-    let (status, output, diagnostics) = invoke(&["demo", "--tldr"], b"", &host);
-    assert_eq!(status, 0);
-    assert!(output.contains("A small demonstration."));
-    assert!(!output.contains("## NAME"));
-    assert_eq!(diagnostics.len(), 0);
+    #[cfg(feature = "tldr")]
+    {
+        let (status, output, diagnostics) = invoke(&["demo", "--tldr"], b"", &host);
+        assert_eq!(status, 0);
+        assert!(output.contains("A small demonstration."));
+        assert!(!output.contains("## NAME"));
+        assert_eq!(diagnostics.len(), 0);
+    }
 }
 
 #[test]
@@ -208,6 +211,7 @@ fn explains_semantic_evidence_without_turning_sections_into_entries() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn semantic_entries_work_through_cli_and_request_json() {
     let host = FakeHost::with_semantic_markdown();
     let (status, output, diagnostics) = invoke(
@@ -252,6 +256,7 @@ fn semantic_entries_work_through_cli_and_request_json() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn semantic_entry_selectors_work_through_cli_and_request_json() {
     let host = FakeHost::with_semantic_markdown();
     let (status, output, diagnostics) = invoke(
@@ -327,6 +332,7 @@ fn semantic_entry_selectors_work_through_cli_and_request_json() {
 }
 
 #[test]
+#[cfg(feature = "markdown")]
 fn ambiguous_semantic_entries_remain_addressable_by_returned_id() {
     let host = FakeHost::with_semantic_markdown();
     let (status, output, diagnostics) = invoke(&["demo", "--explain=/f"], b"", &host);

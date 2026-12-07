@@ -6,10 +6,11 @@ use mant_protocol::{
     InputFormat, MAX_DOCUMENT_SELECTOR_CHARS, MAX_SOURCE_SELECTOR_CHARS, ScopeTextError,
     validate_scope_text,
 };
-use std::{
-    io::{self, Read},
-    path::{Path, PathBuf},
-};
+#[cfg(any(feature = "markdown", test))]
+use std::io::{self, Read};
+use std::path::Path;
+#[cfg(feature = "markdown")]
+use std::path::PathBuf;
 
 /// Borrowed loading input without a protocol schema or a query view.
 #[derive(Debug, Clone, Copy)]
@@ -108,6 +109,12 @@ pub(super) trait LoadHost {
     fn native_available(&self) -> bool {
         true
     }
+    fn markdown_available(&self) -> bool {
+        cfg!(feature = "markdown")
+    }
+    fn tldr_available(&self) -> bool {
+        cfg!(feature = "tldr")
+    }
     fn name_candidates(&self, name: &str) -> Vec<String>;
     fn locate_registered_document(
         &self,
@@ -143,6 +150,7 @@ pub(super) trait LoadHost {
             .map(mant_codec::DecodedLinkDocument::from_plain)
     }
     fn read_tldr(&self, name: &str) -> Result<Option<TldrDocument>, String>;
+    #[cfg(feature = "markdown")]
     fn read_markdown(&self, path: &Path) -> Result<String, String>;
 }
 
@@ -154,7 +162,9 @@ pub(super) enum RegisteredLookupPhase {
 
 #[derive(Clone)]
 pub(super) struct RegisteredSelection {
+    #[cfg(feature = "markdown")]
     pub(super) path: PathBuf,
+    #[cfg(feature = "markdown")]
     pub(super) address: DocumentAddress,
 }
 
@@ -172,11 +182,13 @@ pub(super) struct LoadedManual {
 /// The reader is bounded directly instead of trusting a reported length: a pipe
 /// or character device such as `/dev/zero` reports no size yet streams without
 /// end, so only capping the byte count keeps the read finite.
+#[cfg(any(feature = "markdown", test))]
 pub(super) fn read_capped_utf8(reader: impl Read, limit: u64) -> Result<String, String> {
     read_capped_utf8_io(reader, limit).map_err(|error| error.to_string())
 }
 
 /// Read bounded UTF-8 while preserving failures from the underlying reader.
+#[cfg(any(feature = "markdown", test))]
 pub(crate) fn read_capped_utf8_io(reader: impl Read, limit: u64) -> io::Result<String> {
     crate::bounded::read_utf8(reader, limit, "Markdown document")
 }

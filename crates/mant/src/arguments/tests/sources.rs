@@ -111,6 +111,7 @@ fn dispatches_explicit_files_and_direct_stdin_without_embedding_content() {
         ));
     }
 
+    #[cfg(feature = "markdown")]
     assert!(matches!(
         parse(&args(&[
             "--input",
@@ -220,6 +221,7 @@ fn normalizes_man_style_and_hierarchical_selectors() {
 }
 
 #[test]
+#[cfg(feature = "tldr")]
 fn tldr_joins_multiword_topics_and_keeps_explicit_formats() {
     assert!(matches!(
         parse(&args(&["git", "checkout", "--tldr"])).expect("multiword tldr topic"),
@@ -315,6 +317,7 @@ fn parses_explicit_manual_and_tldr_selections() {
             ..
         }
     ));
+    #[cfg(feature = "tldr")]
     assert!(matches!(
         parse(&args(&["tar", "--tldr"])).expect("tldr-only query"),
         Command::Query {

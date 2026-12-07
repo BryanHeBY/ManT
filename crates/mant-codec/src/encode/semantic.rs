@@ -1,10 +1,14 @@
 //! Conservative semantic export: never infer relationships from shared heads.
+#[cfg(feature = "markdown")]
 use mant_ir::{
     Block, DefinitionItem, Document, DocumentReference, EntryFacts, EntryKind, EntryNameEvidence,
     NameCase, ParameterKind, ValueDomain,
     visit::{self, Visit},
 };
+#[cfg(not(feature = "markdown"))]
+use mant_ir::{Document, EntryFacts, ValueDomain};
 
+#[cfg(feature = "markdown")]
 pub(super) fn supported(document: &Document, math: super::MarkdownMath) -> bool {
     struct Check(bool, super::MarkdownMath);
     impl<'a> Visit<'a> for Check {
@@ -64,6 +68,12 @@ pub(super) fn supported(document: &Document, math: super::MarkdownMath) -> bool 
     check.0
 }
 
+#[cfg(not(feature = "markdown"))]
+pub(super) fn supported(_document: &Document, _math: super::MarkdownMath) -> bool {
+    false
+}
+
+#[cfg(feature = "markdown")]
 pub(super) fn declaration(facts: &EntryFacts, items: &[mant_ir::ListItem]) -> String {
     format!(
         "<!-- mant:entries role={} case={}{} -->",
@@ -76,10 +86,22 @@ pub(super) fn declaration(facts: &EntryFacts, items: &[mant_ir::ListItem]) -> St
     )
 }
 
+#[cfg(not(feature = "markdown"))]
+pub(super) fn declaration(_facts: &EntryFacts, _items: &[mant_ir::ListItem]) -> String {
+    unreachable!("semantic export is disabled without the 'markdown' feature")
+}
+
+#[cfg(feature = "markdown")]
 pub(super) fn metadata(facts: &EntryFacts) -> String {
     crate::markdown::export_entry_metadata(facts).expect("supported semantic export metadata")
 }
 
+#[cfg(not(feature = "markdown"))]
+pub(super) fn metadata(_facts: &EntryFacts) -> String {
+    unreachable!("semantic export is disabled without the 'markdown' feature")
+}
+
+#[cfg(feature = "markdown")]
 pub(super) fn domain(value: &ValueDomain) -> Option<String> {
     let fields = match value {
         ValueDomain::Choices { exhaustive } => format!(
@@ -135,6 +157,12 @@ pub(super) fn domain(value: &ValueDomain) -> Option<String> {
     Some(format!("<!-- mant:domain {fields} -->"))
 }
 
+#[cfg(not(feature = "markdown"))]
+pub(super) fn domain(_value: &ValueDomain) -> Option<String> {
+    None
+}
+
+#[cfg(feature = "markdown")]
 fn role(role: EntryKind) -> &'static str {
     match role {
         EntryKind::Parameter {
