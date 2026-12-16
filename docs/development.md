@@ -265,6 +265,21 @@ cargo build --locked --release -p mant --target wasm32-wasip1 --no-default-featu
   --features roff,manual-scan,tldr,markdown,tui
 ```
 
+The WASI build needs a WASI C toolchain for the native roff parser. For a
+standalone Wasmtime check on Unix, run:
+
+```sh
+python3 -m scripts.checks.check_wasi_reader target/wasm32-wasip1/release/mant.wasm
+```
+
+This uses an isolated pseudoterminal and checks that live search completes
+without a second keystroke, then confirms the match and restores the screen on
+exit. It is a runtime check, not part of the native feature matrix. When exposing
+host manuals to Wasmtime, give the guest its own explicit preopen and point
+`MANT_MANPATH` at the guest path, for example
+`--dir /usr/share/man::/man --env MANT_MANPATH=/man`. Set a guest `HOME` or
+the appropriate ManT directory overrides for the interactive reader.
+
 `python3 -m scripts.checks.check_libmandoc_features` separately checks thirteen
 isolated native configurations: all eight compatibility combinations, defaults,
 render and serde without compatibility, their pair, and all features. It runs

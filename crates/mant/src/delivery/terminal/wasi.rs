@@ -559,7 +559,8 @@ pub(super) fn run_app(
     services: &mut mant_ui::ReaderServices<'_>,
     mut service_pending: impl FnMut(&mut mant_ui::App, &mut mant_ui::ReaderServices<'_>) -> bool,
 ) -> io::Result<()> {
-    use std::io::Read as _;
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::io::{Errno, read};
     use std::panic;
     use std::time::Instant;
 
@@ -578,7 +579,7 @@ pub(super) fn run_app(
     backend.enter_tui()?;
     let mut terminal = ratatui::Terminal::new(backend)?;
     let mut parser = VtInputParser::default();
-    let mut stdin = io::stdin();
+    let stdin = io::stdin();
     let mut chunk = [0u8; 256];
 
     let result = panic::catch_unwind(panic::AssertUnwindSafe(|| -> io::Result<()> {
@@ -592,11 +593,23 @@ pub(super) fn run_app(
                 terminal.draw(|frame| app.draw(frame))?;
                 redraw = false;
             }
-            let read = stdin.read(&mut chunk)?;
-            if read == 0 {
+            if let Some(delay) = app.next_wakeup(Instant::now()) {
+                let timeout = Timespec::try_from(delay).map_err(io::Error::other)?;
+                match poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&timeout)) {
+                    Ok(0) | Err(Errno::INTR) => continue,
+                    Ok(_) => (),
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            let count = match read(&stdin, &mut chunk[..]) {
+                Ok(count) => count,
+                Err(Errno::INTR) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            if count == 0 {
                 return Ok(());
             }
-            for event in parser.feed(&chunk[..read], true) {
+            for event in parser.feed(&chunk[..count], true) {
                 if let Event::Resize(width, height) = event {
                     terminal.backend_mut().set_size(width, height);
                     let _ = terminal.autoresize();

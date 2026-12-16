@@ -468,6 +468,8 @@ that crate was not published for that change.
 
 ### mant and mant-protocol
 
+- The WASI reader wakes for live search and other reader timers while it
+  waits for terminal input, so search previews no longer need a second key.
 - Keep source and semantic coverage in MCP page metadata, and distinguish an
   exhausted search result page from a search with no matches.
 - Document and query JSON report the version of the running `mant` program.
