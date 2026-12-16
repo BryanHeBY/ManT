@@ -70,7 +70,7 @@ toml = "1.2"
 tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt", "sync"] }
 unicode-segmentation = "^1.12"
 unicode-width = "0.2.2"
-ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+ureq = { version = "~3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 zip = { version = "9.7.3", default-features = false, features = ["deflate-flate2"] }
 zstd = { version = "0.14.4", default-features = false }
