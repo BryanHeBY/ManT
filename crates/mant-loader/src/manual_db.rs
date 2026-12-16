@@ -37,8 +37,8 @@ impl HostDbContext {
         }
     }
 
-    /// Try loading a host manual database for `root`, returning `None` when no
-    /// valid database exists for this tree so callers can fall back per root.
+    /// Load the first host database with usable entries. A database that lists
+    /// no installed pages must not prevent fallback for this tree.
     pub(crate) fn load_root(
         &self,
         root: &Path,
@@ -48,13 +48,14 @@ impl HostDbContext {
             .man_db_config
             .as_ref()
             .and_then(|config| man_db_cache_dir_for_root(root, config));
-        if let Some(entries) = man_db::load_man_db_root(root, cache_dir.as_deref(), locale) {
-            return Some(entries);
-        }
-        if let Some(entries) = mandoc_db::load_mandoc_db_root(root, locale) {
-            return Some(entries);
-        }
-        whatis::load_whatis_root(root, locale)
+        man_db::load_man_db_root(root, cache_dir.as_deref(), locale)
+            .filter(|entries| !entries.is_empty())
+            .or_else(|| {
+                mandoc_db::load_mandoc_db_root(root, locale).filter(|entries| !entries.is_empty())
+            })
+            .or_else(|| {
+                whatis::load_whatis_root(root, locale).filter(|entries| !entries.is_empty())
+            })
     }
 }
 
@@ -88,6 +89,33 @@ mod tests {
         );
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(feature = "manual-scan")]
+    #[test]
+    fn manual_index_scans_when_no_database_entries_are_usable() {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let root =
+            std::env::temp_dir().join(format!("mant-db-fallback-{}-{id}", std::process::id()));
+        fs::create_dir_all(root.join("man1")).unwrap();
+        fs::write(root.join("man1/available.1"), "").unwrap();
+        let missing = ManualIndex::from_roots(vec![root.clone()]);
+        fs::write(root.join("mandoc.db"), b"invalid database").unwrap();
+        fs::write(root.join("whatis"), "not a whatis record\n").unwrap();
+        let malformed = ManualIndex::from_roots(vec![root.clone()]);
+        fs::write(root.join("whatis"), "removed(1) - an uninstalled page\n").unwrap();
+        let stale = ManualIndex::from_roots(vec![root.clone()]);
+        fs::remove_dir_all(root).unwrap();
+
+        for (case, index) in [
+            ("missing", missing),
+            ("malformed", malformed),
+            ("stale", stale),
+        ] {
+            assert!(index.database_roots().is_empty(), "{case}");
+            assert_eq!(index.pages().len(), 1, "{case}");
+            assert_eq!(index.pages()[0].name, "available", "{case}");
+        }
     }
 
     #[test]

@@ -400,6 +400,8 @@ that crate was not published for that change.
 
 ### mant-loader
 
+- Fall back to manual directory scanning when the available host databases
+  contain no usable installed pages, including malformed or stale whatis files.
 - The 0.15 roff report and error APIs use the native types from
   `libmandoc-rs` 0.15.
 - Resolve standalone installed roff aliases using the native control marks,
