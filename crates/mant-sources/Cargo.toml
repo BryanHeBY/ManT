@@ -19,6 +19,7 @@ all-features = true
 default = []
 update = [
   "dep:flate2",
+  "dep:rustls",
   "dep:sha2",
   "dep:tar",
   "dep:ureq",
@@ -28,6 +29,7 @@ update = [
 
 [dependencies]
 flate2 = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 serde.workspace = true
 sha2 = { workspace = true, optional = true }
 tar = { workspace = true, optional = true }

@@ -475,6 +475,10 @@ that crate was not published for that change.
 
 ### Dependency maintenance
 
+- Update the MCP SDK and macros together to 3.15.0, unicode-segmentation to
+  1.14.0, and ureq to 3.6.0. Archive downloads retain the existing Rustls
+  ring provider and bundled trust roots without changing process-wide TLS state.
+- Replace the yanked Serde 1.0.229 family with 1.0.230 in checked-in locks.
 - Update flate2 to 1.1.11, zip to 9.6.1 and zstd to 0.14.4. Refresh the workspace
   and fuzz locks and regenerate distributable notices. Rust 1.88 remains
   supported.

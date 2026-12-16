@@ -5,6 +5,7 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::Path,
+    sync::Arc,
     time::Duration,
 };
 
@@ -94,7 +95,17 @@ fn archive_agent(url: &str) -> Result<ureq::Agent, String> {
     if uri.scheme_str() != Some("https") && !test_loopback_http {
         return Err("archive URL must use HTTPS".to_owned());
     }
+    #[expect(
+        deprecated,
+        reason = "keep the existing ring backend; AWS-LC adds native build requirements"
+    )]
+    let crypto = Arc::new(rustls::crypto::ring::default_provider());
     let mut config = ureq::Agent::config_builder()
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .unversioned_rustls_crypto_provider(crypto)
+                .build(),
+        )
         .timeout_global(Some(Duration::from_secs(120)))
         .https_only(!test_loopback_http)
         .max_redirects(5)
